@@ -1,11 +1,17 @@
 #include "vk/cmd/VkCmdRecording.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+
 void vk_rec::cmdBeginRendering(VkCtx& ctx, VkImageView colorTarget, uint32_t w, uint32_t h, VkClearValue clear) {
     auto& r = ctx.r;
+    if (!r.frameActive_) {
+        OutputDebugStringA("[VK] cmdBeginRendering: WARNING — frame not active\n");
+    }
     VkRenderingAttachmentInfo colorAttachment{};
     colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colorAttachment.imageView = colorTarget;
@@ -281,6 +287,10 @@ void vk_rec::cmdTransitionImage(VkCtx& ctx, VkImage img, VkImageLayout oldLayout
 
 void vk_rec::drawFullScreenQuad(VkCtx& ctx) {
     auto& r = ctx.r;
+    if (!r.frameActive_) {
+        OutputDebugStringA("[VK] drawFullScreenQuad: WARNING — frame not active\n");
+        return;
+    }
     VkBuffer buffers[] = { r.quadVbo_.buffer };
     VkDeviceSize offsets[] = { 0 };
     pfn_vkCmdBindVertexBuffers(r.cmdBuffers_[r.currentFrame_], 0, 1, buffers, offsets);

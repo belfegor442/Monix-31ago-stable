@@ -1,4 +1,14 @@
 #pragma once
+
+// ... existing includes ...
+
+// Vulkan audit remediation foundations
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanResourceTracker.hpp"
+#include "renderer_vk/core/FrameContext.hpp"
+#include "renderer_vk/core/SwapchainContext.hpp"
+#include "renderer_vk/core/DebugNaming.hpp"
 // ============================================================================
 // vulkan_renderer.h — Vulkan 1.3 renderer with Dynamic Rendering
 //
@@ -466,4 +476,8 @@ public: // Internal module state shared by the decomposed Vulkan implementation.
     // Shader thread lifecycle — prevents use-after-free on shutdown
     std::atomic<int> pendingShaderThreads_{0};
     std::atomic<bool> shutdownRequested_{false};
+
+    // Vulkan audit remediation — Phase 1 foundations
+    monix::vk::FrameContext frames_[kMaxFramesInFlight]{};
+    monix::vk::SwapchainContext swapchainCtx_;
 };

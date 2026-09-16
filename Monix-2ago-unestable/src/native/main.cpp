@@ -67,10 +67,10 @@
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "gdiplus.lib")
 
-#include "../../login/AuthManager.hpp"
-#include "../../login/MonixKernel.hpp"
-#include "../../login/KernelDisplay.hpp"
-#include "../../sensors/sensors.h"
+#include "login/AuthManager.hpp"
+#include "login/MonixKernel.hpp"
+#include "login/KernelDisplay.hpp"
+#include "sensors/sensors.h"
 #include "renderer_vk/ui/ShaderBrowserPanel.hpp"
 #include "settings/SettingsRegistry.hpp"
 #include "core/TextUtils.hpp"
@@ -81,6 +81,16 @@
 #include "ui/CoreMonitorTheme.hpp"
 #include "ui/Win98Theme.hpp"
 #include "config/MonixConfig.hpp"
+
+#include "src/native/core/MonixCore.hpp"
+#include "ui/screens/Screen.hpp"
+#include "ui/screens/DashboardScreen.hpp"
+#include "ui/screens/HardwareScreen.hpp"
+#include "ui/screens/NetworkScreen.hpp"
+#include "ui/screens/ProcessScreen.hpp"
+#include "ui/screens/SessionScreen.hpp"
+#include "ui/screens/TimelineScreen.hpp"
+#include "ui/screens/DiagnosticsScreen.hpp"
 
 using namespace monix;
 
@@ -131,6 +141,8 @@ static std::string TrimQuoted(const std::string& s) {
 
 #include "runtime_state.h"
 #include "Win32RAII.hpp"
+#include "core/snapshot/SnapshotAdapter.hpp"
+#include "events/EventBus.hpp"
 
 
 struct OpenGlState {
@@ -1122,9 +1134,21 @@ private:
   int prevThreadHealthOk_ = 1;
   mutable std::mutex stateMutex_;
   AppState state_;
+  // New core engine
+  monix::MonixCore core_;
+  monix::ScramEngine scram_;
+  // UI screens
+  monix::DashboardScreen screenDashboard_;
+  monix::HardwareScreen screenHardware_;
+  monix::NetworkScreen screenNetwork_;
+  monix::ProcessScreen screenProcess_;
+  monix::SessionScreen screenSession_;
+  monix::TimelineScreen screenTimeline_;
+  monix::DiagnosticsScreen screenDiagnostics_;
+  int activeScreen_ = 0;
 };
 
-MonixApp::MonixApp() : paths_(ResolveAppPaths()) {
+MonixApp::MonixApp() : paths_(ResolveAppPaths()), core_(monix::CoreConfig{}) {
   QueryPerformanceFrequency(&qpcFrequency_);
   state_.sessionId = GenerateSessionId();
   WriteDefaultConfigIfMissing();
@@ -1135,6 +1159,7 @@ MonixApp::MonixApp() : paths_(ResolveAppPaths()) {
   LoadRecentLogHistory();
   auth_.Init(paths_.configFile);
   kernel_.Initialize(&auth_);
+  core_.Initialize();
 
   SeedReferenceState();
 
@@ -2613,7 +2638,25 @@ void MonixApp::TelemetryLoop() {
     if (!snapshot.processes.empty() || snapshot.ramTotalBytes != 0) {
       {
         std::lock_guard<std::mutex> lock(stateMutex_);
-        ConsumeSnapshot(std::move(snapshot));
+        ConsumeSnapshot(Snapshot(snapshot));
+      }
+
+      {
+        Snapshot coreSnap = snapshot;
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        auto coreResult = core_.ProcessSnapshot(coreSnap, nullptr, scram_, now.QuadPart / (qpcFrequency_.QuadPart / 1000));
+        if (hwnd_) {
+          std::lock_guard<std::mutex> lock(stateMutex_);
+          screenDashboard_.SetSnapshot(&state_.snapshot);
+          screenDashboard_.SetScore(state_.snapshot.cpuPct > 90 ? 20 : state_.snapshot.cpuPct > 70 ? 60 : 100);
+          screenHardware_.SetHistory(&core_.GetHardwareHistory());
+          screenNetwork_.SetHistory(&core_.GetNetworkHistory());
+          screenProcess_.SetHistory(&core_.GetProcessHistory());
+          screenSession_.SetSessionManager(&core_.GetSessionManager());
+          screenTimeline_.SetTimeline(&core_.GetTimeline());
+          screenDiagnostics_.SetReport(&coreResult.diagnostics);
+        }
       }
 
       if (hwnd_) {

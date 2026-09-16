@@ -16,8 +16,8 @@
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "setupapi.lib")
 
-#include "../../sensors/sensors.h"
-#include "../../src/native/telemetry/Collectors.hpp"
+#include "../sensors/sensors.h"
+#include "../src/native/telemetry/Collectors.hpp"
 
 namespace Monix {
 namespace Kernel {

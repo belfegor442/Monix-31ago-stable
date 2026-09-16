@@ -261,6 +261,7 @@ add_executable(monix WIN32
 )
 
 target_include_directories(monix PRIVATE
+    "${MONIX_LEAF}"
     "${MONIX_LEAF}/login"
     "${MONIX_LEAF}/sensors"
     "${MONIX_NATIVE}"
@@ -271,8 +272,7 @@ target_include_directories(monix PRIVATE
     "${MONIX_NATIVE}/transitions"
     "${MONIX_NATIVE}/renderer_vk"
     "${MONIX_NATIVE}/scram"
-    "${MONIX_LEAF}/src/native"
-    "${MONIX_LEAF}/src/native/renderer_vk"
+    "${MONIX_LEAF}/src/native/ui/screens"
 )
 
 target_link_libraries(monix PRIVATE monix_core)

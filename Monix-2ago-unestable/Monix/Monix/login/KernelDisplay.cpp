@@ -9,7 +9,7 @@
 #endif
 #include <windows.h>
 
-#include "../../src/native/updater/Version.hpp"
+#include "../src/native/updater/Version.hpp"
 
 namespace Monix {
 namespace Kernel {

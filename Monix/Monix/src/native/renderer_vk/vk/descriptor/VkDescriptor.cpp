@@ -3,10 +3,12 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanResourceTracker.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
 
 bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     auto& r = ctx.r;
@@ -23,7 +25,12 @@ bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     poolInfo.pPoolSizes = poolSizes;
 
     VkResult result = pfn_vkCreateDescriptorPool(r.device_, &poolInfo, nullptr, &r.descPool_);
-    if (result != VK_SUCCESS) vkLog().onError(result, "createDescriptorPool", "VkDescriptorPool");
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "createDescriptorPool", "VkDescriptorPool");
+    } else if (r.descPool_) {
+        tracker().track(monix::vk::VulkanResourceType::DescriptorPool,
+            reinterpret_cast<uint64_t>(r.descPool_), "VkDescriptorPool");
+    }
     return result == VK_SUCCESS;
 }
 
@@ -37,13 +44,21 @@ VkDescriptorSetLayout vk_desc::createDescriptorSetLayout(VkCtx& ctx,
 
     VkDescriptorSetLayout layout = VK_NULL_HANDLE;
     VkResult result = pfn_vkCreateDescriptorSetLayout(r.device_, &layoutInfo, nullptr, &layout);
-    if (result != VK_SUCCESS) vkLog().onError(result, "createDescriptorSetLayout", "VkDescriptorSetLayout");
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "createDescriptorSetLayout", "VkDescriptorSetLayout");
+    } else if (layout) {
+        tracker().track(monix::vk::VulkanResourceType::DescriptorSetLayout,
+            reinterpret_cast<uint64_t>(layout), "VkDescriptorSetLayout");
+    }
     return layout;
 }
 
 void vk_desc::destroyDescriptorSetLayout(VkCtx& ctx, VkDescriptorSetLayout layout) {
     auto& r = ctx.r;
-    if (layout) pfn_vkDestroyDescriptorSetLayout(r.device_, layout, nullptr);
+    if (layout) {
+        tracker().untrack(reinterpret_cast<uint64_t>(layout));
+        pfn_vkDestroyDescriptorSetLayout(r.device_, layout, nullptr);
+    }
 }
 
 VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout layout) {
@@ -56,7 +71,12 @@ VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout
 
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkResult result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
-    if (result != VK_SUCCESS) vkLog().onError(result, "allocateDescriptorSet", "VkDescriptorSet");
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "allocateDescriptorSet", "VkDescriptorSet");
+    } else if (set) {
+        tracker().track(monix::vk::VulkanResourceType::DescriptorSet,
+            reinterpret_cast<uint64_t>(set), "VkDescriptorSet");
+    }
     return set;
 }
 

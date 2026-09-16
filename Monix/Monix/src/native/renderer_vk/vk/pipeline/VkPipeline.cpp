@@ -3,6 +3,7 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanResourceTracker.hpp"
 
 struct VkCtx {
     VulkanRenderer& r;
@@ -13,6 +14,7 @@ struct VkCtx {
 };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
 
 VkPipelineLayout vk_pipe::createPipelineLayout(VkCtx& ctx,
     std::span<const VkDescriptorSetLayout> descLayouts,
@@ -26,12 +28,20 @@ VkPipelineLayout vk_pipe::createPipelineLayout(VkCtx& ctx,
 
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkResult result = pfn_vkCreatePipelineLayout(ctx.device(), &layoutInfo, nullptr, &layout);
-    if (result != VK_SUCCESS) vkLog().onError(result, "createPipelineLayout", "VkPipelineLayout");
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "createPipelineLayout", "VkPipelineLayout");
+    } else if (layout) {
+        tracker().track(monix::vk::VulkanResourceType::PipelineLayout,
+            reinterpret_cast<uint64_t>(layout), "VkPipelineLayout");
+    }
     return layout;
 }
 
 void vk_pipe::destroyPipelineLayout(VkCtx& ctx, VkPipelineLayout layout) {
-    if (layout) pfn_vkDestroyPipelineLayout(ctx.device(), layout, nullptr);
+    if (layout) {
+        tracker().untrack(reinterpret_cast<uint64_t>(layout));
+        pfn_vkDestroyPipelineLayout(ctx.device(), layout, nullptr);
+    }
 }
 
 VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t> spirv) {
@@ -62,11 +72,18 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
     char buf[128];
     sprintf_s(buf, "[VK] createShaderModule: result=%d, mod=%p\n", createResult, (void*)mod);
     OutputDebugStringA(buf);
+    if (createResult == VK_SUCCESS && mod) {
+        tracker().track(monix::vk::VulkanResourceType::ShaderModule,
+            reinterpret_cast<uint64_t>(mod), "VkShaderModule");
+    }
     return mod;
 }
 
 void vk_pipe::destroyShaderModule(VkCtx& ctx, VkShaderModule mod) {
-    if (mod) pfn_vkDestroyShaderModule(ctx.device(), mod, nullptr);
+    if (mod) {
+        tracker().untrack(reinterpret_cast<uint64_t>(mod));
+        pfn_vkDestroyShaderModule(ctx.device(), mod, nullptr);
+    }
 }
 
 VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
@@ -194,9 +211,16 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
         vkLog().onError(result, "createGraphicsPipeline", "vkCreateGraphicsPipelines");
         return VK_NULL_HANDLE;
     }
+    if (pipeline) {
+        tracker().track(monix::vk::VulkanResourceType::Pipeline,
+            reinterpret_cast<uint64_t>(pipeline), "VkPipeline");
+    }
     return pipeline;
 }
 
 void vk_pipe::destroyPipeline(VkCtx& ctx, VkPipeline pipeline) {
-    if (pipeline) pfn_vkDestroyPipeline(ctx.device(), pipeline, nullptr);
+    if (pipeline) {
+        tracker().untrack(reinterpret_cast<uint64_t>(pipeline));
+        pfn_vkDestroyPipeline(ctx.device(), pipeline, nullptr);
+    }
 }

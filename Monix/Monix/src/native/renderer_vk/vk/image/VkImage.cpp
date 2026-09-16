@@ -4,10 +4,12 @@
 #include "vk/memory/VkMemory.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanResourceTracker.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
 
 VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat fmt,
                                      bool renderTarget, bool cpuReadable) {
@@ -39,16 +41,21 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
         vkLog().onError(vr, "createImage", "vkCreateImage");
         return result;
     }
+    if (result.image) tracker().track(monix::vk::VulkanResourceType::Image,
+        reinterpret_cast<uint64_t>(result.image), "VkImage");
 
     VkMemoryPropertyFlags memProps = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     if (cpuReadable) {
         memProps = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
     }
     if (!vk_mem::allocateImageMemory(ctx, result.image, memProps, &result.memory)) {
+        tracker().untrack(reinterpret_cast<uint64_t>(result.image));
         pfn_vkDestroyImage(r.device_, result.image, nullptr);
         result.image = VK_NULL_HANDLE;
         return result;
     }
+    if (result.memory) tracker().track(monix::vk::VulkanResourceType::DeviceMemory,
+        reinterpret_cast<uint64_t>(result.memory), "VkImage.mem");
 
     VkImageViewCreateInfo viewInfo{};
     viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -64,11 +71,15 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
     vr = pfn_vkCreateImageView(r.device_, &viewInfo, nullptr, &result.view);
     if (vr != VK_SUCCESS) {
         vkLog().onError(vr, "createImage", "vkCreateImageView");
-        pfn_vkDestroyImage(r.device_, result.image, nullptr);
+        tracker().untrack(reinterpret_cast<uint64_t>(result.memory));
         pfn_vkFreeMemory(r.device_, result.memory, nullptr);
+        tracker().untrack(reinterpret_cast<uint64_t>(result.image));
+        pfn_vkDestroyImage(r.device_, result.image, nullptr);
         result.image = VK_NULL_HANDLE;
         return result;
     }
+    if (result.view) tracker().track(monix::vk::VulkanResourceType::ImageView,
+        reinterpret_cast<uint64_t>(result.view), "VkImage.view");
 
     result.format = fmt;
     result.width = w;
@@ -80,8 +91,17 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
 
 void vk_img::destroyImage(VkCtx& ctx, VkImageResource& img) {
     auto& r = ctx.r;
-    if (img.view) pfn_vkDestroyImageView(r.device_, img.view, nullptr);
-    if (img.image) pfn_vkDestroyImage(r.device_, img.image, nullptr);
-    if (img.memory) pfn_vkFreeMemory(r.device_, img.memory, nullptr);
+    if (img.view) {
+        tracker().untrack(reinterpret_cast<uint64_t>(img.view));
+        pfn_vkDestroyImageView(r.device_, img.view, nullptr);
+    }
+    if (img.image) {
+        tracker().untrack(reinterpret_cast<uint64_t>(img.image));
+        pfn_vkDestroyImage(r.device_, img.image, nullptr);
+    }
+    if (img.memory) {
+        tracker().untrack(reinterpret_cast<uint64_t>(img.memory));
+        pfn_vkFreeMemory(r.device_, img.memory, nullptr);
+    }
     img = {};
 }

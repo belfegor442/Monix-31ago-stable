@@ -4,11 +4,13 @@
 #include "vk/memory/VkMemory.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanResourceTracker.hpp"
 #include <cstring>
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
 
 VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsageFlags usage,
                                        VkMemoryPropertyFlags props) {
@@ -26,6 +28,8 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
         vkLog().onError(vr, "createBuffer", "vkCreateBuffer");
         return result;
     }
+    if (result.buffer) tracker().track(monix::vk::VulkanResourceType::Buffer,
+        reinterpret_cast<uint64_t>(result.buffer), "VkBuffer");
 
     VkMemoryRequirements memReqs{};
     pfn_vkGetBufferMemoryRequirements(r.device_, result.buffer, &memReqs);
@@ -36,6 +40,7 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
     allocInfo.memoryTypeIndex = vk_mem::findMemoryType(ctx, memReqs.memoryTypeBits, props);
 
     if (allocInfo.memoryTypeIndex == UINT32_MAX) {
+        tracker().untrack(reinterpret_cast<uint64_t>(result.buffer));
         pfn_vkDestroyBuffer(r.device_, result.buffer, nullptr);
         result.buffer = VK_NULL_HANDLE;
         return result;
@@ -44,15 +49,20 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
     vr = pfn_vkAllocateMemory(r.device_, &allocInfo, nullptr, &result.memory);
     if (vr != VK_SUCCESS) {
         vkLog().onError(vr, "createBuffer", "vkAllocateMemory");
+        tracker().untrack(reinterpret_cast<uint64_t>(result.buffer));
         pfn_vkDestroyBuffer(r.device_, result.buffer, nullptr);
         result.buffer = VK_NULL_HANDLE;
         return result;
     }
+    if (result.memory) tracker().track(monix::vk::VulkanResourceType::DeviceMemory,
+        reinterpret_cast<uint64_t>(result.memory), "VkBuffer.mem");
 
     vr = pfn_vkBindBufferMemory(r.device_, result.buffer, result.memory, 0);
     if (vr != VK_SUCCESS) {
         vkLog().onError(vr, "createBuffer", "vkBindBufferMemory");
+        tracker().untrack(reinterpret_cast<uint64_t>(result.memory));
         pfn_vkFreeMemory(r.device_, result.memory, nullptr);
+        tracker().untrack(reinterpret_cast<uint64_t>(result.buffer));
         pfn_vkDestroyBuffer(r.device_, result.buffer, nullptr);
         result.buffer = VK_NULL_HANDLE;
         result.memory = VK_NULL_HANDLE;
@@ -77,8 +87,14 @@ void vk_buf::destroyBuffer(VkCtx& ctx, VkBufferResource& buf) {
         pfn_vkUnmapMemory(r.device_, buf.memory);
         buf.mapped = nullptr;
     }
-    if (buf.buffer) pfn_vkDestroyBuffer(r.device_, buf.buffer, nullptr);
-    if (buf.memory) pfn_vkFreeMemory(r.device_, buf.memory, nullptr);
+    if (buf.memory) {
+        tracker().untrack(reinterpret_cast<uint64_t>(buf.memory));
+        pfn_vkFreeMemory(r.device_, buf.memory, nullptr);
+    }
+    if (buf.buffer) {
+        tracker().untrack(reinterpret_cast<uint64_t>(buf.buffer));
+        pfn_vkDestroyBuffer(r.device_, buf.buffer, nullptr);
+    }
     buf = {};
 }
 

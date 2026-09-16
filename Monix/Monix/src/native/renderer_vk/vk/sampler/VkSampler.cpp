@@ -3,10 +3,12 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanResourceTracker.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
 
 VkSamplerResource vk_smp::createSampler(VkCtx& ctx, VkFilter minFilter, VkFilter magFilter,
                                           VkSamplerAddressMode wrapS, VkSamplerAddressMode wrapT,
@@ -37,12 +39,20 @@ VkSamplerResource vk_smp::createSampler(VkCtx& ctx, VkFilter minFilter, VkFilter
     }
 
     VkResult vr = pfn_vkCreateSampler(r.device_, &samplerInfo, nullptr, &result.sampler);
-    if (vr != VK_SUCCESS) vkLog().onError(vr, "createSampler", "VkSampler");
+    if (vr != VK_SUCCESS) {
+        vkLog().onError(vr, "createSampler", "VkSampler");
+    } else if (result.sampler) {
+        tracker().track(monix::vk::VulkanResourceType::Sampler,
+            reinterpret_cast<uint64_t>(result.sampler), "VkSampler");
+    }
     return result;
 }
 
 void vk_smp::destroySampler(VkCtx& ctx, VkSamplerResource& s) {
     auto& r = ctx.r;
-    if (s.sampler) pfn_vkDestroySampler(r.device_, s.sampler, nullptr);
+    if (s.sampler) {
+        tracker().untrack(reinterpret_cast<uint64_t>(s.sampler));
+        pfn_vkDestroySampler(r.device_, s.sampler, nullptr);
+    }
     s = {};
 }

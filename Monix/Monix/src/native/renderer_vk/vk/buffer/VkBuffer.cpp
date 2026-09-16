@@ -5,12 +5,14 @@
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanResourceTracker.hpp"
+#include "renderer_vk/core/VkMemoryStats.hpp"
 #include <cstring>
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
+static monix::vk::VkMemoryStats& memStats() { return monix::vk::GlobalMemoryStats(); }
 
 VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsageFlags usage,
                                        VkMemoryPropertyFlags props) {
@@ -54,8 +56,11 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
         result.buffer = VK_NULL_HANDLE;
         return result;
     }
-    if (result.memory) tracker().track(monix::vk::VulkanResourceType::DeviceMemory,
-        reinterpret_cast<uint64_t>(result.memory), "VkBuffer.mem");
+    if (result.memory) {
+        tracker().track(monix::vk::VulkanResourceType::DeviceMemory,
+            reinterpret_cast<uint64_t>(result.memory), "VkBuffer.mem");
+        memStats().onAllocate(result.memory, allocInfo.allocationSize, allocInfo.memoryTypeIndex);
+    }
 
     vr = pfn_vkBindBufferMemory(r.device_, result.buffer, result.memory, 0);
     if (vr != VK_SUCCESS) {
@@ -89,6 +94,7 @@ void vk_buf::destroyBuffer(VkCtx& ctx, VkBufferResource& buf) {
     }
     if (buf.memory) {
         tracker().untrack(reinterpret_cast<uint64_t>(buf.memory));
+        memStats().onFree(buf.memory, buf.size, 0);
         pfn_vkFreeMemory(r.device_, buf.memory, nullptr);
     }
     if (buf.buffer) {

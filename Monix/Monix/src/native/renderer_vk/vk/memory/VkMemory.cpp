@@ -3,10 +3,12 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VkMemoryStats.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VkMemoryStats& memStats() { return monix::vk::GlobalMemoryStats(); }
 
 uint32_t vk_mem::findMemoryType(VkCtx& ctx, uint32_t typeFilter, VkMemoryPropertyFlags props) {
     auto& r = ctx.r;
@@ -39,10 +41,12 @@ bool vk_mem::allocateImageMemory(VkCtx& ctx, VkImage image, VkMemoryPropertyFlag
         vkLog().onError(result, "allocateImageMemory", "vkAllocateMemory");
         return false;
     }
+    memStats().onAllocate(*outMem, allocInfo.allocationSize, allocInfo.memoryTypeIndex);
 
     result = pfn_vkBindImageMemory(r.device_, image, *outMem, 0);
     if (result != VK_SUCCESS) {
         vkLog().onError(result, "allocateImageMemory", "vkBindImageMemory");
+        memStats().onFree(*outMem, allocInfo.allocationSize, allocInfo.memoryTypeIndex);
         pfn_vkFreeMemory(r.device_, *outMem, nullptr);
         *outMem = VK_NULL_HANDLE;
         return false;

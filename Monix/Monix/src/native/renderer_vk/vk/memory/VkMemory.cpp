@@ -1,8 +1,12 @@
 #include "vk/memory/VkMemory.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 uint32_t vk_mem::findMemoryType(VkCtx& ctx, uint32_t typeFilter, VkMemoryPropertyFlags props) {
     auto& r = ctx.r;
@@ -14,7 +18,7 @@ uint32_t vk_mem::findMemoryType(VkCtx& ctx, uint32_t typeFilter, VkMemoryPropert
             return i;
         }
     }
-    OutputDebugStringA("[VK] Failed to find suitable memory type\n");
+    vkLog().onError(VK_ERROR_FEATURE_NOT_PRESENT, "findMemoryType", "no matching type");
     return UINT32_MAX;
 }
 
@@ -31,10 +35,14 @@ bool vk_mem::allocateImageMemory(VkCtx& ctx, VkImage image, VkMemoryPropertyFlag
     if (allocInfo.memoryTypeIndex == UINT32_MAX) return false;
 
     VkResult result = pfn_vkAllocateMemory(r.device_, &allocInfo, nullptr, outMem);
-    if (result != VK_SUCCESS) return false;
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "allocateImageMemory", "vkAllocateMemory");
+        return false;
+    }
 
     result = pfn_vkBindImageMemory(r.device_, image, *outMem, 0);
     if (result != VK_SUCCESS) {
+        vkLog().onError(result, "allocateImageMemory", "vkBindImageMemory");
         pfn_vkFreeMemory(r.device_, *outMem, nullptr);
         *outMem = VK_NULL_HANDLE;
         return false;

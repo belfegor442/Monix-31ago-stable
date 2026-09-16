@@ -1,8 +1,12 @@
 #include "vk/sampler/VkSampler.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 VkSamplerResource vk_smp::createSampler(VkCtx& ctx, VkFilter minFilter, VkFilter magFilter,
                                           VkSamplerAddressMode wrapS, VkSamplerAddressMode wrapT,
@@ -32,9 +36,8 @@ VkSamplerResource vk_smp::createSampler(VkCtx& ctx, VkFilter minFilter, VkFilter
         samplerInfo.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
     }
 
-    if (pfn_vkCreateSampler(r.device_, &samplerInfo, nullptr, &result.sampler) != VK_SUCCESS) {
-        OutputDebugStringA("[VK] Failed to create sampler\n");
-    }
+    VkResult vr = pfn_vkCreateSampler(r.device_, &samplerInfo, nullptr, &result.sampler);
+    if (vr != VK_SUCCESS) vkLog().onError(vr, "createSampler", "VkSampler");
     return result;
 }
 

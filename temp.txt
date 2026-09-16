@@ -1,0 +1,836 @@
+MONIX — AUDITORÍA EXHAUSTIVA R1–R830
+Repositorio: belfegor442/Monix-31ago-stable
+
+R001 — No existe una máquina de estados formal para la inicialización Vulkan.
+R002 — initialized_ no representa estados parciales de inicialización.
+R003 — Un fallo durante inicialización no ejecuta rollback completo.
+R004 — El módulo Vulkan puede quedar cargado después de un fallo.
+R005 — La instancia puede quedar viva tras un fallo posterior.
+R006 — Los punteros globales Vulkan no tienen validación individual.
+R007 — vkGetDeviceProcAddr no se valida antes de utilizarlo.
+R008 — La tabla global de funciones Vulkan introduce estado global de proceso.
+R009 — No existe aislamiento entre instancias Vulkan.
+R010 — VK_NO_PROTOTYPES aumenta la superficie de errores de carga manual.
+R011 — Se fuerza una versión Vulkan sin comprobar correctamente la versión disponible.
+R012 — Las extensiones requeridas no se validan individualmente.
+R013 — La disponibilidad de validation layers no se trata como estado completo.
+R014 — requestValidation y validationEnabled pueden representar estados diferentes.
+R015 — El debug messenger depende de condiciones parciales de validation.
+R016 — La enumeración de layers no se utiliza para diagnóstico completo.
+R017 — No existe diagnóstico estructurado de incompatibilidad del loader.
+R018 — No existe diagnóstico estructurado de incompatibilidad de extensiones.
+R019 — La selección de GPU prioriza discretas sin validación completa.
+R020 — No existe fallback robusto de GPU después de rechazar una GPU.
+R021 — La selección de GPU no constituye una fase completa de evaluación.
+R022 — La selección de familias de colas es insuficiente.
+R023 — No se conserva una matriz completa de capacidades de la GPU.
+R024 — No se comprueban todas las capacidades antes de crear device.
+R025 — Dynamic Rendering se asume disponible.
+R026 — Synchronization2 se trata de forma incompleta.
+R027 — Hay cadenas pNext potencialmente redundantes o inconsistentes.
+R028 — No existe negociación centralizada de features Vulkan.
+R029 — No existe registro de features realmente habilitadas.
+R030 — No existe validación posterior del device creado.
+R031 — La extensión de swapchain se asume disponible.
+R032 — Los function pointers del device pueden utilizarse sin comprobación.
+R033 — No existe wrapper uniforme para comprobar VkResult.
+R034 — Los errores Vulkan se transforman en bool perdiendo contexto.
+R035 — Hay errores enviados directamente a OutputDebugStringA.
+R036 — Vulkan no utiliza exclusivamente el logger central.
+R037 — Los errores carecen frecuentemente de VkResult.
+R038 — Los errores carecen frecuentemente de contexto de recurso.
+R039 — Los errores carecen frecuentemente de contexto de frame.
+R040 — No existe correlación entre error Vulkan y frame Monix.
+R041 — No existe identificador de operación Vulkan.
+R042 — No existe política global fatal/non-fatal Vulkan.
+R043 — La destrucción depende demasiado del orden implícito.
+R044 — No existe gestor central de lifetime Vulkan.
+R045 — Los recursos Vulkan se destruyen desde módulos sin ownership formal.
+R046 — No existe dependency graph de recursos Vulkan.
+R047 — No existe tracking global de handles vivos.
+R048 — No existe detección interna de double-destroy.
+R049 — No existe validación interna de use-after-destroy.
+R050 — La arquitectura permite estados Vulkan parcialmente válidos.
+R051 — La creación de superficie no valida suficientemente el HWND.
+R052 — La creación de superficie depende de GetModuleHandleA.
+R053 — No existe lifecycle formal HWND/VkSurfaceKHR.
+R054 — No se contempla adecuadamente destrucción/recreación de ventana.
+R055 — No se contempla cambio de monitor/GPU de forma explícita.
+R056 — No se contempla pérdida de device como estado operativo.
+R057 — Las capacidades de superficie pueden fallar y su resultado se ignora.
+R058 — La selección de formato tiene pasadas que pueden sobrescribirse.
+R059 — La preferencia de formato no está expresada como política ordenada.
+R060 — Una selección SRGB puede ser sustituida posteriormente.
+R061 — FIFO se usa como fallback sin política explícita.
+R062 — Mailbox se selecciona sin evaluación completa.
+R063 — No existe configuración de present mode.
+R064 — No existe política dinámica de present mode.
+R065 — currentExtent se utiliza sin estado formal de resize.
+R066 — Los límites de extent dependen directamente de caps.
+R067 — No se valida coherencia de min/max extent.
+R068 — Se solicita TRANSFER_DST sin comprobar supportedUsageFlags.
+R069 — Se fuerza COMPOSITE_ALPHA_OPAQUE sin comprobar soporte.
+R070 — Se fuerza configuración de swapchain potencialmente no soportada.
+R071 — El número de imágenes no se valida después de crear swapchain.
+R072 — vkGetSwapchainImagesKHR ignora su resultado.
+R073 — La segunda consulta de swapchain images ignora su resultado.
+R074 — El número de imágenes devuelto no se valida contra expectativas.
+R075 — El swapchain viejo se destruye demasiado pronto en fallos.
+R076 — La recreación no sigue un protocolo transaccional.
+R077 — Se pierde posibilidad de rollback limpio.
+R078 — Un fallo al crear image views deja la recreación comprometida.
+R079 — No se restaura automáticamente el swapchain anterior.
+R080 — resize() destruye primero y comprueba después.
+R081 — resize() ignora el resultado de createSwapchain().
+R082 — Un resize fallido puede dejar el renderer sin swapchain.
+R083 — resize() espera idle globalmente.
+R084 — El resize puede bloquear la aplicación.
+R085 — No existe debounce de resize.
+R086 — No existe estado swapchainDirty.
+R087 — No existe estado swapchainRecreating.
+R088 — No existe estado swapchainInvalid.
+R089 — No existe cola de resize pendiente.
+R090 — VK_ERROR_OUT_OF_DATE_KHR no tiene recuperación uniforme.
+R091 — VK_SUBOPTIMAL_KHR no se trata como estado explícito.
+R092 — Presentación y recreación no forman una máquina de estados.
+R093 — No se mantiene layout por swapchain image.
+R094 — El código presupone layouts sin tracking individual.
+R095 — La transición de swapchain puede partir de layout incorrecto.
+R096 — No existe tracking de ownership por swapchain image.
+R097 — No existe tracking de última fence por swapchain image.
+R098 — No existe tracking del frame que posee cada image.
+R099 — No existe protección contra reutilización prematura.
+R100 — El swapchain no tiene ownership/lifetime formalizado.
+R101 — Las fences se crean signaled sin máquina de estado asociada.
+R102 — La fence se resetea después de adquirir la imagen.
+R103 — Si falla el command buffer tras acquire, semaphore puede quedar desbalanceada.
+R104 — No existe rollback del acquire.
+R105 — currentImageIndex_ cambia antes de completar preparación del frame.
+R106 — currentFrame_ y currentImageIndex_ pueden desincronizarse.
+R107 — frameActive_ no representa todos los estados de grabación.
+R108 — No existe estado frameAcquired.
+R109 — No existe estado frameRecording.
+R110 — No existe estado frameSubmitted.
+R111 — No existe estado framePresented.
+R112 — No existe estado frameAborted.
+R113 — VK_TIMEOUT se trata específicamente pero otros errores no.
+R114 — La creación parcial de sync objects requiere cleanup implícito.
+R115 — El cleanup de sync usa índice como aproximación de ownership.
+R116 — Los logs de sync no identifican semaphore/fence concreto.
+R117 — No se conserva qué sync object falló.
+R118 — No existe contador de sync objects vivos.
+R119 — No existe validación de estado de sync object.
+R120 — No existe tracking de semaphore consumption.
+R121 — No existe tracking de semaphore signal.
+R122 — No existe tracking de fence ownership.
+R123 — No existe tracking de fence submit asociado.
+R124 — Los command buffers pertenecen al frame por índice fijo.
+R125 — No existe ownership explícito del command buffer.
+R126 — No existe estado INITIAL del command buffer.
+R127 — No existe estado RECORDING del command buffer.
+R128 — No existe estado EXECUTABLE del command buffer.
+R129 — No existe estado PENDING del command buffer.
+R130 — No existe validación previa de estado antes de grabar.
+R131 — cmdBeginRendering() puede usar command buffer no válido.
+R132 — cmdEndRendering() puede terminar rendering inexistente.
+R133 — cmdBindPipeline() no comprueba que pipeline exista.
+R134 — cmdBindPipeline() recibe layout y lo ignora.
+R135 — La API pública permite argumentos engañosos.
+R136 — cmdBindDescriptorSet() no comprueba compatibilidad con pipeline layout.
+R137 — cmdBindDescriptorSet() no comprueba set index.
+R138 — cmdBindVertexBuffer() no comprueba buffer.
+R139 — cmdSetViewport() no valida límites.
+R140 — cmdSetScissor() no valida límites.
+R141 — cmdPushConstants() no valida layout.
+R142 — cmdPushConstants() no valida offset.
+R143 — cmdPushConstants() no valida tamaño.
+R144 — cmdPushConstants() no valida límite máximo.
+R145 — cmdPushConstants() permite nullptr con tamaño positivo.
+R146 — cmdDraw() no valida estado gráfico mínimo.
+R147 — No existe validación del vertex input.
+R148 — No existe validación de pipeline bound antes de draw.
+R149 — No existe validación de descriptor set antes de draw.
+R150 — drawFullScreenQuad() presupone VBO válido.
+R151 — findMemoryType() devuelve UINT32_MAX como sentinel.
+R152 — Cada caller debe interpretar correctamente el sentinel.
+R153 — El cálculo 1 << i no expresa explícitamente tipo unsigned.
+R154 — No se valida memoryTypeCount contra límites esperados.
+R155 — No existe política de fallback de memory type.
+R156 — No existe diferenciación clara host-visible/device-local.
+R157 — No existe allocator de memoria dedicado.
+R158 — Cada recurso puede crear una asignación independiente.
+R159 — Existe riesgo de fragmentación.
+R160 — No existe suballocation.
+R161 — No existe tracking de memoria asignada.
+R162 — No existe tracking de memoria liberada.
+R163 — No existe presupuesto de memoria GPU.
+R164 — No se utiliza nonCoherentAtomSize sistemáticamente.
+R165 — No existe política explícita de flush.
+R166 — No existe política explícita de invalidate.
+R167 — Recursos mapeados pueden usarse sin sincronización CPU/GPU formal.
+R168 — allocateImageMemory() no valida outMem.
+R169 — allocateImageMemory() no valida image.
+R170 — No valida estado del device antes de memory requirements.
+R171 — La allocation depende de un memory type previamente calculado.
+R172 — El tamaño sigue directamente memReqs.size.
+R173 — No existe política central de alignment.
+R174 — No existe allocator para buffers pequeños.
+R175 — No existe staging allocator.
+R176 — No existe ring buffer para uploads.
+R177 — No existe reutilización sistemática de staging memory.
+R178 — Los buffers no comprueban size cero uniformemente.
+R179 — Los tamaños CPU/Vulkan no están normalizados.
+R180 — Conversión size_t/VkDeviceSize puede truncar.
+R181 — No existe comprobación general de overflow de tamaño.
+R182 — Usage flags de buffers no se validan contra uso real.
+R183 — VkBufferResource permite estados parcialmente válidos.
+R184 — mapped puede no corresponder con memory mapeada.
+R185 — No existe estado explícito de mapping.
+R186 — No existe ownership explícito del unmap.
+R187 — No existe política para persistent mapping.
+R188 — uploadBuffer() puede salir silenciosamente si no está mapeado.
+R189 — Una subida puede parecer exitosa sin copiar datos.
+R190 — No se informa al caller de ausencia de mapping.
+R191 — dataSize no tiene comprobación completa de overflow.
+R192 — No se valida data != nullptr.
+R193 — No se valida dataSize <= buffer.size.
+R194 — No existe política de partial upload.
+R195 — No existe validación de offset de upload.
+R196 — No existe validación de coherencia del staging buffer.
+R197 — No existe lifetime formal del staging durante GPU execution.
+R198 — Un staging puede destruirse antes de terminar el uso GPU.
+R199 — No existe garbage collector de recursos diferidos.
+R200 — El sistema de memoria carece de ownership transaccional.
+R201 — No se valida completamente el formato de imagen solicitado.
+R202 — No se valida soporte de usage flags por formato.
+R203 — No se valida soporte de sample count.
+R204 — Mip levels se asumen en uno.
+R205 — Array layers se asumen en uno.
+R206 — No existe soporte genérico para imágenes mipmapped.
+R207 — No existe soporte genérico para array images.
+R208 — El aspect mask se fuerza frecuentemente a COLOR.
+R209 — Depth images no tienen tratamiento genérico correcto.
+R210 — Stencil images no tienen tratamiento genérico.
+R211 — currentLayout vive como estado CPU dentro del wrapper.
+R212 — currentLayout no representa necesariamente el layout GPU actual.
+R213 — currentLayout se actualiza al grabar la barrera.
+R214 — Una grabación abortada puede dejar tracking falso.
+R215 — Dos command buffers pueden tener estados reales distintos para la misma imagen.
+R216 — No existe layout tracking por subresource.
+R217 — No existe layout tracking por mip.
+R218 — No existe layout tracking por array layer.
+R219 — cmdTransitionLayout() y cmdTransitionImage() duplican lógica.
+R220 — Las dos implementaciones pueden divergir.
+R221 — cmdTransitionImage() no actualiza currentLayout.
+R222 — El fallback usa TOP_OF_PIPE→BOTTOM_OF_PIPE.
+R223 — El fallback tiene access masks cero.
+R224 — El fallback no garantiza la dependencia necesaria.
+R225 — La tabla de transiciones soportadas es incompleta.
+R226 — Las transiciones desconocidas no generan error.
+R227 — Las transiciones desconocidas se ejecutan igualmente.
+R228 — No existe assert/debug failure para transición inválida.
+R229 — No se trata explícitamente oldLayout == newLayout.
+R230 — Puede grabarse una barrera innecesaria.
+R231 — No se comprueba soporte del nuevo layout.
+R232 — No se valida ownership de queue.
+R233 — Las barreras usan QUEUE_FAMILY_IGNORED universalmente.
+R234 — No existe modelo de transferencia entre queues.
+R235 — No existe estado de ownership de imagen.
+R236 — Las stage masks son demasiado rígidas.
+R237 — Las access masks dependen de tabla incompleta.
+R238 — No existe dependency graph de GPU.
+R239 — No existe sincronización por recurso.
+R240 — Las barreras no se generan desde uso declarado.
+R241 — Present usa BOTTOM_OF_PIPE como destino genérico.
+R242 — No existe política moderna de synchronization2.
+R243 — No existe abstraction layer para barriers.
+R244 — No existe validación de barrier correctness.
+R245 — No existe tracking de write-after-read.
+R246 — No existe tracking de read-after-write.
+R247 — No existe tracking de write-after-write.
+R248 — No existe tracking de recurso por pass.
+R249 — Las operaciones immediate pueden competir con el frame.
+R250 — vkQueueWaitIdle() serializa toda la graphics queue.
+R251 — Cada immediate transition puede provocar stall global.
+R252 — No existe command pool específico para transferencias immediate.
+R253 — Se mezcla command recording normal e immediate.
+R254 — No existe fence para immediate submit.
+R255 — vkAllocateCommandBuffers() puede fallar y se ignora.
+R256 — vkBeginCommandBuffer() puede fallar y se ignora.
+R257 — vkEndCommandBuffer() puede fallar y se ignora.
+R258 — vkQueueSubmit() puede fallar y se ignora.
+R259 — vkQueueWaitIdle() puede fallar y se ignora.
+R260 — transitionImageLayoutImmediate() puede devolver true después de errores.
+R261 — No existe rollback del command buffer temporal.
+R262 — Cleanup depende de que el handle temporal sea válido.
+R263 — No existe diagnóstico del fallo de immediate transition.
+R264 — Se fuerza COLOR aspect en immediate transitions.
+R265 — No se acepta depth/stencil en immediate transitions.
+R266 — Las transiciones immediate soportadas son incompletas.
+R267 — El fallback immediate vuelve a TOP/BOTTOM.
+R268 — No existe API typed para transiciones válidas.
+R269 — El caller puede pedir combinaciones no soportadas.
+R270 — El sistema no impide combinaciones inválidas.
+R271 — No existe validación de image handle antes de barrier.
+R272 — No existe validación de command pool antes de immediate operation.
+R273 — No existe validación de graphics queue.
+R274 — No existe validación de device.
+R275 — No existe protección frente a shutdown concurrente.
+R276 — Una operación inmediata puede ejecutarse con frame activo.
+R277 — No existe lock de operaciones Vulkan.
+R278 — No existe owner thread del renderer.
+R279 — No existe serialización CPU para acceso al renderer.
+R280 — No existe scheduler GPU interno.
+R281 — El renderer depende demasiado de WaitIdle.
+R282 — El rendimiento se degrada con uploads/transitions frecuentes.
+R283 — El diseño dificulta multiqueue.
+R284 — El diseño dificulta transfer queue.
+R285 — El diseño dificulta async compute.
+R286 — No existe timeline semaphore.
+R287 — No existe fence pool.
+R288 — No existe semaphore pool.
+R289 — No existe deferred destruction queue.
+R290 — No existe frame resource allocator.
+R291 — No existe per-frame transient memory.
+R292 — No existe per-frame descriptor allocator.
+R293 — No existe per-frame staging allocator.
+R294 — No existe frame graph.
+R295 — No existe render graph.
+R296 — Los recursos dependen de llamadas manuales en orden correcto.
+R297 — El orden correcto no está expresado por tipos.
+R298 — El compilador no puede impedir usos Vulkan inválidos.
+R299 — Validation layers son la principal barrera contra estos errores.
+R300 — El renderer no puede considerarse robusto frente a errores de sincronización.
+R301 — El descriptor pool usa capacidades fijas.
+R302 — kMaxDescriptorSets puede no corresponder al workload.
+R303 — Los counts de descriptor type no se calculan desde demanda real.
+R304 — No existe crecimiento del descriptor pool.
+R305 — No existe pool rollover.
+R306 — No existe recuperación de VK_ERROR_OUT_OF_POOL_MEMORY.
+R307 — No existe recuperación de VK_ERROR_FRAGMENTED_POOL.
+R308 — createDescriptorSetLayout() ignora VkResult.
+R309 — Un layout fallido puede quedar representado como handle nulo.
+R310 — allocateDescriptorSet() ignora VkResult.
+R311 — El descriptor set puede quedar nulo sin propagación de error.
+R312 — No se valida binding antes de actualizar descriptor.
+R313 — No se valida descriptor type.
+R314 — No se valida descriptor count.
+R315 — No se valida stage flags.
+R316 — No se valida sampler.
+R317 — No se valida image view.
+R318 — No se valida image layout.
+R319 — No se valida lifetime del recurso descrito.
+R320 — No existe descriptor dependency tracking.
+R321 — Un descriptor puede apuntar a recurso destruido.
+R322 — Hot reload puede dejar descriptors obsoletos.
+R323 — No existe reconstrucción transaccional de descriptors.
+R324 — No existe versionado de descriptor layouts.
+R325 — No existe compatibilidad formal reflection→descriptor layout.
+R326 — updateDescriptorSetUniform() no valida rango.
+R327 — No valida alignment.
+R328 — No valida dynamic offset.
+R329 — No valida límite UBO.
+R330 — No valida tamaño real del buffer.
+R331 — No valida WHOLE_SIZE frente al recurso.
+R332 — No existe cálculo de minUniformBufferOffsetAlignment.
+R333 — No existe allocator de dynamic UBO.
+R334 — No existe versionado por frame de UBO.
+R335 — No existe tracking CPU/GPU de UBO writes.
+R336 — Puede actualizarse descriptor mientras GPU lo utiliza.
+R337 — No existe política de immutable descriptor resources.
+R338 — No existe descriptor cache.
+R339 — No existe descriptor set recycling.
+R340 — El descriptor system depende de cantidades globales rígidas.
+R341 — No existe detección temprana de pool exhaustion.
+R342 — No existe telemetría de descriptor usage.
+R343 — No existe dump de descriptor state.
+R344 — No existe validation de set-layout compatibility antes del bind.
+R345 — La API permite binds inválidos que solo aparecen en validation/runtime.
+R346 — No existe ownership explícito de descriptor layouts.
+R347 — No existe ownership explícito de descriptor sets.
+R348 — No existe ownership explícito de descriptor pool.
+R349 — El cleanup depende del orden global.
+R350 — Descriptor lifecycle y pipeline lifecycle están débilmente acoplados.
+R351 — createPipelineLayout() ignora VkResult.
+R352 — Un pipeline layout fallido puede propagarse.
+R353 — createShaderModule() valida básicamente magic number.
+R354 — No valida estructura completa SPIR-V.
+R355 — No valida tamaño SPIR-V de forma integral.
+R356 — spirv.size()*sizeof(uint32_t) puede desbordar.
+R357 — No valida entry point.
+R358 — No valida capabilities requeridas por shader.
+R359 — No valida extensions requeridas por shader.
+R360 — No existe reflection obligatoria antes de crear pipeline.
+R361 — Vertex input no se deriva del shader.
+R362 — No se comprueba correspondencia shader/vertex layout.
+R363 — No se comprueba número de attributes contra limits.
+R364 — No se comprueba número de bindings contra limits.
+R365 — La pipeline usa configuración de vertex input rígida.
+R366 — La primitive topology está hardcodeada.
+R367 — Se utiliza triangle strip de forma fija.
+R368 — Front face está hardcodeado a CLOCKWISE.
+R369 — Sample count está hardcodeado a 1.
+R370 — Depth state no representa siempre correctamente hasDepth.
+R371 — depthAttachmentFormat se asigna sin política completa.
+R372 — Blend state está hardcodeado.
+R373 — No existe configuración por pass para blend.
+R374 — No existe configuración por material.
+R375 — No existe configuración por shader.
+R376 — Viewport/scissor dependen de dynamic state.
+R377 — No existe comprobación de que pipeline requiera dynamic states.
+R378 — No existe validación de color attachment compatibility.
+R379 — PipelineKey no representa todos los estados relevantes.
+R380 — PipelineKey no representa topology.
+R381 — PipelineKey no representa sample count.
+R382 — PipelineKey no representa vertex layout.
+R383 — PipelineKey no representa depth state completo.
+R384 — PipelineKey no representa blend state completo.
+R385 — PipelineKey no representa dynamic state.
+R386 — PipelineKey puede colisionar para pipelines incompatibles.
+R387 — Cache de pipeline potencialmente incorrecta.
+R388 — No existe invalidación completa del pipeline cache.
+R389 — Hot reload puede utilizar pipeline obsoleto.
+R390 — Hot reload no tiene transacción shader→pipeline.
+R391 — Los módulos shader se destruyen inmediatamente después de crear pipeline.
+R392 — Esto limita recompilación/debug posterior.
+R393 — No existe ownership compartido de shader modules.
+R394 — No existe cache de shader modules.
+R395 — No existe deduplicación de módulos.
+R396 — La creación de shaders depende de device válido durante toda la operación.
+R397 — Existe carrera potencial con shutdown.
+R398 — El flag de shutdown no es exclusión mutua.
+R399 — Un shader thread puede entrar mientras empieza destrucción.
+R400 — No existe join real de threads de shader.
+R401 — loadPreset() usa múltiples vectores paralelos.
+R402 — Los vectores paralelos pueden quedar desincronizados.
+R403 — No existe validación de tamaños antes de indexar.
+R404 — Un pass no es una unidad de datos autocontenida.
+R405 — Sampler count se transporta separado del shader.
+R406 — Push constant size se transporta separado.
+R407 — RT format se transporta separado.
+R408 — UBO size se transporta separado.
+R409 — Push defaults se transporta separado.
+R410 — No existe schema formal de preset.
+R411 — No existe validación completa de preset.
+R412 — LoadedPreset::valid() solo comprueba que existan passes.
+R413 — Un pass inválido puede coexistir con valid()==true.
+R414 — No se valida output dimensions.
+R415 — No se valida compatibilidad entre passes.
+R416 — No se valida formato entre render targets.
+R417 — No se valida cadena de layouts entre passes.
+R418 — No se valida dependencia entre samplers.
+R419 — No se valida binding reflection.
+R420 — No existe ownership explícito de recursos de preset.
+R421 — destroyPreset() depende de orden correcto.
+R422 — No existe rollback de creación parcial de preset.
+R423 — No existe transaction builder para preset.
+R424 — Un pass puede crear recursos y fallar después.
+R425 — El cleanup de pass parcialmente creado no está formalizado.
+R426 — No existe garbage collection de presets reemplazados.
+R427 — Hot reload puede destruir recursos usados por GPU.
+R428 — No existe deferred destruction para preset resources.
+R429 — No existe versionado de preset.
+R430 — No existe compatibility check preset/swapchain.
+R431 — No existe compatibility check preset/device.
+R432 — No existe cache de pipelines por preset robusta.
+R433 — No existe cache de descriptors por pass.
+R434 — Sampler bindings dependen de metadata externa.
+R435 — Sampler names pueden no corresponder a bindings.
+R436 — No existe comprobación de nombres duplicados.
+R437 — No existe comprobación de binding duplicado.
+R438 — Push constant size puede superar device limit.
+R439 — UBO size puede superar device limit.
+R440 — No existe validación std140/std430 contra CPU struct.
+R441 — UniformData depende de layout binario manual.
+R442 — No existe static_assert de offsets de UBO.
+R443 — No existe validación de alignment del UBO.
+R444 — No existe reflection→CPU struct validation.
+R445 — No existe ABI version del preset.
+R446 — No existe migración de presets antiguos.
+R447 — Un preset puede ser válido estructuralmente pero incompatible semánticamente.
+R448 — No existe diagnóstico detallado de preset incompatibility.
+R449 — El renderer mezcla carga, creación y ejecución de preset.
+R450 — La arquitectura de presets carece de separación build/runtime.
+R451 — Upload image y staging tienen ownership implícito.
+R452 — uploadCreated_ no representa necesariamente ambos recursos válidos.
+R453 — Una creación parcial puede dejar uploadCreated_ incoherente.
+R454 — Si staging se crea y image falla, puede quedar staging filtrado.
+R455 — Upload puede destruir recursos mientras frame está activo.
+R456 — No existe deferred destruction.
+R457 — No existe fence asociada al upload.
+R458 — No existe timeline asociado al upload.
+R459 — No existe queue específica de transferencia.
+R460 — Upload usa la graphics queue.
+R461 — Upload puede serializar rendering.
+R462 — Upload no tiene rollback transaccional completo.
+R463 — No se comprueba overflow width*height*pixelSize.
+R464 — Conversión de dimensiones puede desbordar.
+R465 — VkImageBlit convierte dimensiones unsigned a signed.
+R466 — No se comprueba que dimensiones quepan en int32_t.
+R467 — Se fuerza VK_FILTER_LINEAR.
+R468 — No se comprueba soporte de linear blit.
+R469 — No existe fallback a nearest.
+R470 — No se consulta optimalTilingFeatures.
+R471 — No se valida format feature para blit.
+R472 — No se valida usage real del image.
+R473 — Upload puede devolver éxito con operación incompleta.
+R474 — No existe estado upload pending.
+R475 — No existe estado upload complete.
+R476 — No existe callback/future de upload.
+R477 — No existe cancelación de upload.
+R478 — No existe límite de tamaño de upload.
+R479 — No existe throttling de uploads.
+R480 — No existe staging ring.
+R481 — Hay dos implementaciones de screenshot.
+R482 — El renderer tiene lógica propia de screenshot.
+R483 — VkScreenshot tiene otra lógica.
+R484 — Las dos asumen layouts diferentes.
+R485 — Una ruta parte de PRESENT_SRC.
+R486 — Otra parte de COLOR_ATTACHMENT.
+R487 — No existe fuente única de verdad de screenshot state.
+R488 — ScreenshotRequest usa width*height*4 sin protección de overflow.
+R489 — resize() puede reservar cantidades enormes.
+R490 — No existe límite de screenshot.
+R491 — No existe validación de staging size.
+R492 — Staging screenshot puede destruirse durante frame activo.
+R493 — No existe fence específica para screenshot.
+R494 — No existe estado screenshot pending/completed formal.
+R495 — screenshotCopied_ puede representar estado ambiguo.
+R496 — No existe tracking de image layout para screenshot.
+R497 — Screenshot fuerza COLOR aspect.
+R498 — Screenshot no tiene política para formatos no-color.
+R499 — No existe conversión BGRA/RGBA centralizada.
+R500 — El comentario BGRA output no garantiza formato real de origen.
+R501 — beginFrame() tiene demasiadas responsabilidades.
+R502 — beginFrame() mezcla acquire, fence, resize y recording.
+R503 — endFrame() depende de estado implícito.
+R504 — present() depende de que endFrame() haya tenido éxito.
+R505 — No existe contrato fuerte begin/end/present.
+R506 — Se puede llegar a present() después de fallo de recording.
+R507 — No existe frame abort API.
+R508 — No existe cancelFrame().
+R509 — No existe rollback de semaphores.
+R510 — No existe rollback de acquired image.
+R511 — No existe ownership explícito de current frame.
+R512 — currentFrame_ es un índice simple sin FrameContext.
+R513 — No existe FrameContext.
+R514 — No existe per-frame resource bundle.
+R515 — No existe per-frame descriptor state.
+R516 — No existe per-frame upload state.
+R517 — No existe per-frame screenshot state.
+R518 — No existe per-frame uniform allocation.
+R519 — No existe per-frame fence metadata.
+R520 — No existe per-frame timestamp.
+R521 — No existe frame ID global.
+R522 — No existe correlación CPU/GPU por frame.
+R523 — No existe GPU timing por frame.
+R524 — No existe frame timeout diagnostic.
+R525 — No existe detection de GPU hang.
+R526 — No existe detection de stalled fence.
+R527 — No existe diagnóstico de frame stuck.
+R528 — No existe recuperación de device lost.
+R529 — No existe recovery path para VK_ERROR_DEVICE_LOST.
+R530 — Un device lost requiere reinicio/reconstrucción externa.
+R531 — Gran parte del estado Vulkan está declarado public.
+R532 — Los módulos pueden modificar internals directamente.
+R533 — No existe encapsulación real del device.
+R534 — No existe encapsulación real del swapchain.
+R535 — No existe encapsulación real de queues.
+R536 — No existe encapsulación real de sync.
+R537 — No existe encapsulación real de descriptor pool.
+R538 — No existe encapsulación real de command pool.
+R539 — No existe encapsulación real de recursos.
+R540 — VulkanRenderer funciona como facade y storage simultáneamente.
+R541 — Los módulos dependen directamente de VulkanRenderer.
+R542 — VkCtx solo envuelve una referencia y no aporta aislamiento.
+R543 — VkCtx no representa un contexto Vulkan real.
+R544 — No existe dependency injection de device/queues.
+R545 — No existe resource manager.
+R546 — No existe command manager robusto.
+R547 — No existe synchronization manager.
+R548 — No existe swapchain manager autónomo.
+R549 — No existe pipeline manager autónomo.
+R550 — No existe descriptor manager autónomo.
+R551 — No existe shader manager autónomo.
+R552 — No existe screenshot manager único.
+R553 — No existe upload manager único.
+R554 — No existe lifecycle coordinator.
+R555 — No existe ownership graph.
+R556 — Los destructores dependen de orden externo.
+R557 — El shutdown no es transactional.
+R558 — No está demostrada la idempotencia de todos los destroy.
+R559 — No existe validación de estado antes de cada destroy.
+R560 — No existe registro de recursos vivos para shutdown.
+R561 — No existe leak report Vulkan.
+R562 — No existe resource census.
+R563 — No existe debug naming sistemático.
+R564 — Los handles Vulkan carecen de nombres de debug consistentes.
+R565 — No existe ownership annotation.
+R566 — No existe thread ownership annotation.
+R567 — No existe frame ownership annotation.
+R568 — No existe GPU queue ownership annotation.
+R569 — La arquitectura permite accesos cruzados.
+R570 — Los módulos no tienen contratos claros de precondiciones.
+R571 — Los módulos no tienen contratos claros de postcondiciones.
+R572 — No existe error type Vulkan propio.
+R573 — bool pierde información de error.
+R574 — No se distingue recoverable/fatal.
+R575 — No se distingue device-lost/out-of-date/out-of-memory.
+R576 — No existe clasificación central de VkResult.
+R577 — No existe error propagation consistente.
+R578 — No existe telemetry de errores Vulkan.
+R579 — No existe crash context Vulkan completo.
+R580 — Diagnosticar un fallo requiere reconstruir estado manualmente.
+R581 — pendingShaderThreads_ no equivale a join.
+R582 — Un contador atómico no garantiza que un thread haya terminado.
+R583 — Shutdown puede empezar mientras shader thread crea recursos.
+R584 — shutdownRequested_ no excluye operaciones en curso.
+R585 — Existe ventana entre comprobar shutdown y usar device.
+R586 — vkDeviceWaitIdle() no sincroniza threads CPU.
+R587 — Esperar 30 segundos no constituye join.
+R588 — Tras timeout se puede destruir device con thread potencialmente vivo.
+R589 — Un thread puede utilizar function pointers durante shutdown.
+R590 — Un thread puede utilizar handles ya destruidos.
+R591 — No existe std::jthread.
+R592 — No existe future/join protocol para shader compilation.
+R593 — No existe cancellation token real.
+R594 — No existe worker state.
+R595 — No existe shutdown barrier.
+R596 — No existe shutdown phase 1/2/3.
+R597 — No existe quiescence protocol.
+R598 — No existe API que bloquee nuevas operaciones antes de destroy.
+R599 — No existe reference counting de operaciones GPU.
+R600 — No existe reference counting de recursos en uso.
+R601 — El shutdown puede producir use-after-free.
+R602 — El shutdown puede producir access violation.
+R603 — El shutdown puede producir device-lost secundario.
+R604 — El shutdown puede producir deadlock.
+R605 — El shutdown puede producir crash durante logging.
+R606 — No existe modo emergency shutdown separado.
+R607 — No existe shutdown diagnostic report.
+R608 — No existe lista de operaciones activas.
+R609 — No existe lista de threads activos.
+R610 — No existe lista de recursos activos.
+R611 — No existe snapshot de Vulkan state antes de destruir.
+R612 — No existe dump automático de estado ante fallo de shutdown.
+R613 — El orden de destrucción es demasiado implícito.
+R614 — No existe dependencia explícita device→queues→resources.
+R615 — No existe dependency validation antes de destroy.
+R616 — No existe prueba automatizada de shutdown concurrente.
+R617 — No existe stress test shader hot reload + shutdown.
+R618 — No existe stress test resize + shutdown.
+R619 — No existe stress test upload + shutdown.
+R620 — No existe stress test screenshot + shutdown.
+R621 — No existe stress test preset reload + shutdown.
+R622 — No existe stress test device-loss simulation.
+R623 — No existe stress test repeated initialize/shutdown.
+R624 — No existe test de partial initialization.
+R625 — No existe test de Vulkan failure injection.
+R626 — No existe test de allocator failure.
+R627 — No existe test de swapchain creation failure.
+R628 — No existe test de image-view creation failure.
+R629 — No existe test de descriptor allocation failure.
+R630 — No existe test de pipeline creation failure.
+R631 — UniformData depende de layout binario manual.
+R632 — No hay comprobación de offsets de campos.
+R633 — No hay comprobación de tamaño total contra shader.
+R634 — Padding manual puede divergir del layout shader.
+R635 — No hay reflection→UBO ABI validation.
+R636 — frameCount/frameDirection dependen del ABI del shader.
+R637 — No hay versionado de UniformData.
+R638 — No hay compatibilidad entre shaders de distintas versiones.
+R639 — Push constants dependen de tamaños externos.
+R640 — No hay validación contra maxPushConstantsSize.
+R641 — No hay validación de stage overlap.
+R642 — No hay validación de offset alignment.
+R643 — No hay validación de rango.
+R644 — No hay schema de push constants.
+R645 — pushDefaults puede no coincidir con pushConstantSize.
+R646 — No se comprueba longitud de pushDefaults.
+R647 — No se comprueba que push defaults sean válidos.
+R648 — No existe generación de defaults basada en reflection.
+R649 — No existe migración de push layouts.
+R650 — No existe diagnóstico específico de push mismatch.
+R651 — Render target formats pueden divergir del pipeline.
+R652 — No existe validation de attachment compatibility.
+R653 — No existe validation de render area.
+R654 — cmdBeginRendering fuerza un único color attachment.
+R655 — No existe soporte de múltiples color attachments.
+R656 — No existe depth attachment en cmdBeginRendering.
+R657 — No existe stencil attachment.
+R658 — Load/store ops están hardcodeados.
+R659 — No existe política por pass para load/store.
+R660 — No existe resolve attachment.
+R661 — No existe multisampling real.
+R662 — Render area usa directamente w/h.
+R663 — No valida w/h.
+R664 — No valida límites de render area.
+R665 — Screenshot copy usa supuestos de layout incompatibles con renderer.
+R666 — Screenshot staging no tiene ownership formal.
+R667 — Screenshot readback no tiene sincronización dedicada.
+R668 — Screenshot puede competir con presentación.
+R669 — No existe cola de readback.
+R670 — No existe pipeline de readback.
+R671 — No existe validación de row pitch.
+R672 — No existe validación de buffer offset para readback.
+R673 — No existe conversión de formato de screenshot centralizada.
+R674 — No existe validación del tamaño del staging frente a image extent.
+R675 — No existe protección frente a dimensiones negativas/convertidas.
+R676 — No existe límite de memoria para screenshots.
+R677 — No existe política de screenshots simultáneos.
+R678 — No existe cola de solicitudes de screenshot.
+R679 — pending es un único booleano y puede perder solicitudes.
+R680 — No existe ID de screenshot.
+R681 — No existe estado explícito de screenshot request lifecycle.
+R682 — No existe error específico de screenshot.
+R683 — El caller no recibe motivo detallado de fallo de screenshot.
+R684 — Screenshot y present comparten estado sin coordinador.
+R685 — No existe ownership del staging por frame.
+R686 — No existe fence asociada al readback.
+R687 — No existe timeline para saber cuándo leer pixels.
+R688 — La lectura CPU depende de flags globales.
+R689 — No existe invalidation formal de memoria host-visible de screenshot.
+R690 — No existe validación de coherencia del staging screenshot.
+R691 — No existe límite de frecuencia de screenshot.
+R692 — Screenshot puede provocar stalls GPU/CPU.
+R693 — No existe backpressure de screenshot.
+R694 — No existe worker para escritura de imagen.
+R695 — No existe separación GPU copy/CPU encode.
+R696 — No existe validación de destino de screenshot.
+R697 — No existe cleanup transaccional de screenshot.
+R698 — No existe recuperación tras fallo de staging creation.
+R699 — No existe recuperación tras fallo de copy command.
+R700 — No existe recuperación tras fallo de submit.
+R701 — Screenshot failure puede dejar flags incoherentes.
+R702 — No existe reset completo de screenshot state.
+R703 — No existe prueba de screenshot durante resize.
+R704 — No existe prueba de screenshot durante present out-of-date.
+R705 — No existe prueba de screenshot durante shutdown.
+R706 — No existe prueba de screenshot con formatos distintos.
+R707 — No existe prueba de screenshot con GPU sin linear blit.
+R708 — No existe prueba de screenshot con minimización.
+R709 — No existe prueba de screenshot repetido.
+R710 — No existe prueba de screenshot concurrente.
+R711 — No existe test de screenshot memory exhaustion.
+R712 — No existe test de screenshot device lost.
+R713 — No existe test de screenshot staging failure.
+R714 — No existe test de screenshot submit failure.
+R715 — No existe test de screenshot copy failure.
+R716 — No existe test de screenshot layout mismatch.
+R717 — No existe test de screenshot ownership mismatch.
+R718 — No existe test de screenshot format conversion.
+R719 — No existe test de screenshot readback synchronization.
+R720 — No existe test de screenshot lifecycle completo.
+R721 — g_vkModule es global de proceso.
+R722 — Los function pointers Vulkan son globales.
+R723 — pfn_vkGetDeviceProcAddr se obtiene pero no se valida.
+R724 — Los function pointers globales se cargan sin validación individual.
+R725 — initialize() tiene rollback incompleto.
+R726 — Un fallo después de LoadLibrary deja la DLL cargada.
+R727 — Un fallo posterior a instance creation puede dejar la instancia viva.
+R728 — initialized_ se establece demasiado tarde.
+R729 — shutdown destruye Vulkan antes de detener shader threads.
+R730 — shutdownRequested_ se activa demasiado tarde.
+R731 — El contador atómico no demuestra sincronización completa.
+R732 — El timeout de 30 s aún puede destruir VkDevice con threads vivos.
+R733 — No hay join real de shader threads.
+R734 — vkDeviceWaitIdle() no sincroniza threads CPU.
+R735 — shutdown asume pfn_vkDeviceWaitIdle válido.
+R736 — sync destruction asume creación completa.
+R737 — No existe explicit partial-init state machine.
+R738 — beginFrame solo trata VK_TIMEOUT de vkWaitForFences.
+R739 — fence reset ocurre después de acquire.
+R740 — BeginCommandBuffer fallido puede dejar imageAvailable semaphore sin consumir.
+R741 — currentImageIndex_ cambia antes de frameActive_.
+R742 — No existe rollback del image acquire.
+R743 — resize se llama desde beginFrame sin estado explícito de recreación.
+R744 — upload puede destruir uploadStaging_ con frame activo.
+R745 — upload puede destruir uploadImage_ con frame activo.
+R746 — upload creation failure puede dejar recursos parciales.
+R747 — staging puede filtrarse si image creation falla.
+R748 — uploadCreated_ puede quedar true con uploadImage_ inválido.
+R749 — uploadBuffer() retorna silenciosamente si no está mapeado.
+R750 — uploadTexture puede retornar true sin copiar datos.
+R751 — dataSize carece de validación de overflow.
+R752 — w/h se castean a int32_t sin range check.
+R753 — Se fuerza VK_FILTER_LINEAR sin comprobar soporte.
+R754 — Swapchain image adquirida se trata como VK_IMAGE_LAYOUT_UNDEFINED.
+R755 — Esa transición puede descartar contenido previo.
+R756 — currentLayout no es single source of truth.
+R757 — requestScreenshot tiene overflow potencial en resize(w*h*4).
+R758 — ensureScreenshotStaging puede destruir staging durante frame activo.
+R759 — Existen dos implementaciones incompatibles de screenshot copy.
+R760 — No existe single source of truth para screenshot layout.
+R761 — createSwapchain() ignora vkGetPhysicalDeviceSurfaceCapabilitiesKHR.
+R762 — La selección de formato puede sobrescribir una preferencia anterior.
+R763 — No se valida soporte de VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR.
+R764 — No se valida soporte de VK_IMAGE_USAGE_TRANSFER_DST_BIT.
+R765 — createSwapchain() destruye old swapchain demasiado pronto.
+R766 — Old swapchain se destruye antes de construir todo el nuevo estado.
+R767 — Resultados de vkGetSwapchainImagesKHR se ignoran.
+R768 — Swapchain image count no se valida.
+R769 — resize() destruye swapchain actual antes de recrear.
+R770 — resize() ignora resultado de createSwapchain().
+R771 — resize() puede ejecutarse con device/surface/function pointers inválidos.
+R772 — createSyncObjects() usa ownership por flags/índices en vez de ownership explícito.
+R773 — Los errores de sync creation carecen de object/index detail.
+R774 — createDescriptorSetLayout() ignora VkResult.
+R775 — allocateDescriptorSet() ignora VkResult.
+R776 — updateDescriptorSetTexture() no valida descriptor/binding/resources/layout.
+R777 — updateDescriptorSetUniform() no valida range/alignment/device limits.
+R778 — Descriptor pool counts son rígidos y pueden no coincidir con uso.
+R779 — No se maneja VK_ERROR_FRAGMENTED_POOL.
+R780 — cmdBeginRendering() no valida command buffer/frame activo.
+R781 — cmdEndRendering() no valida rendering state.
+R782 — cmdBindPipeline() recibe layout pero no lo usa.
+R783 — cmdBindPipeline() no valida pipeline.
+R784 — cmdBindDescriptorSet() no valida compatibilidad pipeline-layout/set.
+R785 — cmdBindVertexBuffer() no valida buffer.
+R786 — cmdSetViewport() no valida dimensiones/device limits.
+R787 — cmdSetScissor() no valida limits/state.
+R788 — cmdPushConstants() no valida size/offset/alignment/limit/layout.
+R789 — cmdPushConstants() permite data==nullptr con size>0.
+R790 — cmdDraw() no valida pipeline/vertex input state.
+R791 — cmdBlitImage() tiene otra ruta uint32→int32 con overflow/truncation.
+R792 — cmdBlitImage() fuerza VK_FILTER_LINEAR sin comprobar soporte.
+R793 — cmdCopyImageToBuffer() fuerza COLOR aspect.
+R794 — cmdCopyBufferToImage() no valida format/aspect assumptions.
+R795 — cmdTransitionLayout() usa TOP_OF_PIPE→BOTTOM_OF_PIPE como fallback genérico.
+R796 — cmdTransitionLayout() actualiza currentLayout antes de ejecución GPU.
+R797 — cmdTransitionLayout() no trata oldLayout==newLayout.
+R798 — La tabla de transiciones soportadas está incompleta.
+R799 — cmdTransitionImage() duplica lógica de cmdTransitionLayout().
+R800 — cmdTransitionImage() no actualiza currentLayout.
+R801 — cmdTransitionImage() tiene fallback genérico inválido.
+R802 — Present transitions usan BOTTOM_OF_PIPE de forma demasiado genérica.
+R803 — transitionImageLayoutImmediate() ignora allocation failure.
+R804 — Ignora vkBeginCommandBuffer failure.
+R805 — Ignora vkEndCommandBuffer failure.
+R806 — Ignora vkQueueSubmit failure.
+R807 — Ignora vkQueueWaitIdle failure.
+R808 — transitionImageLayoutImmediate() puede devolver true tras errores Vulkan.
+R809 — Temporary command buffer path carece de cleanup robusto en fallos parciales.
+R810 — Immediate transition mezcla command pool normal y one-shot.
+R811 — Immediate transition fuerza vkQueueWaitIdle.
+R812 — Immediate operations pueden interferir con frame activo.
+R813 — findMemoryType() usa UINT32_MAX sentinel.
+R814 — findMemoryType() usa 1 << i sin tipo unsigned explícito.
+R815 — allocateImageMemory() no valida outMem.
+R816 — allocateImageMemory() no valida image.
+R817 — allocateImageMemory() no valida device state alrededor de memory requirements.
+R818 — createPipelineLayout() ignora VkResult.
+R819 — createShaderModule() valida magic pero no estructura SPIR-V completa.
+R820 — createShaderModule() no protege explícitamente overflow de codeSize.
+R821 — Shutdown flag check tiene race window antes de shader module creation.
+R822 — createGraphicsPipeline() asume device válido durante toda la creación.
+R823 — depthAttachmentFormat se asigna siempre sin política coherente con hasDepth.
+R824 — createGraphicsPipeline() hardcodea VK_SAMPLE_COUNT_1_BIT.
+R825 — createGraphicsPipeline() hardcodea frontFace CLOCKWISE.
+R826 — No valida vertex binding/attributes contra shader.
+R827 — No valida counts de vertex attributes/bindings contra device limits.
+R828 — Pipeline failure log usa ruta relativa build\\vk_pipeline_fail.log.
+R829 — Pipeline failure se registra fuera del logger central de Monix.
+R830 — Los shader modules se destruyen inmediatamente después de pipeline creation; limita cache/debug/hot-reload y debe tratarse como limitación arquitectónica de rendimiento, no como crash directo.
+
+FIN DEL INVENTARIO R1–R830.
+Nota: los IDs R1–R830 son el inventario consolidado de la auditoría; los hallazgos R721–R830 fueron contrastados directamente con los módulos Vulkan correspondientes.

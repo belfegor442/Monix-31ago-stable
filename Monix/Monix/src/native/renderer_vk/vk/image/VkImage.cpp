@@ -2,8 +2,12 @@
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
 #include "vk/memory/VkMemory.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat fmt,
                                      bool renderTarget, bool cpuReadable) {
@@ -30,7 +34,9 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
         imageInfo.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     }
 
-    if (pfn_vkCreateImage(r.device_, &imageInfo, nullptr, &result.image) != VK_SUCCESS) {
+    VkResult vr = pfn_vkCreateImage(r.device_, &imageInfo, nullptr, &result.image);
+    if (vr != VK_SUCCESS) {
+        vkLog().onError(vr, "createImage", "vkCreateImage");
         return result;
     }
 
@@ -55,7 +61,9 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
     viewInfo.subresourceRange.baseArrayLayer = 0;
     viewInfo.subresourceRange.layerCount = 1;
 
-    if (pfn_vkCreateImageView(r.device_, &viewInfo, nullptr, &result.view) != VK_SUCCESS) {
+    vr = pfn_vkCreateImageView(r.device_, &viewInfo, nullptr, &result.view);
+    if (vr != VK_SUCCESS) {
+        vkLog().onError(vr, "createImage", "vkCreateImageView");
         pfn_vkDestroyImage(r.device_, result.image, nullptr);
         pfn_vkFreeMemory(r.device_, result.memory, nullptr);
         result.image = VK_NULL_HANDLE;

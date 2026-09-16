@@ -2,9 +2,13 @@
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
 #include "vk/memory/VkMemory.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 #include <cstring>
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsageFlags usage,
                                        VkMemoryPropertyFlags props) {
@@ -17,7 +21,9 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
     bufferInfo.usage = usage;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (pfn_vkCreateBuffer(r.device_, &bufferInfo, nullptr, &result.buffer) != VK_SUCCESS) {
+    VkResult vr = pfn_vkCreateBuffer(r.device_, &bufferInfo, nullptr, &result.buffer);
+    if (vr != VK_SUCCESS) {
+        vkLog().onError(vr, "createBuffer", "vkCreateBuffer");
         return result;
     }
 
@@ -35,13 +41,17 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
         return result;
     }
 
-    if (pfn_vkAllocateMemory(r.device_, &allocInfo, nullptr, &result.memory) != VK_SUCCESS) {
+    vr = pfn_vkAllocateMemory(r.device_, &allocInfo, nullptr, &result.memory);
+    if (vr != VK_SUCCESS) {
+        vkLog().onError(vr, "createBuffer", "vkAllocateMemory");
         pfn_vkDestroyBuffer(r.device_, result.buffer, nullptr);
         result.buffer = VK_NULL_HANDLE;
         return result;
     }
 
-    if (pfn_vkBindBufferMemory(r.device_, result.buffer, result.memory, 0) != VK_SUCCESS) {
+    vr = pfn_vkBindBufferMemory(r.device_, result.buffer, result.memory, 0);
+    if (vr != VK_SUCCESS) {
+        vkLog().onError(vr, "createBuffer", "vkBindBufferMemory");
         pfn_vkFreeMemory(r.device_, result.memory, nullptr);
         pfn_vkDestroyBuffer(r.device_, result.buffer, nullptr);
         result.buffer = VK_NULL_HANDLE;
@@ -51,7 +61,9 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
     result.size = size;
 
     if (props & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
-        if (pfn_vkMapMemory(r.device_, result.memory, 0, size, 0, &result.mapped) != VK_SUCCESS) {
+        vr = pfn_vkMapMemory(r.device_, result.memory, 0, size, 0, &result.mapped);
+        if (vr != VK_SUCCESS) {
+            vkLog().onError(vr, "createBuffer", "vkMapMemory");
             result.mapped = nullptr;
         }
     }

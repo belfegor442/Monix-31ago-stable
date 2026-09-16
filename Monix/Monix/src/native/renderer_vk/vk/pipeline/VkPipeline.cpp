@@ -1,6 +1,8 @@
 #include "vk/pipeline/VkPipeline.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx {
     VulkanRenderer& r;
@@ -9,6 +11,8 @@ struct VkCtx {
         return r.shutdownRequested_.load(std::memory_order_acquire);
     }
 };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 VkPipelineLayout vk_pipe::createPipelineLayout(VkCtx& ctx,
     std::span<const VkDescriptorSetLayout> descLayouts,
@@ -21,7 +25,8 @@ VkPipelineLayout vk_pipe::createPipelineLayout(VkCtx& ctx,
     layoutInfo.pPushConstantRanges = pushRanges.data();
 
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    pfn_vkCreatePipelineLayout(ctx.device(), &layoutInfo, nullptr, &layout);
+    VkResult result = pfn_vkCreatePipelineLayout(ctx.device(), &layoutInfo, nullptr, &layout);
+    if (result != VK_SUCCESS) vkLog().onError(result, "createPipelineLayout", "VkPipelineLayout");
     return layout;
 }
 
@@ -186,12 +191,7 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
     destroyShaderModule(ctx, fragMod);
 
     if (result != VK_SUCCESS) {
-        FILE* pf = nullptr;
-        fopen_s(&pf, "build\\vk_pipeline_fail.log", "a");
-        if (pf) {
-            fprintf(pf, "VkCreateGraphicsPipelines FAILED: VkResult=%d\n", (int)result);
-            fclose(pf);
-        }
+        vkLog().onError(result, "createGraphicsPipeline", "vkCreateGraphicsPipelines");
         return VK_NULL_HANDLE;
     }
     return pipeline;

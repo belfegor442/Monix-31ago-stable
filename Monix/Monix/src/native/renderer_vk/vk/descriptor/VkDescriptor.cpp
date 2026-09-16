@@ -1,8 +1,12 @@
 #include "vk/descriptor/VkDescriptor.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     auto& r = ctx.r;
@@ -19,6 +23,7 @@ bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     poolInfo.pPoolSizes = poolSizes;
 
     VkResult result = pfn_vkCreateDescriptorPool(r.device_, &poolInfo, nullptr, &r.descPool_);
+    if (result != VK_SUCCESS) vkLog().onError(result, "createDescriptorPool", "VkDescriptorPool");
     return result == VK_SUCCESS;
 }
 
@@ -31,7 +36,8 @@ VkDescriptorSetLayout vk_desc::createDescriptorSetLayout(VkCtx& ctx,
     layoutInfo.pBindings = bindings.data();
 
     VkDescriptorSetLayout layout = VK_NULL_HANDLE;
-    pfn_vkCreateDescriptorSetLayout(r.device_, &layoutInfo, nullptr, &layout);
+    VkResult result = pfn_vkCreateDescriptorSetLayout(r.device_, &layoutInfo, nullptr, &layout);
+    if (result != VK_SUCCESS) vkLog().onError(result, "createDescriptorSetLayout", "VkDescriptorSetLayout");
     return layout;
 }
 
@@ -49,7 +55,8 @@ VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout
     allocInfo.pSetLayouts = &layout;
 
     VkDescriptorSet set = VK_NULL_HANDLE;
-    pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
+    VkResult result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
+    if (result != VK_SUCCESS) vkLog().onError(result, "allocateDescriptorSet", "VkDescriptorSet");
     return set;
 }
 

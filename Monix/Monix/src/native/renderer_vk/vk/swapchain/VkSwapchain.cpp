@@ -1,10 +1,14 @@
 #include "vk/swapchain/VkSwapchain.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 #include <algorithm>
 #include <vector>
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 bool vk_swap::createSurface(VkCtx& ctx, HWND hwnd) {
     auto& r = ctx.r;
@@ -15,7 +19,7 @@ bool vk_swap::createSurface(VkCtx& ctx, HWND hwnd) {
 
     VkResult result = pfn_vkCreateWin32SurfaceKHR(r.instance_, &createInfo, nullptr, &r.surface_);
     if (result != VK_SUCCESS) {
-        OutputDebugStringA("[VK] Failed to create Win32 surface\n");
+        vkLog().onError(result, "createSurface", "VkSurfaceKHR");
         return false;
     }
     return true;
@@ -25,28 +29,40 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     auto& r = ctx.r;
 
     VkSurfaceCapabilitiesKHR caps{};
-    pfn_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r.physDev_, r.surface_, &caps);
+    VkResult capsResult = pfn_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r.physDev_, r.surface_, &caps);
+    if (capsResult != VK_SUCCESS) {
+        vkLog().onError(capsResult, "createSwapchain", "getSurfaceCapabilities");
+        return false;
+    }
 
     uint32_t formatCount = 0;
-    if (pfn_vkGetPhysicalDeviceSurfaceFormatsKHR(r.physDev_, r.surface_, &formatCount, nullptr) != VK_SUCCESS || formatCount == 0) {
-        OutputDebugStringA("[VK] No surface formats available\n");
+    VkResult fmtResult1 = pfn_vkGetPhysicalDeviceSurfaceFormatsKHR(r.physDev_, r.surface_, &formatCount, nullptr);
+    if (fmtResult1 != VK_SUCCESS || formatCount == 0) {
+        vkLog().onError(fmtResult1 != VK_SUCCESS ? fmtResult1 : VK_ERROR_UNKNOWN,
+            "createSwapchain", "getSurfaceFormats(count)");
         return false;
     }
     std::vector<VkSurfaceFormatKHR> formats(formatCount);
-    if (pfn_vkGetPhysicalDeviceSurfaceFormatsKHR(r.physDev_, r.surface_, &formatCount, formats.data()) != VK_SUCCESS || formatCount == 0) {
-        OutputDebugStringA("[VK] Failed to enumerate surface formats\n");
+    VkResult fmtResult2 = pfn_vkGetPhysicalDeviceSurfaceFormatsKHR(r.physDev_, r.surface_, &formatCount, formats.data());
+    if (fmtResult2 != VK_SUCCESS || formatCount == 0) {
+        vkLog().onError(fmtResult2 != VK_SUCCESS ? fmtResult2 : VK_ERROR_UNKNOWN,
+            "createSwapchain", "getSurfaceFormats(data)");
         return false;
     }
 
     uint32_t presentModeCount = 0;
-    if (pfn_vkGetPhysicalDeviceSurfacePresentModesKHR(r.physDev_, r.surface_, &presentModeCount, nullptr) != VK_SUCCESS) {
-        OutputDebugStringA("[VK] Failed to enumerate present modes\n");
+    VkResult pmResult = pfn_vkGetPhysicalDeviceSurfacePresentModesKHR(r.physDev_, r.surface_, &presentModeCount, nullptr);
+    if (pmResult != VK_SUCCESS) {
+        vkLog().onError(pmResult, "createSwapchain", "getPresentModes(count)");
         return false;
     }
     std::vector<VkPresentModeKHR> presentModes(presentModeCount);
-    if (presentModeCount > 0 && pfn_vkGetPhysicalDeviceSurfacePresentModesKHR(r.physDev_, r.surface_, &presentModeCount, presentModes.data()) != VK_SUCCESS) {
-        OutputDebugStringA("[VK] Failed to read present modes\n");
-        return false;
+    if (presentModeCount > 0) {
+        pmResult = pfn_vkGetPhysicalDeviceSurfacePresentModesKHR(r.physDev_, r.surface_, &presentModeCount, presentModes.data());
+        if (pmResult != VK_SUCCESS) {
+            vkLog().onError(pmResult, "createSwapchain", "getPresentModes(data)");
+            return false;
+        }
     }
 
     VkSurfaceFormatKHR chosenFormat = formats[0];
@@ -118,7 +134,7 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
 
     VkResult result = pfn_vkCreateSwapchainKHR(r.device_, &createInfo, nullptr, &r.swapchain_);
     if (result != VK_SUCCESS) {
-        OutputDebugStringA("[VK] Failed to create swapchain\n");
+        vkLog().onError(result, "createSwapchain", "vkCreateSwapchainKHR");
         if (r.oldSwapchain_) {
             pfn_vkDestroySwapchainKHR(r.device_, r.oldSwapchain_, nullptr);
             r.oldSwapchain_ = VK_NULL_HANDLE;
@@ -151,7 +167,8 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
 
         result = pfn_vkCreateImageView(r.device_, &viewInfo, nullptr, &r.swapchainImageViews_[i]);
         if (result != VK_SUCCESS) {
-            OutputDebugStringA("[VK] Failed to create swapchain image view\n");
+            char buf[64]; sprintf_s(buf, "swapchain.imageView[%u]", i);
+            vkLog().onError(result, "createSwapchain", buf);
             for (uint32_t created = 0; created < i; ++created) {
                 if (r.swapchainImageViews_[created]) {
                     pfn_vkDestroyImageView(r.device_, r.swapchainImageViews_[created], nullptr);

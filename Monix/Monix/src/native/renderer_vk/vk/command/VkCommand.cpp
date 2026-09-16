@@ -1,8 +1,12 @@
 #include "vk/command/VkCommand.hpp"
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
+#include "renderer_vk/core/VkResultClassifier.hpp"
+#include "renderer_vk/core/VulkanErrorLog.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 
 bool vk_cmd::createCommandPool(VkCtx& ctx) {
     auto& r = ctx.r;
@@ -12,6 +16,7 @@ bool vk_cmd::createCommandPool(VkCtx& ctx) {
     poolInfo.queueFamilyIndex = r.graphicsFamily_;
 
     VkResult result = pfn_vkCreateCommandPool(r.device_, &poolInfo, nullptr, &r.cmdPool_);
+    if (result != VK_SUCCESS) vkLog().onError(result, "createCommandPool", "VkCommandPool");
     return result == VK_SUCCESS;
 }
 
@@ -24,6 +29,7 @@ bool vk_cmd::allocateCommandBuffers(VkCtx& ctx) {
     allocInfo.commandBufferCount = kMaxFramesInFlight;
 
     VkResult result = pfn_vkAllocateCommandBuffers(r.device_, &allocInfo, r.cmdBuffers_.data());
+    if (result != VK_SUCCESS) vkLog().onError(result, "allocateCommandBuffers", "VkCommandBuffer");
     return result == VK_SUCCESS;
 }
 
@@ -37,17 +43,26 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
     allocInfo.commandBufferCount = 1;
 
     VkCommandBuffer cmd;
-    pfn_vkAllocateCommandBuffers(r.device_, &allocInfo, &cmd);
+    VkResult result = pfn_vkAllocateCommandBuffers(r.device_, &allocInfo, &cmd);
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "transitionImageLayoutImmediate", "allocateCommandBuffer");
+        return false;
+    }
 
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    pfn_vkBeginCommandBuffer(cmd, &beginInfo);
+    result = pfn_vkBeginCommandBuffer(cmd, &beginInfo);
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "transitionImageLayoutImmediate", "beginCommandBuffer");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
+    }
 
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.oldLayout = static_cast<VkImageLayout>(oldLayout);
-    barrier.newLayout = static_cast<VkImageLayout>(newLayout);
+    barrier.oldLayout = oldLayout;
+    barrier.newLayout = newLayout;
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = image;
@@ -101,8 +116,17 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &cmd;
 
-    pfn_vkQueueSubmit(r.graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
-    pfn_vkQueueWaitIdle(r.graphicsQueue_);
+    result = pfn_vkQueueSubmit(r.graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "transitionImageLayoutImmediate", "queueSubmit");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
+    }
+
+    result = pfn_vkQueueWaitIdle(r.graphicsQueue_);
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "transitionImageLayoutImmediate", "queueWaitIdle");
+    }
 
     pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
     return true;

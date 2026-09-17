@@ -154,8 +154,9 @@ void MonixApp::DrawClickDebug(HDC dc, const RECT& clientRect) {
 
 void MonixApp::DrawNotifications(HDC dc, const RECT& clientRect) {
   int y = 84;
-  for (std::size_t i = 0; i < state_.notifState.items.size(); ++i) {
-    const auto& item = state_.notifState.items[i];
+  // M6 FIX: Iterate in reverse so newest notifications (at back) appear at top
+  for (std::size_t i = state_.notifState.items.size(); i > 0; --i) {
+    const auto& item = state_.notifState.items[i - 1];
     RECT card {
       clientRect.right - kNotificationWidth - 18,
       y,

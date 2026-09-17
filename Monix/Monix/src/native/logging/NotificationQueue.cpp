@@ -22,7 +22,8 @@ void NotificationQueue::Queue(const LogEntry& entry) {
     item.level = entry.level;
     item.eventId = entry.eventId;
     item.expiresAtMs = GetTickCount64() + config_.durationMs;
-    items_.insert(items_.begin(), std::move(item));
+    // M6 FIX: Use O(1) push_back instead of O(n) insert at front.
+    items_.push_back(std::move(item));
     if (static_cast<int>(items_.size()) > config_.maxStack) {
       items_.resize(config_.maxStack);
     }

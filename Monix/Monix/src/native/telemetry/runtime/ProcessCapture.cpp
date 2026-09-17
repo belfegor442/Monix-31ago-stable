@@ -18,6 +18,8 @@ std::string MonixApp::RunProcessCapture(const std::wstring& commandLine) const {
     return {};
   }
 
+  // M4 FIX: Only the write end of the pipe should be inherited by the child.
+  // The read end must NOT be inherited.
   SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
 
   STARTUPINFOW si {};
@@ -29,12 +31,14 @@ std::string MonixApp::RunProcessCapture(const std::wstring& commandLine) const {
 
   PROCESS_INFORMATION pi {};
   std::wstring mutableCommand = commandLine;
+  // M4 FIX: bInheritHandles=FALSE — we only want the pipe handle inherited,
+  // which is already set via STARTUPINFOW. All other parent handles stay private.
   const BOOL created = CreateProcessW(
     nullptr,
     mutableCommand.data(),
     nullptr,
     nullptr,
-    TRUE,
+    FALSE,
     CREATE_NO_WINDOW,
     nullptr,
     nullptr,

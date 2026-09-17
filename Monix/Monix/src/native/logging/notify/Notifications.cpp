@@ -25,7 +25,7 @@ void MonixApp::QueueNotification(const LogEntry& entry) {
   item.expiresAtMs = GetTickCount64() + config_.notificationDurationMs;
   {
     std::lock_guard<std::recursive_mutex> stateLock(stateMutex_);
-    state_.notifState.items.insert(state_.notifState.items.begin(), std::move(item));
+    state_.notifState.items.push_back(std::move(item));
     if (static_cast<int>(state_.notifState.items.size()) > config_.notificationMaxStack) {
       state_.notifState.items.resize(config_.notificationMaxStack);
     }

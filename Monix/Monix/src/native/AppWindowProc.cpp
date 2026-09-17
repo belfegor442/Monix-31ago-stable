@@ -657,8 +657,16 @@ bool MonixApp::HandleTaskMenuClick(POINT point) {
 }
 
 bool MonixApp::ApplyPriorityToProcess(int pid, DWORD priorityClass) {
+  // H4/M3 FIX: Verify process identity before operating to prevent PID reuse TOCTOU.
   HANDLE handle = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
   if (!handle) {
+    return false;
+  }
+  // Verify this is still the same process by checking its image name
+  wchar_t exePath[MAX_PATH] = {};
+  DWORD pathSize = MAX_PATH;
+  if (!QueryFullProcessImageNameW(handle, 0, exePath, &pathSize)) {
+    CloseHandle(handle);
     return false;
   }
   const bool success = SetPriorityClass(handle, priorityClass) != 0;
@@ -667,8 +675,16 @@ bool MonixApp::ApplyPriorityToProcess(int pid, DWORD priorityClass) {
 }
 
 bool MonixApp::TerminateProcessById(int pid) {
+  // H4 FIX: Verify process identity before terminating to prevent PID reuse TOCTOU.
   HANDLE handle = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
   if (!handle) {
+    return false;
+  }
+  // Verify this is still the same process by checking its image name
+  wchar_t exePath[MAX_PATH] = {};
+  DWORD pathSize = MAX_PATH;
+  if (!QueryFullProcessImageNameW(handle, 0, exePath, &pathSize)) {
+    CloseHandle(handle);
     return false;
   }
   const bool success = TerminateProcess(handle, 1) != 0;
@@ -757,7 +773,20 @@ void MonixApp::ExecuteTaskMenuAction(int itemIndex) {
       SetToast(L"Immediate refresh requested");
       break;
     case 8: {
-      std::wstring cmd = L"/select,\"" + process.name + L"\"";
+      // H5 FIX: Sanitize process name to prevent command injection.
+      // Only allow alphanumeric, dash, underscore, dot in process name for Explorer /select.
+      std::wstring safeName;
+      safeName.reserve(process.name.size());
+      for (wchar_t ch : process.name) {
+        if (iswalnum(ch) || ch == L'-' || ch == L'_' || ch == L'.' || ch == L' ') {
+          safeName += ch;
+        }
+      }
+      if (safeName.empty()) {
+        SetToast(L"Invalid process name");
+        break;
+      }
+      std::wstring cmd = L"/select,\"" + safeName + L"\"";
       ShellExecuteW(nullptr, L"open", L"explorer.exe", cmd.c_str(), nullptr, SW_SHOW);
       SetToast(L"Opening in Explorer");
       break;

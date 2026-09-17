@@ -10,10 +10,26 @@
 #include "ui/render/panels/settings/RenderSettings.hpp"
 
 void MonixApp::Render(HDC dc, const RECT& clientRect) {
-  std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+  // H1 FIX: Copy state snapshot under lock, then render without holding the lock.
+  // This prevents blocking the telemetry thread during the entire frame.
+  struct RenderState {
+    bool loggedIn = false;
+    bool introActive = false;
+    Tab activeTab = Tab::Log;
+    bool taskMenuVisible = false;
+  };
+  RenderState rs;
+  {
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+    rs.loggedIn = state_.loggedIn;
+    rs.introActive = state_.intro.active;
+    rs.activeTab = state_.activeTab;
+    rs.taskMenuVisible = state_.taskMenu.visible;
+  }
+
   DrawBackground(dc, clientRect);
 
-  if (!state_.loggedIn) {
+  if (!rs.loggedIn) {
     kernel_.Update();
     if (!kernel_.IsRunning()) {
       kernelDisplay_.Draw(dc, clientRect, kernel_, bodyFont_, smallFont_, dpiScale_);
@@ -24,7 +40,7 @@ void MonixApp::Render(HDC dc, const RECT& clientRect) {
     TransitionToLoggedIn();
   }
 
-  if (state_.intro.active) {
+  if (rs.introActive) {
     DrawIntro(dc, clientRect);
     return;
   }
@@ -38,7 +54,7 @@ void MonixApp::Render(HDC dc, const RECT& clientRect) {
 
   DrawTabs(dc, clientRect);
 
-  switch (state_.activeTab) {
+  switch (rs.activeTab) {
     case Tab::Log: DrawLogView(dc, clientRect); break;
     case Tab::Tasks: DrawTasksView(dc, clientRect); break;
     case Tab::Hardware: DrawHardwareView(dc, clientRect); break;
@@ -47,7 +63,7 @@ void MonixApp::Render(HDC dc, const RECT& clientRect) {
     case Tab::Settings: DrawSettingsView(dc, clientRect); break;
   }
 
-  if (state_.taskMenu.visible) {
+  if (rs.taskMenuVisible) {
     DrawTaskContextMenu(dc);
   }
 

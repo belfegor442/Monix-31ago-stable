@@ -263,6 +263,8 @@ void MonixApp::DrawLogView(HDC dc, const RECT& clientRect) {
         break;
     }
   }
+  // M6 FIX: Reverse so newest entries (at back) appear at top of screen
+  std::reverse(filteredIndices.begin(), filteredIndices.end());
 
   const int totalFiltered = static_cast<int>(filteredIndices.size());
   const int maxScroll = std::max(0, totalFiltered - visibleLines);

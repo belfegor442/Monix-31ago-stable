@@ -87,7 +87,9 @@ bool LogManager::Push(std::wstring domain,
     entry.color = color;
     entry.eventType = eventType;
 
-    entries_.insert(entries_.begin(), entry);
+    // M6 FIX: Use O(1) push_back instead of O(n) insert at front.
+    // Display order is reversed when rendering (newest first).
+    entries_.push_back(entry);
     if (static_cast<int>(entries_.size()) > config_.bufferSize) {
       entries_.resize(config_.bufferSize);
     }

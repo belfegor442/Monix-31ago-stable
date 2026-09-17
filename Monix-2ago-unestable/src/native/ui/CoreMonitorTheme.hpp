@@ -1,3 +1,3 @@
 #pragma once
 // Redirect to canonical Monix core header
-#include "../../../ui/CoreMonitorTheme.hpp"
+#include "../../../Monix/Monix/src/native/ui/CoreMonitorTheme.hpp"

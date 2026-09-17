@@ -458,7 +458,7 @@ void CollectSecurityData(Snapshot& snapshot) {
         if (CryptAcquireContextW(&hProv, nullptr, nullptr, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT)) {
           if (CryptCreateHash(hProv, CALG_SHA_256, 0, 0, &hHash)) {
             if (CryptHashData(hHash, fileData.data(), bytesRead, 0)) {
-              snapshot.selfHashVerified = 1;
+              snapshot.selfHashComputed = 1;
             }
             CryptDestroyHash(hHash);
           }

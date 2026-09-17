@@ -1,3 +1,3 @@
 #pragma once
 // Redirect to canonical Monix core header
-#include "../../../ui/AppState.hpp"
+#include "../../../Monix/Monix/src/native/ui/AppState.hpp"

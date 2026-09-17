@@ -1,3 +1,3 @@
 #pragma once
 // Redirect to canonical Monix core header
-#include "../../../core/TextUtils.hpp"
+#include "../../../Monix/Monix/src/native/core/TextUtils.hpp"

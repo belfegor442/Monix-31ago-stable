@@ -53,5 +53,6 @@ void CollectReliabilityData(Snapshot& snapshot);
 void CollectGpuDisplayInfo(Snapshot& snapshot);
 void CollectNetworkDiagnostics(Snapshot& snapshot);
 std::uint64_t CountTcpTeardownStates();
+std::uint64_t CountTcpResets();
 
 }

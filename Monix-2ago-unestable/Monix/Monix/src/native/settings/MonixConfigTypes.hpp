@@ -91,7 +91,14 @@ enum class SettingId {
   ThemeMode,
   FrameTargetFps,
   VSyncEnabled,
-  ProcessPriority
+  ProcessPriority,
+  TransitionEnabled,
+  TransitionDurationMs,
+  TransitionScanlineWidth,
+  TransitionIntensity,
+  TransitionDistortion,
+  TransitionNoise,
+  TransitionFlicker
 };
 
 struct SettingMutation {
@@ -189,6 +196,13 @@ struct Config {
   int frameTargetFps = 0;
   bool vSyncEnabled = true;
   int processPriority = 0;
+  bool transitionEnabled = true;
+  double transitionDurationMs = 220.0;
+  double transitionScanlineWidth = 0.012;
+  double transitionIntensity = 0.8;
+  double transitionDistortion = 0.002;
+  double transitionNoise = 0.015;
+  double transitionFlicker = 0.025;
 };
 
 }  // namespace monix

@@ -1625,6 +1625,31 @@ public:
     return 0;
   }
 
+  static int HitTestLogToolbar(const RECT& clientRect, POINT point, int contentY) {
+    Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
+    if (!PtInRect(&c.rect, point)) return -1;
+    const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
+    const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
+    if (dy < contentY + 19 || dy > contentY + 39) return -1;
+    static const std::array<const wchar_t*, 6> actions {{ L" Clear ", L" Pause ", L" Auto-Scroll ", L" Wrap ", L" Filter ", L" Export " }};
+    int btnX = 20;
+    for (int i = 0; i < 6; ++i) {
+      int bw = static_cast<int>(wcslen(actions[i])) * 7 + 16;
+      if (dx >= btnX && dx < btnX + bw) return i;
+      btnX += bw + 6;
+    }
+    return -1;
+  }
+
+  static int HitTestLogFilters(const RECT& clientRect, POINT point, int contentY, void* /*logs*/) {
+    Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
+    if (!PtInRect(&c.rect, point)) return -1;
+    const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
+    const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
+    (void)dx; (void)dy; (void)contentY;
+    return -1;
+  }
+
   static bool HitTestSettingsToggle(const RECT& clientRect, POINT point, int& toggleIndex) {
     Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
     if (!PtInRect(&c.rect, point)) return false;

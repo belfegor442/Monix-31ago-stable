@@ -9,7 +9,7 @@
 
 #include "vulkan_renderer.h"
 #include "render_backend.h"
-#include "renderer_vk/public/ShaderRenderer.hpp"
+#include "renderer_vk/api/ShaderRenderer.hpp"
 #include "renderer_vk/opengl/GlBackend.hpp"
 
 #include <mmsystem.h>
@@ -71,7 +71,7 @@
 #include "login/MonixKernel.hpp"
 #include "login/KernelDisplay.hpp"
 #include "sensors/sensors.h"
-#include "renderer_vk/ui/ShaderBrowserPanel.hpp"
+#include "ui/shaders/ShaderBrowserPanel.hpp"
 #include "settings/SettingsRegistry.hpp"
 #include "core/TextUtils.hpp"
 #include "telemetry/Snapshot.hpp"
@@ -82,7 +82,7 @@
 #include "ui/Win98Theme.hpp"
 #include "config/MonixConfig.hpp"
 
-#include "src/native/core/MonixCore.hpp"
+#include "core/MonixCore.hpp"
 #include "ui/screens/Screen.hpp"
 #include "ui/screens/DashboardScreen.hpp"
 #include "ui/screens/HardwareScreen.hpp"
@@ -91,6 +91,7 @@
 #include "ui/screens/SessionScreen.hpp"
 #include "ui/screens/TimelineScreen.hpp"
 #include "ui/screens/DiagnosticsScreen.hpp"
+#include "core/snapshot/SnapshotAdapter.hpp"
 
 using namespace monix;
 
@@ -141,8 +142,6 @@ static std::string TrimQuoted(const std::string& s) {
 
 #include "runtime_state.h"
 #include "Win32RAII.hpp"
-#include "core/snapshot/SnapshotAdapter.hpp"
-#include "events/EventBus.hpp"
 
 
 struct OpenGlState {
@@ -2783,7 +2782,7 @@ Snapshot MonixApp::PollSnapshotWithState(std::unique_ptr<Snapshot> prevSnap, int
       snapshot.suspiciousModules = prev.suspiciousModules;
       snapshot.selfExePath = prev.selfExePath;
       snapshot.selfSignatureValid = prev.selfSignatureValid;
-      snapshot.selfHashVerified = prev.selfHashVerified;
+      snapshot.selfHashComputed = prev.selfHashComputed;
       snapshot.unsignedDriverCount = prev.unsignedDriverCount;
       snapshot.unsignedDriverNames = prev.unsignedDriverNames;
       snapshot.debugPortActive = prev.debugPortActive;
@@ -3241,7 +3240,7 @@ Snapshot MonixApp::PollSnapshotWithState(std::unique_ptr<Snapshot> prevSnap, int
   prevSystemTime100ns_ = snapshot.systemTime100ns;
   prevSessionCount_ = snapshot.sessionCount;
   prevSelfSignatureValid_ = snapshot.selfSignatureValid;
-  prevSelfHashVerified_ = snapshot.selfHashVerified;
+  prevSelfHashVerified_ = snapshot.selfHashComputed;
   prevUnsignedDriverCount_ = snapshot.unsignedDriverCount;
   prevUnsignedDriverNames_ = snapshot.unsignedDriverNames;
   prevSuspiciousScriptHosts_ = snapshot.suspiciousScriptHosts;
@@ -3896,7 +3895,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
   int risk = 8;
 
   diagnostics.push_back(L"Kernel queue: " + std::to_wstring(snapshot.processorQueueLength) + L" | switches: " + std::to_wstring(snapshot.contextSwitchesPerSec) + L"/s");
-  diagnostics.push_back(L"Thermals: CPU " + FormatTemperature(snapshot.cpuTempC, snapshot.cpuTempEstimated) + L" | GPU " + FormatTemperature(snapshot.gpuTempC, snapshot.gpuTempEstimated));
+  diagnostics.push_back(L"Thermals: CPU " + FormatTemperature(snapshot.cpuCoreTempC, snapshot.cpuCoreTempC) + L" | GPU " + FormatTemperature(snapshot.gpuTempC, snapshot.gpuTempEstimated));
   diagnostics.push_back(L"Storage: " + FormatTemperature(snapshot.storageTempC, snapshot.storageTempEstimated) + L" | pagefile " + FormatBytes(snapshot.pageFileUsedBytes));
   diagnostics.push_back(L"Live inventory: " + std::to_wstring(snapshot.processCount) + L" proc | " + std::to_wstring(snapshot.threadCount) + L" threads | " + std::to_wstring(snapshot.handleCount) + L" handles");
 
@@ -3947,7 +3946,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
   }
 
-  if (snapshot.cpuTempC >= 78.0 || snapshot.gpuTempC >= 82.0 || snapshot.storageTempC >= 56.0) {
+  if (snapshot.cpuCoreTempC >= 78.0 || snapshot.gpuTempC >= 82.0 || snapshot.storageTempC >= 56.0) {
     headline = L"Thermal drift detected on active hardware.";
     insight = L"At least one sensor or estimate crossed the warm operating envelope.";
     diagnostics.push_back(L"Thermal watch is elevated. Review cooling and active tasks.");
@@ -4533,11 +4532,11 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       }
     }
 
-    if (snapshot.cpuPct >= 95.0 && !snapshot.cpuTempEstimated && snapshot.cpuTempC >= 80.0) {
+    if (snapshot.cpuPct >= 95.0 && !snapshot.cpuCoreTempC && snapshot.cpuCoreTempC >= 80.0) {
       headline = L"Thermal throttling detected.";
       insight = L"CPU temperature high under sustained load.";
       diagnostics.push_back(L"CPU at " + std::to_wstring((int)snapshot.cpuPct) + L"% with temp "
-        + std::to_wstring((int)snapshot.cpuTempC) + L"C.");
+        + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.");
       risk += 14;
     }
 
@@ -4562,10 +4561,10 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       risk += 6;
     }
 
-    if (snapshot.cpuTempC > 85.0 && !snapshot.cpuTempEstimated) {
+    if (snapshot.cpuCoreTempC > 85.0 && !snapshot.cpuCoreTempC) {
       headline = L"Package power excursion detected.";
       insight = L"CPU temperature exceeded safe operating envelope.";
-      diagnostics.push_back(L"Package temp " + std::to_wstring((int)snapshot.cpuTempC) + L"C at "
+      diagnostics.push_back(L"Package temp " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C at "
         + std::to_wstring((int)snapshot.cpuPct) + L"% load.");
       risk += 14;
     }
@@ -5202,7 +5201,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 4. Tampered executable hash
-    if (prev.selfHashVerified == 1 && snapshot.selfHashVerified == 0) {
+    if (prev.selfHashComputed == 1 && snapshot.selfHashComputed == 0) {
       headline = L"Tampered executable hash detected.";
       insight = L"The executable file has been modified since last verification.";
       diagnostics.push_back(L"Executable hash verification changed.");
@@ -5210,7 +5209,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 5. Binary reputation change (proxy: hash change)
-    if (prev.selfHashVerified == 0 && snapshot.selfHashVerified == 1) {
+    if (prev.selfHashComputed == 0 && snapshot.selfHashComputed == 1) {
       headline = L"Binary reputation restored.";
       insight = L"Executable hash now passes verification after previous failure.";
       diagnostics.push_back(L"Executable hash re-verified.");
@@ -5340,10 +5339,10 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 21. Integrity check failure
-    if (snapshot.selfSignatureValid == 0 || snapshot.selfHashVerified == 0) {
+    if (snapshot.selfSignatureValid == 0 || snapshot.selfHashComputed == 0) {
       headline = L"Integrity check failure.";
       insight = L"Self-integrity verification failed for the running executable.";
-      diagnostics.push_back(L"Self check: sig=" + std::to_wstring(snapshot.selfSignatureValid) + L" hash=" + std::to_wstring(snapshot.selfHashVerified));
+      diagnostics.push_back(L"Self check: sig=" + std::to_wstring(snapshot.selfSignatureValid) + L" hash=" + std::to_wstring(snapshot.selfHashComputed));
       risk += 14;
     }
 
@@ -5612,10 +5611,10 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     const auto& prev = *state_.previousSnapshot;
 
     // 1. CPU package temperature rise
-    if (snapshot.cpuTempC > prev.cpuTempC + 10.0 && snapshot.cpuTempC > 50.0) {
+    if (snapshot.cpuCoreTempC > prev.cpuCoreTempC + 10.0 && snapshot.cpuCoreTempC > 50.0) {
       headline = L"CPU temperature rising.";
       insight = L"CPU package temperature increased by more than 10C above 50C.";
-      diagnostics.push_back(L"CPU temp: " + std::to_wstring((int)prev.cpuTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuTempC) + L"C.");
+      diagnostics.push_back(L"CPU temp: " + std::to_wstring((int)prev.cpuCoreTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.");
       risk += 12;
     }
 
@@ -5715,10 +5714,10 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 12. Cooling loop anomaly
-    if (snapshot.cpuTempC > 70.0 && !snapshot.fanSpeeds.empty() && snapshot.fanSpeeds[0] < 500) {
+    if (snapshot.cpuCoreTempC > 70.0 && !snapshot.fanSpeeds.empty() && snapshot.fanSpeeds[0] < 500) {
       headline = L"Cooling loop anomaly detected.";
       insight = L"CPU temperature is high but fan speed is low, indicating cooling system issue.";
-      diagnostics.push_back(L"Cooling: CPU " + std::to_wstring((int)snapshot.cpuTempC) + L"C at " + std::to_wstring(snapshot.fanSpeeds[0]) + L" RPM.");
+      diagnostics.push_back(L"Cooling: CPU " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C at " + std::to_wstring(snapshot.fanSpeeds[0]) + L" RPM.");
       risk += 16;
     }
 
@@ -5726,7 +5725,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     if (snapshot.cpuThrottling == 1 && prevCpuThrottling_ == 0) {
       headline = L"Thermal throttling onset.";
       insight = L"CPU has entered thermal throttle state due to high temperature.";
-      diagnostics.push_back(L"Throttle: CPU at " + std::to_wstring((int)snapshot.cpuTempC) + L"C, " + std::to_wstring((int)snapshot.cpuPct) + L"% util.");
+      diagnostics.push_back(L"Throttle: CPU at " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C, " + std::to_wstring((int)snapshot.cpuPct) + L"% util.");
       risk += 18;
     }
 
@@ -5734,7 +5733,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     if (snapshot.cpuThrottling == 0 && prevCpuThrottling_ == 1) {
       headline = L"Thermal throttling cleared.";
       insight = L"CPU has exited thermal throttle state.";
-      diagnostics.push_back(L"Throttle cleared: CPU temp now " + std::to_wstring((int)snapshot.cpuTempC) + L"C.");
+      diagnostics.push_back(L"Throttle cleared: CPU temp now " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.");
       risk += 2;
     }
 
@@ -5774,33 +5773,33 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 19. Overtemperature warning
-    if (snapshot.cpuTempC >= 85.0 || snapshot.gpuTempC >= 85.0 || snapshot.storageTempC >= 65.0) {
+    if (snapshot.cpuCoreTempC >= 85.0 || snapshot.gpuTempC >= 85.0 || snapshot.storageTempC >= 65.0) {
       headline = L"Overtemperature warning.";
       insight = L"Temperature has exceeded the safe operating envelope.";
-      diagnostics.push_back(L"Temp: CPU " + std::to_wstring((int)snapshot.cpuTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C, SSD " + std::to_wstring((int)snapshot.storageTempC) + L"C.");
+      diagnostics.push_back(L"Temp: CPU " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C, SSD " + std::to_wstring((int)snapshot.storageTempC) + L"C.");
       risk += 16;
     }
 
     // 20. Critical temperature warning
-    if (snapshot.cpuTempC >= 95.0 || snapshot.gpuTempC >= 95.0) {
+    if (snapshot.cpuCoreTempC >= 95.0 || snapshot.gpuTempC >= 95.0) {
       headline = L"Critical temperature warning.";
       insight = L"Temperature at critical level. Hardware may shut down to prevent damage.";
-      diagnostics.push_back(L"Critical temp: CPU " + std::to_wstring((int)snapshot.cpuTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C.");
+      diagnostics.push_back(L"Critical temp: CPU " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C.");
       risk += 20;
     }
 
     // 21. Thermal hysteresis event (temp dropped >5C between samples while previously hot)
-    if (prev.cpuTempC > 70.0 && snapshot.cpuTempC < prev.cpuTempC - 5.0) {
+    if (prev.cpuCoreTempC > 70.0 && snapshot.cpuCoreTempC < prev.cpuCoreTempC - 5.0) {
       headline = L"Thermal hysteresis detected.";
       insight = L"Temperature dropped rapidly between samples, indicating unstable thermal state or cooler transition.";
-      diagnostics.push_back(L"Hysteresis: " + std::to_wstring((int)prev.cpuTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuTempC) + L"C.");
+      diagnostics.push_back(L"Hysteresis: " + std::to_wstring((int)prev.cpuCoreTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.");
       risk += 10;
     }
 
     // 22. Heat soak detection
-    if (snapshot.cpuTempC > 70.0 && snapshot.cpuPct > 80.0) {
-      if (heatSoakBaseline_ == 0.0) heatSoakBaseline_ = snapshot.cpuTempC;
-      if (snapshot.cpuTempC > heatSoakBaseline_ + 10.0) {
+    if (snapshot.cpuCoreTempC > 70.0 && snapshot.cpuPct > 80.0) {
+      if (heatSoakBaseline_ == 0.0) heatSoakBaseline_ = snapshot.cpuCoreTempC;
+      if (snapshot.cpuCoreTempC > heatSoakBaseline_ + 10.0) {
         headline = L"Heat soak detected.";
         insight = L"CPU temperature has risen steadily under sustained load, indicating heat soak.";
         diagnostics.push_back(L"Heat soak: +10C above " + std::to_wstring((int)heatSoakBaseline_) + L"C baseline.");
@@ -5811,33 +5810,33 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 23. Cooling curve change
-    if (snapshot.cpuTempC < prev.cpuTempC - 5.0 && prev.cpuPct > 80.0 && snapshot.cpuPct < 30.0) {
+    if (snapshot.cpuCoreTempC < prev.cpuCoreTempC - 5.0 && prev.cpuPct > 80.0 && snapshot.cpuPct < 30.0) {
       headline = L"Cooling curve change.";
       insight = L"CPU temperature dropped quickly after load reduction, indicating cooling system response.";
-      diagnostics.push_back(L"Cooling: " + std::to_wstring((int)prev.cpuTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuTempC) + L"C after load drop.");
+      diagnostics.push_back(L"Cooling: " + std::to_wstring((int)prev.cpuCoreTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C after load drop.");
       risk += 2;
     }
 
     // 24. Thermal recovery event
-    if (prev.cpuTempC >= 85.0 && snapshot.cpuTempC < 70.0) {
+    if (prev.cpuCoreTempC >= 85.0 && snapshot.cpuCoreTempC < 70.0) {
       headline = L"Thermal recovery event.";
       insight = L"System has recovered from overtemperature condition.";
-      diagnostics.push_back(L"Recovery: " + std::to_wstring((int)prev.cpuTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuTempC) + L"C.");
+      diagnostics.push_back(L"Recovery: " + std::to_wstring((int)prev.cpuCoreTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.");
       risk += 2;
     }
 
     // 25. Airflow obstruction indicator
-    if (snapshot.cpuTempC > 70.0 && snapshot.fanSpeeds.size() == prevFanSpeeds_.size()) {
+    if (snapshot.cpuCoreTempC > 70.0 && snapshot.fanSpeeds.size() == prevFanSpeeds_.size()) {
       bool allFansMax = true;
       for (size_t i = 0; i < snapshot.fanSpeeds.size(); ++i) {
         int maxFan = 0;
         if (i < prevFanSpeeds_.size()) maxFan = std::max(prevFanSpeeds_[i], snapshot.fanSpeeds[i]);
         if (maxFan < 2000) allFansMax = false;
       }
-      if (allFansMax && snapshot.cpuTempC > prev.cpuTempC) {
+      if (allFansMax && snapshot.cpuCoreTempC > prev.cpuCoreTempC) {
         headline = L"Airflow obstruction suspected.";
         insight = L"Fans at high speed but temperature still rising, indicating possible airflow blockage.";
-        diagnostics.push_back(L"Airflow: fans at high RPM, temp " + std::to_wstring((int)snapshot.cpuTempC) + L"C rising.");
+        diagnostics.push_back(L"Airflow: fans at high RPM, temp " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C rising.");
         risk += 14;
       }
     }
@@ -6876,8 +6875,8 @@ void MonixApp::SeedReferenceState() {
   state_.snapshot.outboundConnections = 116;
   state_.snapshot.dnsPseudo = 18;
   state_.snapshot.latencyMs = 24;
-  state_.snapshot.cpuTempC = 47.2;
-  state_.snapshot.cpuTempEstimated = true;
+  state_.snapshot.cpuCoreTempC = 47.2;
+  state_.snapshot.cpuCoreTempC = true;
   state_.snapshot.gpuTempC = 42.8;
   state_.snapshot.gpuTempEstimated = true;
   state_.snapshot.storageTempC = 33.1;
@@ -7268,7 +7267,7 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     if (previous.selfSignatureValid == 1 && snapshot.selfSignatureValid == 0) {
       PushLog(L"SECURITY", L"ERROR", L"Executable signature became invalid: " + snapshot.selfExePath, ColorRole::Error, L"security", L"signature", L"event=sig_invalid");
     }
-    if (previous.selfHashVerified == 1 && snapshot.selfHashVerified == 0) {
+    if (previous.selfHashComputed == 1 && snapshot.selfHashComputed == 0) {
       PushLog(L"SECURITY", L"ERROR", L"Executable hash tampered.", ColorRole::Error, L"security", L"hash", L"event=hash_tamper");
     }
     for (const auto& mod : snapshot.suspiciousModules) {
@@ -7328,23 +7327,23 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
   }
 
   if (hadPrevious) {
-    if (snapshot.cpuTempC > previous.cpuTempC + 10.0 && snapshot.cpuTempC > 50.0) {
-      PushLog(L"THERMAL", L"WARNING", L"CPU temperature rising: " + std::to_wstring((int)previous.cpuTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuTempC) + L"C.", ColorRole::Kernel, L"thermal", L"cpu", L"event=cpu_temp_rise");
+    if (snapshot.cpuCoreTempC > previous.cpuCoreTempC + 10.0 && snapshot.cpuCoreTempC > 50.0) {
+      PushLog(L"THERMAL", L"WARNING", L"CPU temperature rising: " + std::to_wstring((int)previous.cpuCoreTempC) + L"C -> " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.", ColorRole::Kernel, L"thermal", L"cpu", L"event=cpu_temp_rise");
     }
     if (snapshot.gpuTempC > previous.gpuTempC + 15.0 && snapshot.gpuTempC > 60.0) {
       PushLog(L"THERMAL", L"WARNING", L"GPU temperature rising: " + std::to_wstring((int)previous.gpuTempC) + L"C -> " + std::to_wstring((int)snapshot.gpuTempC) + L"C.", ColorRole::Kernel, L"thermal", L"gpu", L"event=gpu_temp_rise");
     }
     if (snapshot.cpuThrottling == 1 && !previous.cpuThrottling) {
-      PushLog(L"THERMAL", L"ERROR", L"Thermal throttling onset at " + std::to_wstring((int)snapshot.cpuTempC) + L"C.", ColorRole::Error, L"thermal", L"throttle", L"event=throttle_onset");
+      PushLog(L"THERMAL", L"ERROR", L"Thermal throttling onset at " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C.", ColorRole::Error, L"thermal", L"throttle", L"event=throttle_onset");
     }
     if (snapshot.cpuThrottling == 0 && previous.cpuThrottling) {
       PushLog(L"THERMAL", L"INFO", L"Thermal throttling cleared.", ColorRole::Success, L"thermal", L"throttle", L"event=throttle_clear");
     }
-    if (snapshot.cpuTempC >= 85.0 || snapshot.gpuTempC >= 85.0) {
-      PushLog(L"THERMAL", L"ERROR", L"Overtemperature warning: CPU " + std::to_wstring((int)snapshot.cpuTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C.", ColorRole::Error, L"thermal", L"overtemp", L"event=overtemp");
+    if (snapshot.cpuCoreTempC >= 85.0 || snapshot.gpuTempC >= 85.0) {
+      PushLog(L"THERMAL", L"ERROR", L"Overtemperature warning: CPU " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C.", ColorRole::Error, L"thermal", L"overtemp", L"event=overtemp");
     }
-    if (snapshot.cpuTempC >= 95.0 || snapshot.gpuTempC >= 95.0) {
-      PushLog(L"THERMAL", L"ERROR", L"CRITICAL temperature: CPU " + std::to_wstring((int)snapshot.cpuTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C. Shutdown imminent.", ColorRole::Error, L"thermal", L"critical", L"event=critical_temp");
+    if (snapshot.cpuCoreTempC >= 95.0 || snapshot.gpuTempC >= 95.0) {
+      PushLog(L"THERMAL", L"ERROR", L"CRITICAL temperature: CPU " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C, GPU " + std::to_wstring((int)snapshot.gpuTempC) + L"C. Shutdown imminent.", ColorRole::Error, L"thermal", L"critical", L"event=critical_temp");
     }
     if (snapshot.fanCount < previous.fanCount && previous.fanCount > 0) {
       PushLog(L"THERMAL", L"ERROR", L"Fan failure detected: " + std::to_wstring(previous.fanCount) + L" -> " + std::to_wstring(snapshot.fanCount) + L" fans.", ColorRole::Error, L"thermal", L"fan", L"event=fan_failure");
@@ -9970,7 +9969,7 @@ void MonixApp::DrawHardwareView(HDC dc, const RECT& clientRect) {
     L"Host: " + state_.snapshot.host + L"  |  Uptime: " + FormatDuration(state_.snapshot.uptimeSeconds),
     ColorRole::Dim, smallFont_.get());
 
-  DrawTextLine(dc, midLeft.left + 20, midLeft.top + 56, midLeft.right - midLeft.left - 40, L"CPU temp: " + FormatTemperature(state_.snapshot.cpuTempC, state_.snapshot.cpuTempEstimated), ColorRole::Warning, bodyFont_.get());
+  DrawTextLine(dc, midLeft.left + 20, midLeft.top + 56, midLeft.right - midLeft.left - 40, L"CPU temp: " + FormatTemperature(state_.snapshot.cpuCoreTempC, state_.snapshot.cpuCoreTempC), ColorRole::Warning, bodyFont_.get());
   DrawTextLine(dc, midLeft.left + 20, midLeft.top + 96, midLeft.right - midLeft.left - 40, L"GPU temp: " + FormatTemperature(state_.snapshot.gpuTempC, state_.snapshot.gpuTempEstimated), ColorRole::Warning, bodyFont_.get());
   DrawTextLine(dc, midLeft.left + 20, midLeft.top + 136, midLeft.right - midLeft.left - 40, L"Storage temp: " + FormatTemperature(state_.snapshot.storageTempC, state_.snapshot.storageTempEstimated), ColorRole::Warning, bodyFont_.get());
   DrawTextLine(dc, midLeft.left + 20, midLeft.top + 176, midLeft.right - midLeft.left - 40, L"Queue: " + std::to_wstring(state_.snapshot.processorQueueLength) + L"  |  Ctx sw/s: " + std::to_wstring(state_.snapshot.contextSwitchesPerSec), ColorRole::Kernel, bodyFont_.get());

@@ -1,3 +1,3 @@
 #pragma once
 // Redirect to canonical Monix core header
-#include "../../../telemetry/Collectors.hpp"
+#include "../../../Monix/Monix/src/native/telemetry/Collectors.hpp"

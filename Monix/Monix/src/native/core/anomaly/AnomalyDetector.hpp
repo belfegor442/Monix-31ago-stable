@@ -128,7 +128,7 @@ private:
           EventSeverity::Critical : EventSeverity::High;
         r.correlationId = L"ANOM-" + name + L"-" + std::to_wstring(tsNs);
         r.description = name + L" " + r.anomalyType + L": " +
-          std::to_wstring(static_cast<int>(deviation)) + "σ from mean";
+          std::to_wstring(static_cast<int>(deviation)) + L"σ from mean";
         results.push_back(std::move(r));
       }
     };

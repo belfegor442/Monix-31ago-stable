@@ -203,7 +203,7 @@ public:
 
     result.timelineEntries = timeline_.TotalEntries();
 
-    pipeline_.BroadcastStatus(GenerateStatusJson(result));
+    auto statusStr = GenerateStatusJson(result); pipeline_.BroadcastStatus(std::string(statusStr.begin(), statusStr.end()));
 
     return result;
   }

@@ -1,3 +1,3 @@
 #pragma once
 // Redirect to canonical Monix core header
-#include "../../../settings/MonixConfigTypes.hpp"
+#include "../../../Monix/Monix/src/native/settings/MonixConfigTypes.hpp"

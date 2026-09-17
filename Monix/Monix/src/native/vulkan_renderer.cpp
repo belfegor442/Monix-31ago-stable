@@ -120,8 +120,10 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     g_vkModule = LoadLibraryA("vulkan-1.dll");
     if (!g_vkModule) {
         vkLog().onError(VK_ERROR_INITIALIZATION_FAILED, "initialize", "LoadLibrary(vulkan-1.dll)");
+        initCtx_.transition(monix::vk::InitState::Error);
         return false;
     }
+    initCtx_.transition(monix::vk::InitState::DllLoaded);
 
     pfn_vkGetInstanceProcAddr =
         reinterpret_cast<PFN_vkGetInstanceProcAddr>(GetProcAddress(g_vkModule, "vkGetInstanceProcAddr"));
@@ -130,6 +132,7 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
 
     if (!pfn_vkGetInstanceProcAddr) {
         vkLog().onError(VK_ERROR_INITIALIZATION_FAILED, "initialize", "vkGetInstanceProcAddr");
+        initCtx_.transition(monix::vk::InitState::Error);
         return false;
     }
 
@@ -142,11 +145,24 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
         GetProcAddress(g_vkModule, "vkCreateDevice"));
     pfn_vkEnumeratePhysicalDevices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
         GetProcAddress(g_vkModule, "vkEnumeratePhysicalDevices"));
+    initCtx_.transition(monix::vk::InitState::GlobalFuncsLoaded);
+
+    // Validate pfn_vkGetDeviceProcAddr (R007/R723)
+    if (!pfn_vkGetDeviceProcAddr) {
+        vkLog().onError(VK_ERROR_INITIALIZATION_FAILED, "initialize", "vkGetDeviceProcAddr");
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
 
     // Create instance
-    if (!vk_inst::createInstance(ctx)) return false;
+    if (!vk_inst::createInstance(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
     vk_inst::loadInstanceFuncs(ctx);
     vkTracker().track(monix::vk::VulkanResourceType::Instance, reinterpret_cast<uint64_t>(instance_), "VkInstance");
+    initCtx_.transition(monix::vk::InitState::InstanceCreated);
+    initCtx_.transition(monix::vk::InitState::InstanceFuncsLoaded);
 
     // Create debug messenger
     if (validationEnabled_ && pfn_vkCreateDebugUtilsMessengerEXT) {
@@ -173,18 +189,31 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     }
 
     // Create surface
-    if (!vk_swap::createSurface(ctx, hwnd)) return false;
+    if (!vk_swap::createSurface(ctx, hwnd)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
     vkTracker().track(monix::vk::VulkanResourceType::Surface, reinterpret_cast<uint64_t>(surface_), "VkSurfaceKHR");
+    initCtx_.transition(monix::vk::InitState::SurfaceCreated);
 
     // Pick physical device
-    if (!vk_inst::pickPhysicalDevice(ctx)) return false;
+    if (!vk_inst::pickPhysicalDevice(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::PhysicalDeviceSelected);
 
     // Create logical device
-    if (!vk_dev::createLogicalDevice(ctx)) return false;
+    if (!vk_dev::createLogicalDevice(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
     vk_dev::loadDeviceFuncs(ctx);
     vkTracker().track(monix::vk::VulkanResourceType::Device, reinterpret_cast<uint64_t>(device_), "VkDevice");
     pfn_vkGetDeviceQueue(device_, graphicsFamily_, 0, &graphicsQueue_);
     pfn_vkGetDeviceQueue(device_, presentFamily_, 0, &presentQueue_);
+    initCtx_.transition(monix::vk::InitState::DeviceCreated);
+    initCtx_.transition(monix::vk::InitState::DeviceFuncsLoaded);
 
     // Initialize debug naming if available
     auto pfnSetDebugUtilsName = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(
@@ -194,20 +223,45 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     }
 
     // Create swapchain
-    if (!vk_swap::createSwapchain(ctx, width, height)) return false;
+    if (!vk_swap::createSwapchain(ctx, width, height)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::SwapchainCreated);
 
     // Create sync objects
-    if (!vk_sync::createSyncObjects(ctx)) return false;
+    if (!vk_sync::createSyncObjects(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::SyncCreated);
 
     // Create command pool + buffers
-    if (!vk_cmd::createCommandPool(ctx)) return false;
-    if (!vk_cmd::allocateCommandBuffers(ctx)) return false;
+    if (!vk_cmd::createCommandPool(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::CommandPoolCreated);
+
+    if (!vk_cmd::allocateCommandBuffers(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::CommandBuffersAllocated);
 
     // Create descriptor pool
-    if (!vk_desc::createDescriptorPool(ctx)) return false;
+    if (!vk_desc::createDescriptorPool(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::DescriptorPoolCreated);
 
     // Create full-screen quad
-    if (!vk_buf::createQuadBuffer(ctx)) return false;
+    if (!vk_buf::createQuadBuffer(ctx)) {
+        initCtx_.transition(monix::vk::InitState::Error);
+        return false;
+    }
+    initCtx_.transition(monix::vk::InitState::QuadBufferCreated);
 
     // Initialize frame contexts
     for (uint32_t i = 0; i < kMaxFramesInFlight; i++) {
@@ -216,6 +270,7 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     }
 
     initialized_ = true;
+    initCtx_.transition(monix::vk::InitState::FullyInitialized);
     return true;
 }
 
@@ -224,6 +279,7 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
 // ============================================================================
 void VulkanRenderer::shutdown() {
     VkCtx ctx{*this};
+    if (!initialized_) return;
 
     if (device_) {
         VkResult idleResult = pfn_vkDeviceWaitIdle(device_);
@@ -299,7 +355,7 @@ void VulkanRenderer::shutdown() {
         surface_ = VK_NULL_HANDLE;
     }
 
-    // Phase 8: Request shader thread shutdown with proper ordering
+    // Phase 8: Request shader thread shutdown with proper ordering (R729-R732)
     shutdownRequested_.store(true, std::memory_order_release);
     {
         constexpr int kThreadWaitMs = 30000;
@@ -341,14 +397,17 @@ void VulkanRenderer::shutdown() {
         g_vkModule = nullptr;
     }
 
-    // Reset frame contexts
+    // Reset frame contexts and trackers
     for (uint32_t i = 0; i < kMaxFramesInFlight; i++) {
         frames_[i] = monix::vk::FrameContext{};
         frames_[i].index = i;
     }
     swapchainCtx_ = monix::vk::SwapchainContext{};
+    monix::vk::GlobalSyncTracker().clear();
+    monix::vk::GlobalImageLayoutTracker().clear();
 
     initialized_ = false;
+    initCtx_.state.store(monix::vk::InitState::Uninitialized, std::memory_order_release);
 }
 
 // ============================================================================

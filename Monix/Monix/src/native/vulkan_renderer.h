@@ -9,6 +9,10 @@
 #include "renderer_vk/core/FrameContext.hpp"
 #include "renderer_vk/core/SwapchainContext.hpp"
 #include "renderer_vk/core/DebugNaming.hpp"
+#include "renderer_vk/core/VkMemoryStats.hpp"
+#include "renderer_vk/core/VulkanInitState.hpp"
+#include "renderer_vk/core/VulkanSyncTracker.hpp"
+#include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
 // ============================================================================
 // vulkan_renderer.h — Vulkan 1.3 renderer with Dynamic Rendering
 //
@@ -480,4 +484,5 @@ public: // Internal module state shared by the decomposed Vulkan implementation.
     // Vulkan audit remediation — Phase 1 foundations
     monix::vk::FrameContext frames_[kMaxFramesInFlight]{};
     monix::vk::SwapchainContext swapchainCtx_;
+    monix::vk::InitContext initCtx_;
 };

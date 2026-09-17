@@ -14,8 +14,10 @@ bool vk_upl::uploadTexture(VkCtx& ctx, const void* bgraPixels, uint32_t w, uint3
 bool vk_upl::uploadTextureToImage(VkCtx& ctx, const void* bgraPixels, uint32_t w, uint32_t h, bool blitToSwapchain) {
     auto& r = ctx.r;
     if (!r.frameActive_ || !bgraPixels || w == 0 || h == 0) return false;
+    if (w > 16384 || h > 16384) return false;
 
     VkDeviceSize dataSize = static_cast<VkDeviceSize>(w) * h * 4;
+    if (dataSize > 0x100000000ULL) return false;
     if (!r.uploadCreated_ || r.uploadStaging_.size < dataSize) {
         if (r.uploadCreated_) {
             vk_buf::destroyBuffer(ctx, r.uploadStaging_);

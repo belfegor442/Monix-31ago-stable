@@ -9,16 +9,21 @@ struct VkCtx { VulkanRenderer& r; };
 
 void vk_ss::requestScreenshot(VkCtx& ctx, uint32_t w, uint32_t h) {
     auto& r = ctx.r;
+    if (w == 0 || h == 0 || w > 8192 || h > 8192) return;
+    VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * h * 4;
+    if (bytes > 0x10000000ULL) return;
     r.screenshot_.pending = true;
     r.screenshot_.width = w;
     r.screenshot_.height = h;
-    r.screenshot_.pixels.resize(w * h * 4);
+    r.screenshot_.pixels.resize(static_cast<size_t>(bytes));
     r.screenshotCopied_ = false;
 }
 
 void vk_ss::ensureScreenshotStaging(VkCtx& ctx, uint32_t w, uint32_t h) {
     auto& r = ctx.r;
+    if (w == 0 || h == 0) return;
     VkDeviceSize needed = static_cast<VkDeviceSize>(w) * h * 4;
+    if (needed > 0x10000000ULL) return;
     if (r.screenshotStagingCreated_ && r.screenshotStaging_.size >= needed) return;
 
     if (r.screenshotStagingCreated_) {

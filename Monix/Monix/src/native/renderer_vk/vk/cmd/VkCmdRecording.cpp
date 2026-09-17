@@ -10,8 +10,11 @@ static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorL
 void vk_rec::cmdBeginRendering(VkCtx& ctx, VkImageView colorTarget, uint32_t w, uint32_t h, VkClearValue clear) {
     auto& r = ctx.r;
     if (!r.frameActive_) {
-        OutputDebugStringA("[VK] cmdBeginRendering: WARNING — frame not active\n");
+        OutputDebugStringA("[VK] cmdBeginRendering: ERROR — frame not active\n");
+        return;
     }
+    if (colorTarget == VK_NULL_HANDLE) return;
+    if (w == 0 || h == 0) return;
     VkRenderingAttachmentInfo colorAttachment{};
     colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colorAttachment.imageView = colorTarget;
@@ -32,22 +35,29 @@ void vk_rec::cmdBeginRendering(VkCtx& ctx, VkImageView colorTarget, uint32_t w, 
 
 void vk_rec::cmdEndRendering(VkCtx& ctx) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
     pfn_vkCmdEndRendering(r.cmdBuffers_[r.currentFrame_]);
 }
 
 void vk_rec::cmdBindPipeline(VkCtx& ctx, VkPipeline pipeline, VkPipelineLayout layout) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (pipeline == VK_NULL_HANDLE) return;
     pfn_vkCmdBindPipeline(r.cmdBuffers_[r.currentFrame_], VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 }
 
 void vk_rec::cmdBindDescriptorSet(VkCtx& ctx, VkPipelineLayout layout, VkDescriptorSet set, uint32_t setIdx) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (layout == VK_NULL_HANDLE || set == VK_NULL_HANDLE) return;
     pfn_vkCmdBindDescriptorSets(r.cmdBuffers_[r.currentFrame_], VK_PIPELINE_BIND_POINT_GRAPHICS,
         layout, setIdx, 1, &set, 0, nullptr);
 }
 
 void vk_rec::cmdBindVertexBuffer(VkCtx& ctx, VkBufferResource& buf) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (buf.buffer == VK_NULL_HANDLE) return;
     VkBuffer buffers[] = { buf.buffer };
     VkDeviceSize offsets[] = { 0 };
     pfn_vkCmdBindVertexBuffers(r.cmdBuffers_[r.currentFrame_], 0, 1, buffers, offsets);
@@ -55,6 +65,8 @@ void vk_rec::cmdBindVertexBuffer(VkCtx& ctx, VkBufferResource& buf) {
 
 void vk_rec::cmdSetViewport(VkCtx& ctx, uint32_t w, uint32_t h) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (w == 0 || h == 0) return;
     VkViewport viewport{};
     viewport.x = 0.0f;
     viewport.y = 0.0f;
@@ -67,6 +79,8 @@ void vk_rec::cmdSetViewport(VkCtx& ctx, uint32_t w, uint32_t h) {
 
 void vk_rec::cmdSetScissor(VkCtx& ctx, uint32_t w, uint32_t h) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (w == 0 || h == 0) return;
     VkRect2D scissor{};
     scissor.offset = { 0, 0 };
     scissor.extent = { w, h };
@@ -76,17 +90,26 @@ void vk_rec::cmdSetScissor(VkCtx& ctx, uint32_t w, uint32_t h) {
 void vk_rec::cmdPushConstants(VkCtx& ctx, VkPipelineLayout layout, VkShaderStageFlags stage,
                                uint32_t offset, uint32_t size, const void* data) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (layout == VK_NULL_HANDLE) return;
+    if (data == nullptr && size > 0) return;
+    if (size == 0) return;
     pfn_vkCmdPushConstants(r.cmdBuffers_[r.currentFrame_], layout, stage, offset, size, data);
 }
 
 void vk_rec::cmdDraw(VkCtx& ctx, uint32_t vertexCount, uint32_t firstVertex) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (vertexCount == 0) return;
     pfn_vkCmdDraw(r.cmdBuffers_[r.currentFrame_], vertexCount, 1, firstVertex, 0);
 }
 
 void vk_rec::cmdBlitImage(VkCtx& ctx, VkImageResource& src, VkImageResource& dst,
                            uint32_t srcW, uint32_t srcH, uint32_t dstW, uint32_t dstH) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (src.image == VK_NULL_HANDLE || dst.image == VK_NULL_HANDLE) return;
+    if (srcW > 0x3FFFFFFF || srcH > 0x3FFFFFFF || dstW > 0x3FFFFFFF || dstH > 0x3FFFFFFF) return;
     VkImageBlit region{};
     region.srcOffsets[0] = { 0, 0, 0 };
     region.srcOffsets[1] = { static_cast<int32_t>(srcW), static_cast<int32_t>(srcH), 1 };
@@ -110,6 +133,9 @@ void vk_rec::cmdBlitImage(VkCtx& ctx, VkImageResource& src, VkImageResource& dst
 void vk_rec::cmdCopyImageToBuffer(VkCtx& ctx, VkImageResource& src, VkBufferResource& dst,
                                    uint32_t w, uint32_t h) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (src.image == VK_NULL_HANDLE || dst.buffer == VK_NULL_HANDLE) return;
+    if (w == 0 || h == 0) return;
     VkBufferImageCopy region{};
     region.bufferOffset = 0;
     region.bufferRowLength = 0;
@@ -129,6 +155,9 @@ void vk_rec::cmdCopyImageToBuffer(VkCtx& ctx, VkImageResource& src, VkBufferReso
 void vk_rec::cmdCopyBufferToImage(VkCtx& ctx, VkBufferResource& src, VkImageResource& dst,
                                    uint32_t w, uint32_t h) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (src.buffer == VK_NULL_HANDLE || dst.image == VK_NULL_HANDLE) return;
+    if (w == 0 || h == 0) return;
     VkBufferImageCopy region{};
     region.bufferOffset = 0;
     region.bufferRowLength = 0;
@@ -147,6 +176,10 @@ void vk_rec::cmdCopyBufferToImage(VkCtx& ctx, VkBufferResource& src, VkImageReso
 
 void vk_rec::cmdTransitionLayout(VkCtx& ctx, VkImageResource& img, VkImageLayout newLayout) {
     auto& r = ctx.r;
+    if (!r.frameActive_) return;
+    if (img.image == VK_NULL_HANDLE) return;
+    if (img.currentLayout == newLayout) return;
+
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     barrier.oldLayout = img.currentLayout;

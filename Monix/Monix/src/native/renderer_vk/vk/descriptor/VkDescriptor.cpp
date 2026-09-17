@@ -83,6 +83,10 @@ VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout
 void vk_desc::updateDescriptorSetTexture(VkCtx& ctx, VkDescriptorSet set, uint32_t binding,
                                            VkImageView view, VkSampler sampler, VkImageLayout layout) {
     auto& r = ctx.r;
+    if (set == VK_NULL_HANDLE) return;
+    if (view == VK_NULL_HANDLE) return;
+    if (sampler == VK_NULL_HANDLE) return;
+
     VkDescriptorImageInfo imageInfo{};
     imageInfo.imageLayout = layout;
     imageInfo.imageView = view;
@@ -103,6 +107,10 @@ void vk_desc::updateDescriptorSetTexture(VkCtx& ctx, VkDescriptorSet set, uint32
 void vk_desc::updateDescriptorSetUniform(VkCtx& ctx, VkDescriptorSet set, uint32_t binding,
                                            VkBuffer buffer, VkDeviceSize range) {
     auto& r = ctx.r;
+    if (set == VK_NULL_HANDLE) return;
+    if (buffer == VK_NULL_HANDLE) return;
+    if (range == 0 || range == VK_WHOLE_SIZE) return;
+
     VkDescriptorBufferInfo bufferInfo{};
     bufferInfo.buffer = buffer;
     bufferInfo.offset = 0;

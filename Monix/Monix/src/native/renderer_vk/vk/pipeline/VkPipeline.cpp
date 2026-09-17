@@ -49,6 +49,10 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
         OutputDebugStringA("[VK] createShaderModule: EMPTY spirv\n");
         return VK_NULL_HANDLE;
     }
+    if (spirv.size() < 5) {
+        OutputDebugStringA("[VK] createShaderModule: SPIR-V too small (< 5 words)\n");
+        return VK_NULL_HANDLE;
+    }
     if (spirv[0] != 0x07230203) {
         char buf[128];
         sprintf_s(buf, "[VK] createShaderModule: BAD magic 0x%08X (expected 0x07230203), size=%zu\n",
@@ -62,7 +66,12 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
     }
     VkShaderModuleCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-    createInfo.codeSize = spirv.size() * sizeof(uint32_t);
+    size_t codeSizeBytes = spirv.size() * sizeof(uint32_t);
+    if (codeSizeBytes > 0x10000000) {
+        OutputDebugStringA("[VK] createShaderModule: SPIR-V code size exceeds 256MB limit\n");
+        return VK_NULL_HANDLE;
+    }
+    createInfo.codeSize = codeSizeBytes;
     createInfo.pCode = spirv.data();
 
     VkShaderModule mod = VK_NULL_HANDLE;
@@ -95,6 +104,10 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
     bool hasBlend,
     VkVertexInputBindingDescription vertBinding,
     std::span<const VkVertexInputAttributeDescription> vertAttrs) {
+    if (ctx.device() == VK_NULL_HANDLE) return VK_NULL_HANDLE;
+    if (layout == VK_NULL_HANDLE) return VK_NULL_HANDLE;
+    if (vertSpirv.empty() || fragSpirv.empty()) return VK_NULL_HANDLE;
+
     VkShaderModule vertMod = createShaderModule(ctx, vertSpirv);
     VkShaderModule fragMod = createShaderModule(ctx, fragSpirv);
     if (!vertMod || !fragMod) {

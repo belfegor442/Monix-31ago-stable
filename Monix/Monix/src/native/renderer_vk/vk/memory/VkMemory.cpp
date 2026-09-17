@@ -16,7 +16,7 @@ uint32_t vk_mem::findMemoryType(VkCtx& ctx, uint32_t typeFilter, VkMemoryPropert
     pfn_vkGetPhysicalDeviceMemoryProperties(r.physDev_, &memProps);
 
     for (uint32_t i = 0; i < memProps.memoryTypeCount; i++) {
-        if ((typeFilter & (1 << i)) && (memProps.memoryTypes[i].propertyFlags & props) == props) {
+        if ((typeFilter & (1u << i)) && (memProps.memoryTypes[i].propertyFlags & props) == props) {
             return i;
         }
     }
@@ -26,6 +26,10 @@ uint32_t vk_mem::findMemoryType(VkCtx& ctx, uint32_t typeFilter, VkMemoryPropert
 
 bool vk_mem::allocateImageMemory(VkCtx& ctx, VkImage image, VkMemoryPropertyFlags props, VkDeviceMemory* outMem) {
     auto& r = ctx.r;
+    if (!outMem) return false;
+    if (image == VK_NULL_HANDLE) return false;
+    if (r.device_ == VK_NULL_HANDLE) return false;
+
     VkMemoryRequirements memReqs{};
     pfn_vkGetImageMemoryRequirements(r.device_, image, &memReqs);
 

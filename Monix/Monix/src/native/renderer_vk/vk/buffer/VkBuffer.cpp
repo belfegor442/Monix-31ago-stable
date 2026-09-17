@@ -18,6 +18,7 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
                                        VkMemoryPropertyFlags props) {
     auto& r = ctx.r;
     VkBufferResource result{};
+    if (size == 0) return result;
 
     VkBufferCreateInfo bufferInfo{};
     bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -106,6 +107,8 @@ void vk_buf::destroyBuffer(VkCtx& ctx, VkBufferResource& buf) {
 
 void vk_buf::uploadBuffer(VkCtx& ctx, VkBufferResource& dst, const void* data, VkDeviceSize size) {
     if (!dst.mapped) return;
+    if (data == nullptr || size == 0) return;
+    if (size > dst.size) return;
     memcpy(dst.mapped, data, static_cast<size_t>(size));
 }
 

@@ -109,7 +109,12 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
     pfn_vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0,
         0, nullptr, 0, nullptr, 1, &barrier);
 
-    pfn_vkEndCommandBuffer(cmd);
+    result = pfn_vkEndCommandBuffer(cmd);
+    if (result != VK_SUCCESS) {
+        vkLog().onError(result, "transitionImageLayoutImmediate", "endCommandBuffer");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
+    }
 
     VkSubmitInfo submitInfo{};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -126,6 +131,8 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
     result = pfn_vkQueueWaitIdle(r.graphicsQueue_);
     if (result != VK_SUCCESS) {
         vkLog().onError(result, "transitionImageLayoutImmediate", "queueWaitIdle");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
     }
 
     pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);

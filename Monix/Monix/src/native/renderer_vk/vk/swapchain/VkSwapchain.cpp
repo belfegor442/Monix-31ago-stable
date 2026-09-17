@@ -12,6 +12,10 @@ static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorL
 
 bool vk_swap::createSurface(VkCtx& ctx, HWND hwnd) {
     auto& r = ctx.r;
+    if (!hwnd || !IsWindow(hwnd)) {
+        vkLog().onError(VK_ERROR_INITIALIZATION_FAILED, "createSurface", "invalid HWND");
+        return false;
+    }
     VkWin32SurfaceCreateInfoKHR createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
     createInfo.hinstance = GetModuleHandleA(nullptr);
@@ -148,9 +152,22 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     }
 
     uint32_t swapImageCount = 0;
-    pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, nullptr);
+    VkResult qResult1 = pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, nullptr);
+    if (qResult1 != VK_SUCCESS || swapImageCount == 0) {
+        vkLog().onError(qResult1 != VK_SUCCESS ? qResult1 : VK_ERROR_UNKNOWN, "createSwapchain", "getSwapchainImages(count)");
+        pfn_vkDestroySwapchainKHR(r.device_, r.swapchain_, nullptr);
+        r.swapchain_ = VK_NULL_HANDLE;
+        return false;
+    }
     r.swapchainImages_.resize(swapImageCount);
-    pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, r.swapchainImages_.data());
+    VkResult qResult2 = pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, r.swapchainImages_.data());
+    if (qResult2 != VK_SUCCESS) {
+        vkLog().onError(qResult2, "createSwapchain", "getSwapchainImages(data)");
+        r.swapchainImages_.clear();
+        pfn_vkDestroySwapchainKHR(r.device_, r.swapchain_, nullptr);
+        r.swapchain_ = VK_NULL_HANDLE;
+        return false;
+    }
 
     r.swapchainImageViews_.resize(swapImageCount);
     for (uint32_t i = 0; i < swapImageCount; i++) {
@@ -207,5 +224,7 @@ void vk_swap::resize(VkCtx& ctx, uint32_t width, uint32_t height) {
     if (!r.initialized_ || width == 0 || height == 0) return;
     pfn_vkDeviceWaitIdle(r.device_);
     destroySwapchain(ctx);
-    createSwapchain(ctx, width, height);
+    if (!createSwapchain(ctx, width, height)) {
+        OutputDebugStringA("[VK] resize: createSwapchain failed\n");
+    }
 }

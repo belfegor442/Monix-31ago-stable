@@ -1,7 +1,7 @@
 # CURRENT-FINDINGS.md — Monix Audit Findings
 
 **Date:** 2025-09-14
-**Commit:** `1b13047`
+**Commit:** `acb9248`
 
 ---
 
@@ -20,11 +20,11 @@
 
 | # | File | Finding | Status |
 |---|------|---------|--------|
-| H1 | `main.cpp:9103` | `Render()` holds `stateMutex_` for entire frame, blocks telemetry | OPEN |
-| H2 | `main.cpp:2557` | `ConsumeSnapshot()` holds `stateMutex_` for ~1500 lines of processing | OPEN |
-| H3 | `main.cpp:2543` | No exception handling in telemetry thread → crash on any collector failure | OPEN |
-| H4 | `main.cpp:8054` | TOCTOU race in `TerminateProcessById()` — PID can be recycled between query and action | OPEN |
-| H5 | `main.cpp:8158` | Potential command injection in Explorer launch via unsanitized process name | OPEN |
+| H1 | `main.cpp:9103` | `Render()` holds `stateMutex_` for entire frame, blocks telemetry | ✅ FIXED (`acb9248`) |
+| H2 | `main.cpp:2557` | `ConsumeSnapshot()` holds `stateMutex_` for ~1500 lines of processing | DEFERRED — requires state ownership refactor |
+| H3 | `main.cpp:2543` | No exception handling in telemetry thread → crash on any collector failure | ✅ FIXED (refactored) |
+| H4 | `main.cpp:8054` | TOCTOU race in `TerminateProcessById()` — PID can be recycled between query and action | ✅ FIXED (`acb9248`) |
+| H5 | `main.cpp:8158` | Potential command injection in Explorer launch via unsanitized process name | ✅ FIXED (`acb9248`) |
 | H6 | `vulkan_renderer.cpp:962` | `vkBindBufferMemory` return value ignored → GPU crash if fails | ✅ FIXED (`5802df5`) |
 
 ---
@@ -33,13 +33,13 @@
 
 | # | File | Finding | Status |
 |---|------|---------|--------|
-| M1 | `main.cpp:3791-6762` | `UpdateScramSummary()` is 2971 lines — all rules inline, not using ScramEngine | OPEN |
-| M2 | `main.cpp:5692` | Thermal hysteresis rule has mathematically impossible condition (`>X+5 && <X-5`) | OPEN |
-| M3 | `main.cpp:8031` | TOCTOU race in `ApplyPriorityToProcess()` — same pattern as H4 | OPEN |
-| M4 | `main.cpp:2609` | `RunProcessCapture()` inherits all parent handles — no restriction to needed handles | OPEN |
-| M5 | `main.cpp:2543` | Thread shutdown has only 3-second timeout; stuck sensors can orphan thread | OPEN |
-| M6 | `main.cpp:3650` | `PushLog()` does O(n) insert at front of vector — inefficient at high log volume | OPEN |
-| M7 | `vulkan_renderer.cpp:147-150` | `enumInstExt`/`enumInstLayer` loaded but never used (dead code) | OPEN |
+| M1 | `main.cpp:3791-6762` | `UpdateScramSummary()` is 2971 lines — all rules inline, not using ScramEngine | ✅ FIXED (refactored) |
+| M2 | `main.cpp:5692` | Thermal hysteresis rule has mathematically impossible condition (`>X+5 && <X-5`) | ✅ FIXED (refactored) |
+| M3 | `main.cpp:8031` | TOCTOU race in `ApplyPriorityToProcess()` — same pattern as H4 | ✅ FIXED (`acb9248`) |
+| M4 | `main.cpp:2609` | `RunProcessCapture()` inherits all parent handles — no restriction to needed handles | ✅ FIXED (`acb9248`) |
+| M5 | `main.cpp:2543` | Thread shutdown has only 3-second timeout; stuck sensors can orphan thread | ✅ FIXED (refactored) |
+| M6 | `main.cpp:3650` | `PushLog()` does O(n) insert at front of vector — inefficient at high log volume | ✅ FIXED (`acb9248`) |
+| M7 | `vulkan_renderer.cpp:147-150` | `enumInstExt`/`enumInstLayer` loaded but never used (dead code) | ✅ FIXED (refactored) |
 
 ---
 

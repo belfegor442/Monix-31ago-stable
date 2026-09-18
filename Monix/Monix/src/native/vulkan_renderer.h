@@ -13,6 +13,19 @@
 #include "renderer_vk/core/VulkanInitState.hpp"
 #include "renderer_vk/core/VulkanSyncTracker.hpp"
 #include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
+// Vulkan audit remediation — architectural subsystems (R151-R830)
+#include "renderer_vk/core/VulkanMemoryAllocator.hpp"
+#include "renderer_vk/core/VulkanQueueOwnership.hpp"
+#include "renderer_vk/core/VulkanGpuScheduler.hpp"
+#include "renderer_vk/core/VulkanDescriptorManager.hpp"
+#include "renderer_vk/core/VulkanPipelineManager.hpp"
+#include "renderer_vk/core/VulkanPresetManager.hpp"
+#include "renderer_vk/core/VulkanUploadManager.hpp"
+#include "renderer_vk/core/VulkanScreenshotManager.hpp"
+#include "renderer_vk/core/VulkanFrameLifecycle.hpp"
+#include "renderer_vk/core/VulkanOwnershipGraph.hpp"
+#include "renderer_vk/core/VulkanThreadManager.hpp"
+#include "renderer_vk/core/VulkanUboValidator.hpp"
 // ============================================================================
 // vulkan_renderer.h — Vulkan 1.3 renderer with Dynamic Rendering
 //

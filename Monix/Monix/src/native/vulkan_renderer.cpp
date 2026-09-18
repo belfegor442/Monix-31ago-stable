@@ -269,6 +269,15 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
         frames_[i].state = monix::vk::FrameState::Idle;
     }
 
+    // Initialize architectural subsystems (R151-R830)
+    monix::vk::GlobalMemoryAllocator().init(device_);
+    monix::vk::GlobalGpuScheduler().init(device_, physDev_, graphicsFamily_);
+    monix::vk::GlobalDescriptorManager().createPool(device_, 64);
+    monix::vk::GlobalFrameLifecycle().clear();
+    monix::vk::GlobalThreadManager().clear();
+    monix::vk::GlobalOwnershipGraph().clear();
+    monix::vk::GlobalQueueOwnershipTracker().clear();
+
     initialized_ = true;
     initCtx_.transition(monix::vk::InitState::FullyInitialized);
     return true;
@@ -405,6 +414,22 @@ void VulkanRenderer::shutdown() {
     swapchainCtx_ = monix::vk::SwapchainContext{};
     monix::vk::GlobalSyncTracker().clear();
     monix::vk::GlobalImageLayoutTracker().clear();
+
+    // Shutdown architectural subsystems (R151-R830)
+    monix::vk::GlobalThreadManager().requestShutdown();
+    monix::vk::GlobalThreadManager().joinAll();
+    monix::vk::GlobalThreadManager().clear();
+    monix::vk::GlobalMemoryAllocator().shutdown();
+    monix::vk::GlobalGpuScheduler().shutdown();
+    monix::vk::GlobalDescriptorManager().destroyAllPools(VK_NULL_HANDLE);
+    monix::vk::GlobalPipelineManager().clear();
+    monix::vk::GlobalPresetManager().clear();
+    monix::vk::GlobalUploadManager().clear();
+    monix::vk::GlobalScreenshotManager().clear();
+    monix::vk::GlobalFrameLifecycle().clear();
+    monix::vk::GlobalOwnershipGraph().clear();
+    monix::vk::GlobalQueueOwnershipTracker().clear();
+    monix::vk::GlobalUboValidator().clear();
 
     initialized_ = false;
     initCtx_.state.store(monix::vk::InitState::Uninitialized, std::memory_order_release);

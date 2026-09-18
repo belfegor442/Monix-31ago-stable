@@ -4,6 +4,8 @@
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanResourceTracker.hpp"
+#include "renderer_vk/core/VulkanPipelineManager.hpp"
+#include "renderer_vk/core/VulkanUboValidator.hpp"
 
 struct VkCtx {
     VulkanRenderer& r;
@@ -15,6 +17,7 @@ struct VkCtx {
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
+static monix::vk::VulkanPipelineManager& pipeMgr() { return monix::vk::GlobalPipelineManager(); }
 
 VkPipelineLayout vk_pipe::createPipelineLayout(VkCtx& ctx,
     std::span<const VkDescriptorSetLayout> descLayouts,
@@ -84,12 +87,16 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
     if (createResult == VK_SUCCESS && mod) {
         tracker().track(monix::vk::VulkanResourceType::ShaderModule,
             reinterpret_cast<uint64_t>(mod), "VkShaderModule");
+        // R351-R360: register with pipeline manager
+        pipeMgr().createShaderModule(ctx.device(), spirv.data(),
+            static_cast<uint32_t>(codeSizeBytes), VK_SHADER_STAGE_VERTEX_BIT);
     }
     return mod;
 }
 
 void vk_pipe::destroyShaderModule(VkCtx& ctx, VkShaderModule mod) {
     if (mod) {
+        pipeMgr().destroyShaderModule(ctx.device(), mod);
         tracker().untrack(reinterpret_cast<uint64_t>(mod));
         pfn_vkDestroyShaderModule(ctx.device(), mod, nullptr);
     }
@@ -215,6 +222,17 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
     pipelineInfo.renderPass = VK_NULL_HANDLE;
 
     VkPipeline pipeline = VK_NULL_HANDLE;
+
+    // R361-R370: check pipeline cache before creation
+    monix::vk::PipelineKey cacheKey = pipeMgr().makeKey(&pipelineInfo);
+    pipeline = pipeMgr().findPipeline(cacheKey);
+    if (pipeline) {
+        // Cache hit — reuse existing pipeline
+        destroyShaderModule(ctx, vertMod);
+        destroyShaderModule(ctx, fragMod);
+        return pipeline;
+    }
+
     VkResult result = pfn_vkCreateGraphicsPipelines(ctx.device(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &pipeline);
 
     destroyShaderModule(ctx, vertMod);
@@ -227,6 +245,8 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
     if (pipeline) {
         tracker().track(monix::vk::VulkanResourceType::Pipeline,
             reinterpret_cast<uint64_t>(pipeline), "VkPipeline");
+        // R361-R370: register in pipeline cache
+        pipeMgr().registerPipeline(cacheKey, pipeline, layout, 0);
     }
     return pipeline;
 }

@@ -4,11 +4,13 @@
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanSyncTracker.hpp"
+#include "renderer_vk/core/VulkanGpuScheduler.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanSyncTracker& syncTracker() { return monix::vk::GlobalSyncTracker(); }
+static monix::vk::VulkanGpuScheduler& gpuScheduler() { return monix::vk::GlobalGpuScheduler(); }
 
 bool vk_sync::createSyncObjects(VkCtx& ctx) {
     auto& r = ctx.r;

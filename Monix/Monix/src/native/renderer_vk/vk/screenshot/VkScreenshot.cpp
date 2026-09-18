@@ -3,15 +3,22 @@
 #include "vk/vk_globals.hpp"
 #include "vk/buffer/VkBuffer.hpp"
 #include "vk/cmd/VkCmdRecording.hpp"
+#include "renderer_vk/core/VulkanScreenshotManager.hpp"
 #include <cstring>
 
 struct VkCtx { VulkanRenderer& r; };
+
+static monix::vk::VulkanScreenshotManager& ssMgr() { return monix::vk::GlobalScreenshotManager(); }
 
 void vk_ss::requestScreenshot(VkCtx& ctx, uint32_t w, uint32_t h) {
     auto& r = ctx.r;
     if (w == 0 || h == 0 || w > 8192 || h > 8192) return;
     VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * h * 4;
     if (bytes > 0x10000000ULL) return;
+    // R481-R486: dedup and rate-limit via screenshot manager
+    uint64_t nowMs = GetTickCount64();
+    uint32_t reqId = ssMgr().requestScreenshot(w, h, nullptr, nowMs);
+    if (reqId == 0) return; // rejected (dedup, rate-limit, or memory budget)
     r.screenshot_.pending = true;
     r.screenshot_.width = w;
     r.screenshot_.height = h;

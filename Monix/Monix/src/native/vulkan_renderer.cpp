@@ -31,6 +31,7 @@ struct VkCtx { VulkanRenderer& r; };
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanResourceTracker& vkTracker() { return monix::vk::GlobalResourceTracker(); }
 static monix::vk::DebugNaming& vkNaming() { return monix::vk::GlobalDebugNaming(); }
+static monix::vk::VulkanFrameLifecycle& frameLifecycle() { return monix::vk::GlobalFrameLifecycle(); }
 
 // ============================================================================
 // PipelineKey
@@ -441,6 +442,9 @@ void VulkanRenderer::shutdown() {
 bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     if (!initialized_ || frameActive_) return false;
 
+    // R503-R510: check frame lifecycle abort state
+    if (frameLifecycle().isAborted()) return false;
+
     auto& frame = frames_[currentFrame_];
     if (!frame.canRecord()) return false;
 
@@ -454,6 +458,11 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     VkResult fenceResult = pfn_vkWaitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
     if (fenceResult == VK_TIMEOUT) {
         vkLog().onError(fenceResult, "beginFrame", "vkWaitForFences", currentFrame_);
+        frameLifecycle().onFenceTimeout();
+        return false;
+    }
+    if (fenceResult == VK_ERROR_DEVICE_LOST) {
+        frameLifecycle().onDeviceLost();
         return false;
     }
     if (fenceResult != VK_SUCCESS) {
@@ -553,6 +562,9 @@ void VulkanRenderer::present() {
     VkResult submitResult = pfn_vkQueueSubmit(graphicsQueue_, 1, &submitInfo, inFlightFences_[currentFrame_]);
     if (submitResult != VK_SUCCESS) {
         vkLog().onError(submitResult, "present", "vkQueueSubmit", currentFrame_);
+        if (submitResult == VK_ERROR_DEVICE_LOST) {
+            frameLifecycle().onDeviceLost();
+        }
         frame.transition(monix::vk::FrameState::Error);
         return;
     }

@@ -3,11 +3,15 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
+#include "renderer_vk/core/VulkanQueueOwnership.hpp"
+#include "renderer_vk/core/VulkanFrameLifecycle.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanImageLayoutTracker& layoutTracker() { return monix::vk::GlobalImageLayoutTracker(); }
+static monix::vk::VulkanQueueOwnershipTracker& queueOwner() { return monix::vk::GlobalQueueOwnershipTracker(); }
+static monix::vk::VulkanFrameLifecycle& frameLifecycle() { return monix::vk::GlobalFrameLifecycle(); }
 
 void vk_rec::cmdBeginRendering(VkCtx& ctx, VkImageView colorTarget, uint32_t w, uint32_t h, VkClearValue clear) {
     auto& r = ctx.r;

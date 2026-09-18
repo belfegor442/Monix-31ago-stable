@@ -4,11 +4,14 @@
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VkMemoryStats.hpp"
+#include "renderer_vk/core/VulkanMemoryAllocator.hpp"
+#include "renderer_vk/core/VulkanOwnershipGraph.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VkMemoryStats& memStats() { return monix::vk::GlobalMemoryStats(); }
+static monix::vk::VulkanOwnershipGraph& ownershipGraph() { return monix::vk::GlobalOwnershipGraph(); }
 
 uint32_t vk_mem::findMemoryType(VkCtx& ctx, uint32_t typeFilter, VkMemoryPropertyFlags props) {
     auto& r = ctx.r;
@@ -47,10 +50,17 @@ bool vk_mem::allocateImageMemory(VkCtx& ctx, VkImage image, VkMemoryPropertyFlag
     }
     memStats().onAllocate(*outMem, allocInfo.allocationSize, allocInfo.memoryTypeIndex);
 
+    // R164-R170: track ownership in graph
+    ownershipGraph().addNode(reinterpret_cast<uint64_t>(*outMem),
+        monix::vk::ResourceOwner::GpuGraphics, "VkDeviceMemory");
+    ownershipGraph().addEdge(reinterpret_cast<uint64_t>(image),
+        reinterpret_cast<uint64_t>(*outMem));
+
     result = pfn_vkBindImageMemory(r.device_, image, *outMem, 0);
     if (result != VK_SUCCESS) {
         vkLog().onError(result, "allocateImageMemory", "vkBindImageMemory");
         memStats().onFree(*outMem, allocInfo.allocationSize, allocInfo.memoryTypeIndex);
+        ownershipGraph().removeNode(reinterpret_cast<uint64_t>(*outMem));
         pfn_vkFreeMemory(r.device_, *outMem, nullptr);
         *outMem = VK_NULL_HANDLE;
         return false;

@@ -4,11 +4,13 @@
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanResourceTracker.hpp"
+#include "renderer_vk/core/VulkanDescriptorManager.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
+static monix::vk::VulkanDescriptorManager& descMgr() { return monix::vk::GlobalDescriptorManager(); }
 
 bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     auto& r = ctx.r;
@@ -71,6 +73,14 @@ VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout
 
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkResult result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
+    if (result == VK_ERROR_FRAGMENTED_POOL) {
+        // R308-R312: descriptor manager handles pool recreation
+        auto newPool = descMgr().createPool(r.device_, 64);
+        if (newPool) {
+            allocInfo.descriptorPool = newPool;
+            result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
+        }
+    }
     if (result != VK_SUCCESS) {
         vkLog().onError(result, "allocateDescriptorSet", "VkDescriptorSet");
     } else if (set) {

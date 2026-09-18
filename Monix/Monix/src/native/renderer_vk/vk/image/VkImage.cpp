@@ -6,12 +6,14 @@
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanResourceTracker.hpp"
 #include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
+#include "renderer_vk/core/VulkanOwnershipGraph.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
 static monix::vk::VulkanImageLayoutTracker& layoutTracker() { return monix::vk::GlobalImageLayoutTracker(); }
+static monix::vk::VulkanOwnershipGraph& ownershipGraph() { return monix::vk::GlobalOwnershipGraph(); }
 
 VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat fmt,
                                      bool renderTarget, bool cpuReadable) {
@@ -45,6 +47,9 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
     }
     if (result.image) tracker().track(monix::vk::VulkanResourceType::Image,
         reinterpret_cast<uint64_t>(result.image), "VkImage");
+    // R531-R540: track image ownership in graph
+    if (result.image) ownershipGraph().addNode(reinterpret_cast<uint64_t>(result.image),
+        monix::vk::ResourceOwner::GpuGraphics, "VkImage");
 
     VkMemoryPropertyFlags memProps = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     if (cpuReadable) {
@@ -101,6 +106,7 @@ void vk_img::destroyImage(VkCtx& ctx, VkImageResource& img) {
     }
     if (img.image) {
         layoutTracker().removeImage(img.image);
+        ownershipGraph().removeNode(reinterpret_cast<uint64_t>(img.image));
         tracker().untrack(reinterpret_cast<uint64_t>(img.image));
         pfn_vkDestroyImage(r.device_, img.image, nullptr);
     }

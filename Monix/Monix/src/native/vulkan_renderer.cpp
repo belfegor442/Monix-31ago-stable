@@ -400,7 +400,12 @@ void VulkanRenderer::shutdown() {
         }
     }
 
-    // Phase 9: Destroy device
+    // Phase 9: Destroy descriptor pools BEFORE device
+    if (device_) {
+        monix::vk::GlobalDescriptorManager().destroyAllPools(device_);
+    }
+
+    // Phase 10: Destroy device
     if (device_) {
         auto leaks = vkTracker().leakReport();
         if (!leaks.empty()) {
@@ -443,7 +448,6 @@ void VulkanRenderer::shutdown() {
     monix::vk::GlobalThreadManager().clear();
     monix::vk::GlobalMemoryAllocator().shutdown();
     monix::vk::GlobalGpuScheduler().shutdown();
-    monix::vk::GlobalDescriptorManager().destroyAllPools(VK_NULL_HANDLE);
     monix::vk::GlobalPipelineManager().clear();
     monix::vk::GlobalPresetManager().clear();
     monix::vk::GlobalUploadManager().clear();

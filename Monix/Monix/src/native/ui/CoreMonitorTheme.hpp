@@ -319,7 +319,7 @@ class CoreMonitorTheme {
  private:
   static constexpr int kDesignWidth = 1536;
   static constexpr int kDesignHeight = 1024;
-  static inline const ThemePalette* s_pal = &kGreenCRTPalette;
+  static inline thread_local const ThemePalette* s_pal = &kGreenCRTPalette;
 
   struct Canvas {
     RECT rect {};

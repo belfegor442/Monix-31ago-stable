@@ -48,7 +48,9 @@ void ThreadSchedulingRule::Evaluate(const Snapshot& current,
   }
 
   if (previous) {
-    const int realtimeDelta = current.realtimeThreadCount - previous->realtimeThreadCount;
+    const int realtimeDelta = (current.realtimeThreadCount > previous->realtimeThreadCount) ?
+      static_cast<int>(current.realtimeThreadCount - previous->realtimeThreadCount) :
+      -static_cast<int>(previous->realtimeThreadCount - current.realtimeThreadCount);
     if (realtimeDelta > 20) {
       findings.push_back({
         L"RT thread count change detected.",
@@ -96,7 +98,9 @@ void ThreadSchedulingRule::Evaluate(const Snapshot& current,
   }
 
   if (previous) {
-    const int threadDelta = current.threadCount - previous->threadCount;
+    const int threadDelta = (current.threadCount > previous->threadCount) ?
+      static_cast<int>(current.threadCount - previous->threadCount) :
+      -static_cast<int>(previous->threadCount - current.threadCount);
     if (threadDelta > 200) {
       findings.push_back({
         L"Core parking event suspected.",

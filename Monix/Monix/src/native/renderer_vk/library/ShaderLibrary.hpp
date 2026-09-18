@@ -58,6 +58,8 @@ public:
     const std::filesystem::path& root() const { return root_; }
 
     ShaderLibraryEntry* entryMutable(size_t index);
+    ShaderLibraryEntry* entryMutableUnsafe(size_t index);
+    std::unique_lock<std::mutex> entryLock() { return std::unique_lock<std::mutex>(mutex_); }
 
     // FASE 16.3 — source kind filtering
     std::vector<const ShaderLibraryEntry*> bySourceKind(ShaderSourceKind kind) const;

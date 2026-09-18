@@ -8,7 +8,9 @@ void HandleObjectRule::Evaluate(const Snapshot& current,
                                 const Snapshot* previous,
                                 std::vector<ScramFinding>& findings) {
   if (previous) {
-    const int handleDelta = current.handleCount - previous->handleCount;
+    const int handleDelta = (current.handleCount > previous->handleCount) ?
+      static_cast<int>(current.handleCount - previous->handleCount) :
+      -static_cast<int>(previous->handleCount - current.handleCount);
     if (handleDelta > 10000) {
       findings.push_back({
         (L"Handle surge detected: +" + std::to_wstring(handleDelta) + L" handles"),

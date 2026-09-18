@@ -296,6 +296,10 @@ void vk_rec::cmdTransitionLayout(VkCtx& ctx, VkImageResource& img, VkImageLayout
 void vk_rec::cmdTransitionImage(VkCtx& ctx, VkImage img, VkImageLayout oldLayout, VkImageLayout newLayout,
                                  VkImageSubresourceRange range) {
     auto& r = ctx.r;
+    if (!r.frameActive_) {
+        OutputDebugStringA("[VK] cmdTransitionImage: ERROR - frame not active\n");
+        return;
+    }
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     barrier.oldLayout = oldLayout;

@@ -22,8 +22,9 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
   const int step = direction < 0 ? -1 : 1;
 
   const auto changeBool = [&](bool& value) {
+    const bool prev = value;
     value = !value;
-    mutation.changed = true;
+    mutation.changed = (value != prev);
   };
   const auto changeUInt = [&](UINT& value, UINT delta, UINT minimum, UINT maximum) {
     const UINT candidate = step < 0 ?
@@ -301,10 +302,12 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
       }
       break;
     }
-    case SettingId::CrtInterlace:
+    case SettingId::CrtInterlace: {
+      const int prev = cfg.crtInterlace;
       cfg.crtInterlace = (cfg.crtInterlace != 0) ? 0 : 1;
-      mutation.changed = true;
+      if (cfg.crtInterlace != prev) mutation.changed = true;
       break;
+    }
     case SettingId::BorderImagePreset: {
       int index = std::clamp(cfg.borderImagePreset, 0, 4);
       index += step;
@@ -363,7 +366,7 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
       break;
     }
     case SettingId::FrameTargetFps: {
-      int index = std::clamp(cfg.frameTargetFps, 0, 120);
+      int index = std::clamp(cfg.frameTargetFps, 0, 240);
       if (index == 0) index = 30;
       else if (index == 30) index = 60;
       else if (index == 60) index = 120;

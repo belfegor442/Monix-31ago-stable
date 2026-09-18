@@ -2,7 +2,6 @@
 
 #include "../../core/FileUtils.hpp"
 
-#include <mutex>
 #include <sstream>
 
 namespace monix {
@@ -43,30 +42,30 @@ std::string BuildLottesShaderSource(const std::filesystem::path& path, bool vert
 
 std::string LoadCommonModules(const std::filesystem::path& rootDir) {
   static std::string cached;
-  static std::once_flag flag;
-  std::call_once(flag, [&]() {
-    auto commonDir = rootDir / "Shaders" / "CRT" / "Common";
-    std::ostringstream out;
+  static bool loaded = false;
+  if (loaded) return cached;
+  auto commonDir = rootDir / "Shaders" / "CRT" / "Common";
+  std::ostringstream out;
 
-    const wchar_t* files[] = {
-      L"geometry.glsl",
-      L"common.glsl",
-      L"normals.glsl"
-    };
-    for (const auto& f : files) {
-      auto path = commonDir / f;
-      std::string src = ReadTextFile(path);
-      if (!src.empty()) {
-        char fname[64];
-        size_t n = 0;
-        for (const wchar_t* p = f; *p && n < 63; ++p) fname[n++] = static_cast<char>(*p);
-        fname[n] = '\0';
-        out << "// === " << fname << " ===\n";
-        out << src << "\n";
-      }
+  const wchar_t* files[] = {
+    L"geometry.glsl",
+    L"common.glsl",
+    L"normals.glsl"
+  };
+  for (const auto& f : files) {
+    auto path = commonDir / f;
+    std::string src = ReadTextFile(path);
+    if (!src.empty()) {
+      char fname[64];
+      size_t n = 0;
+      for (const wchar_t* p = f; *p && n < 63; ++p) fname[n++] = static_cast<char>(*p);
+      fname[n] = '\0';
+      out << "// === " << fname << " ===\n";
+      out << src << "\n";
     }
-    cached = out.str();
-  });
+  }
+  cached = out.str();
+  loaded = true;
   return cached;
 }
 

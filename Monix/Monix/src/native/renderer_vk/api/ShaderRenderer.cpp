@@ -37,6 +37,7 @@ ShaderRenderer::ShaderRenderer(RendererConfig config)
 
 ShaderRenderer::~ShaderRenderer() {
     if (hotReload_ && hotReload_->isRunning()) {
+        hotReload_->setCallback({});
         hotReload_->stop();
     }
 }

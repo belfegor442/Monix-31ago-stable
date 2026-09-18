@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -69,6 +70,7 @@ class ScramEngine {
   int totalEvaluations_ = 0;
   static constexpr int kCalibrationRequired = 5;
   std::unordered_map<std::size_t, ScramFindingState> findingState_;
+  mutable std::mutex mutex_;
 };
 
 } // namespace monix

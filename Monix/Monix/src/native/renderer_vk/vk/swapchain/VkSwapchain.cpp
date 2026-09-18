@@ -161,6 +161,7 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     VkResult result = pfn_vkCreateSwapchainKHR(r.device_, &createInfo, nullptr, &r.swapchain_);
     if (result != VK_SUCCESS) {
         vkLog().onError(result, "createSwapchain", "vkCreateSwapchainKHR");
+        r.swapchain_ = VK_NULL_HANDLE;
         if (r.oldSwapchain_) {
             pfn_vkDestroySwapchainKHR(r.device_, r.oldSwapchain_, nullptr);
             r.oldSwapchain_ = VK_NULL_HANDLE;
@@ -255,15 +256,10 @@ void vk_swap::resize(VkCtx& ctx, uint32_t width, uint32_t height) {
     auto& r = ctx.r;
     if (!r.initialized_ || width == 0 || height == 0) return;
 
-    // R083: device wait idle before teardown
     pfn_vkDeviceWaitIdle(r.device_);
 
-    // R075/R080: save old swapchain, destroy current, attempt recreation
-    // R081/R082: check createSwapchain result and restore on failure
     VkSwapchainKHR oldSwapchain = r.swapchain_;
-    r.swapchain_ = VK_NULL_HANDLE;
 
-    // Clear images/views before destroying the swapchain
     for (auto img : r.swapchainImages_) {
         layoutTracker().removeImage(img);
     }
@@ -274,13 +270,9 @@ void vk_swap::resize(VkCtx& ctx, uint32_t width, uint32_t height) {
     r.swapchainImages_.clear();
 
     if (!createSwapchain(ctx, width, height)) {
-        // R082: recreation failed — old swapchain may still be valid, log error
         vkLog().onError(VK_ERROR_OUT_OF_DATE_KHR, "resize", "createSwapchain failed during resize");
-        if (oldSwapchain) {
-            pfn_vkDestroySwapchainKHR(r.device_, oldSwapchain, nullptr);
-        }
+        r.swapchain_ = VK_NULL_HANDLE;
     } else if (oldSwapchain) {
-        // R075: old swapchain properly replaced by new one, destroy it
         pfn_vkDestroySwapchainKHR(r.device_, oldSwapchain, nullptr);
     }
 }

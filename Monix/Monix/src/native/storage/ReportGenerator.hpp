@@ -54,9 +54,9 @@ public:
     ReportSecurity(snap, report);
     ReportDiagnostics(diagnostics, report);
 
-    report.overallScore = (report.cpuScore + report.memoryScore +
+    report.overallScore = static_cast<int>((report.cpuScore + report.memoryScore +
       report.storageScore + report.networkScore + report.securityScore +
-      report.reliabilityScore) / 6;
+      report.reliabilityScore) / 6.0);
 
     return report;
   }
@@ -322,7 +322,7 @@ private:
       report.warnings.push_back(L"Unsigned drivers loaded");
     }
     if (report.securityScore < 0) report.securityScore = 0;
-    report.reliabilityScore = report.securityScore;
+    report.reliabilityScore = (report.cpuScore + report.memoryScore + report.storageScore) / 3;
   }
 
   void ReportDiagnostics(const std::vector<DiagnosticCheck>& diagnostics, SystemReport& report) {

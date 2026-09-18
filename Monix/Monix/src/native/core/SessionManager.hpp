@@ -77,14 +77,14 @@ public:
     paused_ = false;
   }
 
-  Session* CurrentSession() {
+  Session CurrentSession() {
     std::lock_guard<std::mutex> lock(mutex_);
-    return current_.get();
+    return current_ ? *current_ : Session{};
   }
 
-  const Session* CurrentSession() const {
+  Session CurrentSession() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    return current_.get();
+    return current_ ? *current_ : Session{};
   }
 
   bool HasActiveSession() const {
@@ -101,6 +101,9 @@ public:
     std::lock_guard<std::mutex> lock(mutex_);
     if (!current_ || paused_) return;
     current_->snapshots.push_back(snap);
+    if (current_->snapshots.size() > 500) {
+      current_->snapshots.erase(current_->snapshots.begin());
+    }
     current_->metadata.totalSnapshots = static_cast<int>(current_->snapshots.size());
   }
 
@@ -130,7 +133,7 @@ public:
     current_->timeline.push_back(entry);
   }
 
-  const std::vector<SessionMetadata>& History() const {
+  std::vector<SessionMetadata> History() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return history_;
   }
@@ -203,16 +206,17 @@ private:
   void ComputeSummary() {
     if (!current_ || current_->snapshots.empty()) return;
     double cpuSum = 0, gpuSum = 0;
+    int gpuCount = 0;
     uint64_t ramSum = 0, ramTotal = 0;
     for (const auto& s : current_->snapshots) {
       cpuSum += s.cpu.pct;
-      if (s.gpu.pctValid) gpuSum += s.gpu.pct;
+      if (s.gpu.pctValid) { gpuSum += s.gpu.pct; gpuCount++; }
       ramSum += s.memory.usedBytes;
       ramTotal += s.memory.totalBytes;
     }
     int n = static_cast<int>(current_->snapshots.size());
     current_->avgCpu = cpuSum / n;
-    current_->avgGpu = gpuSum / n;
+    current_->avgGpu = gpuCount > 0 ? gpuSum / gpuCount : 0.0;
     current_->avgRamPct = (ramTotal > 0) ?
       (static_cast<double>(ramSum) / static_cast<double>(ramTotal)) * 100.0 : 0.0;
   }

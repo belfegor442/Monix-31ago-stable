@@ -173,13 +173,34 @@ void ProcessCollector::reconcile(const ProcessSnapshot& current, ObservationOrig
         bool was_suspended = suspended_pids_.count(info.pid) > 0;
         bool is_suspended = false;
 
-        HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, info.pid);
-        if (hProc) {
-          DWORD exitCode = 0;
-          if (GetExitCodeProcess(hProc, &exitCode)) {
-            is_suspended = (exitCode == 259);
+        HANDLE hThreadSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (hThreadSnap != INVALID_HANDLE_VALUE) {
+          THREADENTRY32 te32{};
+          te32.dwSize = sizeof(THREADENTRY32);
+          bool allSuspended = true;
+          bool foundThreads = false;
+          if (Thread32First(hThreadSnap, &te32)) {
+            do {
+              if (te32.th32OwnerProcessID == info.pid) {
+                foundThreads = true;
+                HANDLE hThread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, te32.th32ThreadID);
+                if (hThread) {
+                  DWORD count = SuspendThread(hThread);
+                  ResumeThread(hThread);
+                  CloseHandle(hThread);
+                  if (count == (DWORD)-1 || count == 0) {
+                    allSuspended = false;
+                    break;
+                  }
+                } else {
+                  allSuspended = false;
+                  break;
+                }
+              }
+            } while (Thread32Next(hThreadSnap, &te32));
           }
-          CloseHandle(hProc);
+          CloseHandle(hThreadSnap);
+          is_suspended = foundThreads && allSuspended;
         }
 
         if (is_suspended && !was_suspended) {

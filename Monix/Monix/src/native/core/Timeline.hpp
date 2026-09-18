@@ -206,7 +206,7 @@ public:
     return counts;
   }
 
-  const TimelineEntry& Entry(uint64_t id) const {
+  TimelineEntry Entry(uint64_t id) const {
     std::lock_guard<std::mutex> lock(mutex_);
     static const TimelineEntry empty;
     for (const auto& e : entries_) {

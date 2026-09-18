@@ -42,7 +42,7 @@ public:
       double m = Mean();
       return (sumSq / count) - (m * m);
     }
-    double Stddev() const { return Variance() > 0 ? std::sqrt(Variance()) : 1.0; }
+    double Stddev() const { return Variance() > 0 ? std::sqrt(Variance()) : 0.0; }
   };
 
   void RecordBaseline(const std::wstring& metric, double value) {

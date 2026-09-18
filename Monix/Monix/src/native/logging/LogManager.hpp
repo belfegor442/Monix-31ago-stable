@@ -90,9 +90,16 @@ class LogManager {
   TelemetryHealthManager& HealthManager() { return healthManager_; }
   const TelemetryHealthManager& HealthManager() const { return healthManager_; }
 
-  std::function<void(const LogEntry&)> onNotification;
-  std::function<void()> onSound;
+  void SetOnNotification(std::function<void(const LogEntry&)> cb) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    onNotification_ = std::move(cb);
+  }
+  void SetOnSound(std::function<void()> cb) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    onSound_ = std::move(cb);
+  }
 
+ private:
   struct GlobalRateLimiter {
     int windowStartMs = 0;
     int eventsInWindow = 0;
@@ -119,10 +126,6 @@ class LogManager {
       return true;
     }
   };
-
-  GlobalRateLimiter globalRateLimiter_;
-
- private:
   void UpdateCounters(LogLevel level, ColorRole color);
   void UpdateHistory(LogLevel level, ColorRole color);
 
@@ -138,6 +141,9 @@ class LogManager {
   std::vector<double> kernelHistory_;
   std::vector<double> netHistory_;
   TelemetryHealthManager healthManager_;
+  GlobalRateLimiter globalRateLimiter_;
+  std::function<void(const LogEntry&)> onNotification_;
+  std::function<void()> onSound_;
 };
 
 } // namespace monix

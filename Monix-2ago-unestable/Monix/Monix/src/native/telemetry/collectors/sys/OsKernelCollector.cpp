@@ -141,8 +141,21 @@ void CollectOsKernelData(Snapshot& snapshot) {
           snapshot.pageFaultsDelta = 0;
         }
         prevPageFaultCount = pPerf->PageFaultCount;
-        snapshot.ioReadBytesDelta = pPerf->IosReadTransferCount.QuadPart;
-        snapshot.ioWriteBytesDelta = pPerf->IosWriteTransferCount.QuadPart;
+        static LARGE_INTEGER prevIoReadBytes = {};
+        if (prevIoReadBytes.QuadPart > 0 && pPerf->IosReadTransferCount.QuadPart >= prevIoReadBytes.QuadPart) {
+          snapshot.ioReadBytesDelta = pPerf->IosReadTransferCount.QuadPart - prevIoReadBytes.QuadPart;
+        } else {
+          snapshot.ioReadBytesDelta = 0;
+        }
+        prevIoReadBytes = pPerf->IosReadTransferCount;
+
+        static LARGE_INTEGER prevIoWriteBytes = {};
+        if (prevIoWriteBytes.QuadPart > 0 && pPerf->IosWriteTransferCount.QuadPart >= prevIoWriteBytes.QuadPart) {
+          snapshot.ioWriteBytesDelta = pPerf->IosWriteTransferCount.QuadPart - prevIoWriteBytes.QuadPart;
+        } else {
+          snapshot.ioWriteBytesDelta = 0;
+        }
+        prevIoWriteBytes = pPerf->IosWriteTransferCount;
       }
     }
   }

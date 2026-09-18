@@ -105,10 +105,14 @@ VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkResult result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
     if (result == VK_ERROR_FRAGMENTED_POOL) {
-        // R308-R312: descriptor manager handles pool recreation
         auto newPool = descMgr().createPool(r.device_, 64);
         if (newPool) {
+            tracker().untrack(reinterpret_cast<uint64_t>(r.descPool_));
+            pfn_vkDestroyDescriptorPool(r.device_, r.descPool_, nullptr);
+            r.descPool_ = newPool;
             allocInfo.descriptorPool = newPool;
+            tracker().track(monix::vk::VulkanResourceType::DescriptorPool,
+                reinterpret_cast<uint64_t>(r.descPool_), "VkDescriptorPool");
             result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
         }
     }

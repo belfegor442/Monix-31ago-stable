@@ -101,6 +101,7 @@ public:
 
     rateLimiter_[request.type]++;
     ActionResult result = it->second(request);
+    result.requestType = request.type;
     history_.push_back(result);
     if (history_.size() > 1000) history_.erase(history_.begin());
 
@@ -120,7 +121,7 @@ public:
   std::vector<ActionResult> HistoryByType(ActionType type) const {
     std::vector<ActionResult> filtered;
     for (const auto& r : history_) {
-      if (r.requestId != 0) filtered.push_back(r);
+      if (r.requestType == type) filtered.push_back(r);
     }
     return filtered;
   }

@@ -437,6 +437,8 @@ public:
   static void LoadAssets(Win98Assets& assets, const std::filesystem::path& rootDir) {
     const auto base = rootDir / "themes" / L"Windows 98" / L"Assets";
     auto load = [](Gdiplus::Bitmap*& target, const std::filesystem::path& file) {
+      delete target;
+      target = nullptr;
       if (std::filesystem::exists(file)) {
         auto* wpath = file.c_str();
         target = Gdiplus::Bitmap::FromFile(wpath);
@@ -604,8 +606,9 @@ public:
       RECT iconRect = R(c, tabX + 8, ty + 8, 10, 10);
       HBRUSH iconBrush = CreateSolidBrush(tabs[i].iconColor);
       HGDIOBJ oldBrush = SelectObject(dc, iconBrush);
-      SelectObject(dc, GetStockObject(NULL_PEN));
+      HGDIOBJ oldPen = SelectObject(dc, GetStockObject(NULL_PEN));
       Rectangle(dc, iconRect.left, iconRect.top, iconRect.right, iconRect.bottom);
+      SelectObject(dc, oldPen);
       SelectObject(dc, oldBrush);
       DeleteObject(iconBrush);
 

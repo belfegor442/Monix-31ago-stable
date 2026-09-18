@@ -25,7 +25,11 @@ public:
 
   void CollectAll(telemetry::Snapshot& snap) {
     for (auto& collector : collectors_) {
-      collector.callback(snap);
+      try {
+        collector.callback(snap);
+      } catch (...) {
+        continue;
+      }
 
       SystemEvent event;
       event.timestampNs = MonotonicNs();

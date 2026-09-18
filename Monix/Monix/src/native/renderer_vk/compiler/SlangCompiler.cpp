@@ -180,14 +180,14 @@ Result<ShaderCompileResult> SlangCompiler::compile(const ShaderCompileRequest& r
     int exitCode = -1;
     std::string slangcOutput;
     if (ok) {
-        if (si.hStdError != INVALID_HANDLE_VALUE) CloseHandle(si.hStdError);
-        si.hStdError = INVALID_HANDLE_VALUE;
         WaitForSingleObject(pi.hProcess, 120000);
         DWORD exit = 0;
         GetExitCodeProcess(pi.hProcess, &exit);
         exitCode = static_cast<int>(exit);
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
+        if (si.hStdError != INVALID_HANDLE_VALUE) CloseHandle(si.hStdError);
+        si.hStdError = INVALID_HANDLE_VALUE;
         auto errText = FileSystem::readText(stderrFile);
         if (errText) slangcOutput = errText.value();
     } else {

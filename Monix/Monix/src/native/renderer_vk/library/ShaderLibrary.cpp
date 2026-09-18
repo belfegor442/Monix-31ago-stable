@@ -330,6 +330,11 @@ ShaderLibraryEntry* ShaderLibrary::entryMutable(size_t index) {
     return &entries_[index];
 }
 
+ShaderLibraryEntry* ShaderLibrary::entryMutableUnsafe(size_t index) {
+    if (index >= entries_.size()) return nullptr;
+    return &entries_[index];
+}
+
 std::vector<const ShaderLibraryEntry*> ShaderLibrary::bySourceKind(ShaderSourceKind kind) const {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<const ShaderLibraryEntry*> result;

@@ -29,7 +29,7 @@ LONG CALLBACK CrashVehHandler(EXCEPTION_POINTERS* ep) {
     }
     HANDLE h = CreateFileA(GetCrashLogPath().c_str(),
       GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
       SetFilePointer(h, 0, nullptr, FILE_END);
       char buf[512];

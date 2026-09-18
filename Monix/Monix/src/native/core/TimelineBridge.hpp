@@ -118,7 +118,7 @@ private:
   Timeline& timeline_;
   SessionManager& sessions_;
   std::unique_ptr<SessionPersistence> persist_;
-  bool recording_ = false;
+  std::atomic<bool> recording_ = false;
 };
 
 }

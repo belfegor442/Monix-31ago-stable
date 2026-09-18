@@ -23,9 +23,7 @@ void CollectPowerData(Snapshot& snapshot) {
     snapshot.acLineStatus = sps.ACLineStatus;
     snapshot.batteryFlag = sps.BatteryFlag;
     snapshot.batteryLifePercent = sps.BatteryLifePercent;
-    if (sps.BatteryLifeTime != (DWORD)-1) {
-      snapshot.batteryLifeTimeSec = sps.BatteryLifeTime;
-    }
+    snapshot.batteryLifeTimeSec = (sps.BatteryLifeTime != (DWORD)-1) ? sps.BatteryLifeTime : 0;
   }
 
   GUID* pActiveGuid = nullptr;

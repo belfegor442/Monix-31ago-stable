@@ -1,16 +1,21 @@
 #include "LogManager.hpp"
 
 #include <algorithm>
+#include <atomic>
 
 namespace monix {
 
 static std::uint64_t MonotonicNs() {
-  static LARGE_INTEGER freq = {};
-  if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
+  static std::atomic<LARGE_INTEGER> freq = {};
+  LARGE_INTEGER expected{};
+  if (freq.compare_exchange_strong(expected, {})) {
+    QueryPerformanceFrequency(&expected);
+    freq.store(expected);
+  }
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
   return static_cast<std::uint64_t>(now.QuadPart) * 1000000000ULL /
-    static_cast<std::uint64_t>(freq.QuadPart);
+    static_cast<std::uint64_t>(freq.load().QuadPart);
 }
 
 LogManager::LogManager(const LogManagerConfig& config)
@@ -29,6 +34,7 @@ bool LogManager::Push(std::wstring domain,
 
   LogEntry entry;
   bool isNewEntry = false;
+  std::function<void(const LogEntry&)> savedOnNotification;
   {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -90,16 +96,19 @@ bool LogManager::Push(std::wstring domain,
     // M6 FIX: Use O(1) push_back instead of O(n) insert at front.
     // Display order is reversed when rendering (newest first).
     entries_.push_back(entry);
-    if (static_cast<int>(entries_.size()) > config_.bufferSize) {
-      entries_.resize(config_.bufferSize);
+    while (static_cast<int>(entries_.size()) > config_.bufferSize) {
+      entries_.pop_front();
     }
 
     UpdateCounters(level, color);
     UpdateHistory(level, color);
+
+    savedOnNotification = onNotification_;
+    savedOnSound = onSound_;
   }
 
   if (level == LogLevel::Warn || level == LogLevel::Error || level == LogLevel::Critical) {
-    if (onNotification) onNotification(entry);
+    if (savedOnNotification) savedOnNotification(entry);
   }
   return isNewEntry;
 }

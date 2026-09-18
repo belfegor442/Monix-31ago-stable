@@ -29,7 +29,7 @@ void CollectAudioData(Snapshot& snapshot) {
   if (snapshot.audioInputDeviceCount > 0) {
     WAVEINCAPSW wic;
     if (waveInGetDevCapsW(0, &wic, sizeof(wic)) == MMSYSERR_NOERROR) {
-      snapshot.audioSampleRate = 0;
+      snapshot.audioSampleRate = 44100;
     }
   }
 

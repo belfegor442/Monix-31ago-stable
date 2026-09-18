@@ -1299,6 +1299,9 @@ void MonixApp::LoadRuntimeAssets() {
 
 void MonixApp::SwitchFont(int direction) {
   if (paths_.fontList.size() <= 1) return;
+  if (state_.currentFontIndex < 0 || state_.currentFontIndex >= static_cast<int>(paths_.fontList.size())) {
+    state_.currentFontIndex = 0;
+  }
   if (privateFontLoaded_) {
     const auto& old = paths_.fontList[state_.currentFontIndex];
     if (!old.filePath.empty()) {
@@ -2002,6 +2005,7 @@ void MonixApp::DestroyUiFonts() {
 
 void MonixApp::MeasureFontMetrics() {
   HDC screen = GetDC(nullptr);
+  if (!screen) return;
   const auto measure = [&](HFONT font) {
     TEXTMETRICW metrics {};
     HGDIOBJ old = SelectObject(screen, font);
@@ -2056,7 +2060,7 @@ static LONG CALLBACK CrashVehHandler(EXCEPTION_POINTERS* ep) {
        ep->ExceptionRecord->ExceptionCode == 0xC0000409)) {
     HANDLE h = CreateFileA(GetCrashLogPath().c_str(),
       GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
+      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
       SetFilePointer(h, 0, nullptr, FILE_END);
       char buf[512];
@@ -2145,41 +2149,45 @@ static monix::renderer_vk::GlPresetConfig parseGlslpPreset(
     trim(key);
     trim(val);
 
-    if (key == "shaders") {
-      shaderCount = std::stoi(val);
-      config.passes.resize(shaderCount);
-    } else if (key == "textures") {
-      std::istringstream ss(val);
-      std::string tok;
-      while (std::getline(ss, tok, ';')) {
-        trim(tok);
-        if (!tok.empty()) {
-          config.textures[tok] = {};
+    try {
+      if (key == "shaders") {
+        shaderCount = std::stoi(val);
+        config.passes.resize(shaderCount);
+      } else if (key == "textures") {
+        std::istringstream ss(val);
+        std::string tok;
+        while (std::getline(ss, tok, ';')) {
+          trim(tok);
+          if (!tok.empty()) {
+            config.textures[tok] = {};
+          }
+        }
+      } else if (key.find("shader") == 0 && key.size() > 6) {
+        int idx = std::stoi(key.substr(6));
+        if (idx >= 0 && idx < (int)config.passes.size()) {
+          auto shaderPath = basePath / val;
+          if (!std::filesystem::exists(shaderPath)) {
+            shaderPath = rootDir / "Shaders" / val;
+          }
+          if (!std::filesystem::exists(shaderPath)) {
+            auto parent2 = basePath.parent_path();
+            shaderPath = parent2 / val;
+          }
+          config.passes[idx].shaderPath = shaderPath;
+        }
+      } else if (key.find("filter_linear") == 0 && key.size() > 13) {
+        int idx = std::stoi(key.substr(13));
+        if (idx >= 0 && idx < (int)config.passes.size()) {
+          config.passes[idx].linearFilter = (val == "true");
+        }
+      } else if (key.find("float_framebuffer") == 0 && key.size() > 17) {
+        int idx = std::stoi(key.substr(17));
+        if (idx >= 0 && idx < (int)config.passes.size()) {
+          config.passes[idx].floatFramebuffer = (val == "true");
         }
       }
-    } else if (key.find("shader") == 0 && key.size() > 6) {
-      int idx = std::stoi(key.substr(6));
-      if (idx >= 0 && idx < (int)config.passes.size()) {
-        auto shaderPath = basePath / val;
-        if (!std::filesystem::exists(shaderPath)) {
-          shaderPath = rootDir / "Shaders" / val;
-        }
-        if (!std::filesystem::exists(shaderPath)) {
-          auto parent2 = basePath.parent_path();
-          shaderPath = parent2 / val;
-        }
-        config.passes[idx].shaderPath = shaderPath;
-      }
-    } else if (key.find("filter_linear") == 0 && key.size() > 13) {
-      int idx = std::stoi(key.substr(13));
-      if (idx >= 0 && idx < (int)config.passes.size()) {
-        config.passes[idx].linearFilter = (val == "true");
-      }
-    } else if (key.find("float_framebuffer") == 0 && key.size() > 17) {
-      int idx = std::stoi(key.substr(17));
-      if (idx >= 0 && idx < (int)config.passes.size()) {
-        config.passes[idx].floatFramebuffer = (val == "true");
-      }
+    } catch (const std::exception&) {
+      continue;
     }
   }
 
@@ -2270,7 +2278,8 @@ bool MonixApp::InitializeOpenGlBootstrap() {
   // Initialize shader preset renderer and load the first preset
   if (!paths_.crtShaderFile.empty() && std::filesystem::exists(paths_.crtShaderFile)) {
     FILE* slog = nullptr;
-    fopen_s(&slog, "preset_load.log", "w");
+    auto slogPath = paths_.logsDir / "preset_load.log";
+    fopen_s(&slog, slogPath.string().c_str(), "w");
     auto slogf = [&](const char* msg) { if (slog) { fprintf(slog, "%s\n", msg); fflush(slog); } };
 
     slogf("Starting ShaderRenderer init...");
@@ -2361,7 +2370,7 @@ bool MonixApp::InitializeOpenGlBootstrap() {
       auto& err = loadStatus.message;
       slogf("loadPreset FAILED:");
       slogf(err.c_str());
-      std::wstring werr(err.begin(), err.end());
+      std::wstring werr = Utf8ToWide(err);
       PushLog(L"SHADER", L"ERROR",
         L"Preset load failed: " + werr,
         ColorRole::Error, L"shader", L"load", L"action=load_fail");
@@ -2455,8 +2464,13 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     uint32_t w = static_cast<uint32_t>(openGl_.uiWidth);
     uint32_t h = static_cast<uint32_t>(openGl_.uiHeight);
 
-    std::vector<uint8_t> rgbaPixels(w * h * 4);
-    for (uint32_t i = 0; i < w * h; i++) {
+    const uint64_t pixelCount64 = static_cast<uint64_t>(w) * static_cast<uint64_t>(h);
+    const uint64_t totalBytes = pixelCount64 * 4;
+    if (totalBytes > 256ull * 1024ull * 1024ull) {
+      return false;
+    }
+    std::vector<uint8_t> rgbaPixels(static_cast<size_t>(totalBytes));
+    for (uint64_t i = 0; i < pixelCount64; i++) {
       rgbaPixels[i * 4 + 0] = bgraPixels[i * 4 + 2]; // R <- B
       rgbaPixels[i * 4 + 1] = bgraPixels[i * 4 + 1]; // G
       rgbaPixels[i * 4 + 2] = bgraPixels[i * 4 + 0]; // B <- R
@@ -2464,9 +2478,10 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     }
 
     auto readback = openGl_.glBackend.execute(rgbaPixels.data(), w, h);
-    if (!readback.pixels.empty()) {
-      std::vector<uint8_t> bgraResult(readback.pixels.size());
-      for (size_t i = 0; i < readback.pixels.size(); i += 4) {
+    if (!readback.pixels.empty() && readback.pixels.size() >= 4) {
+      const size_t safeSize = readback.pixels.size() - (readback.pixels.size() % 4);
+      std::vector<uint8_t> bgraResult(safeSize);
+      for (size_t i = 0; i + 3 < safeSize; i += 4) {
         bgraResult[i + 0] = readback.pixels[i + 2]; // B <- R
         bgraResult[i + 1] = readback.pixels[i + 1]; // G
         bgraResult[i + 2] = readback.pixels[i + 0]; // R <- B
@@ -2606,6 +2621,9 @@ void MonixApp::StartTelemetry() {
 
 void MonixApp::StopTelemetry() {
   running_ = false;
+  if (telemetryHandle_) {
+    WaitForSingleObject(telemetryHandle_.get(), 5000);
+  }
   telemetryHandle_.reset();
 }
 
@@ -2645,8 +2663,8 @@ void MonixApp::TelemetryLoop() {
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
         auto coreResult = core_.ProcessSnapshot(coreSnap, nullptr, scram_, now.QuadPart / (qpcFrequency_.QuadPart / 1000));
+        std::lock_guard<std::mutex> lock(stateMutex_);
         if (hwnd_) {
-          std::lock_guard<std::mutex> lock(stateMutex_);
           screenDashboard_.SetSnapshot(&state_.snapshot);
           screenDashboard_.SetScore(state_.snapshot.cpuPct > 90 ? 20 : state_.snapshot.cpuPct > 70 ? 60 : 100);
           screenHardware_.SetHistory(&core_.GetHardwareHistory());
@@ -2964,7 +2982,7 @@ Snapshot MonixApp::PollSnapshotWithState(std::unique_ptr<Snapshot> prevSnap, int
 
           DWORD handleCount = 0;
           if (GetProcessHandleCount(handle, &handleCount)) {
-            snapshot.handleCount += static_cast<int>(handleCount);
+            (void)handleCount;
           }
 
           const DWORD priority = GetPriorityClass(handle);
@@ -4287,8 +4305,8 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       }
     }
 
-    if (snapshot.netAdapterOperStatuses.size() == 0 && prev.netAdapterOperStatuses.size() > 0 &&
-        snapshot.netAdapterOperStatuses.size() > 0) {
+    if (prev.netAdapterOperStatuses.size() > 0 &&
+        snapshot.netAdapterOperStatuses.size() < prev.netAdapterOperStatuses.size()) {
       diagnostics.push_back(L"Network interface reset detected: adapters bounced.");
       risk += 12;
     }
@@ -4532,7 +4550,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       }
     }
 
-    if (snapshot.cpuPct >= 95.0 && !snapshot.cpuCoreTempC && snapshot.cpuCoreTempC >= 80.0) {
+    if (snapshot.cpuPct >= 95.0 && snapshot.cpuCoreTempC >= 80.0) {
       headline = L"Thermal throttling detected.";
       insight = L"CPU temperature high under sustained load.";
       diagnostics.push_back(L"CPU at " + std::to_wstring((int)snapshot.cpuPct) + L"% with temp "
@@ -4561,7 +4579,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       risk += 6;
     }
 
-    if (snapshot.cpuCoreTempC > 85.0 && !snapshot.cpuCoreTempC) {
+    if (snapshot.cpuCoreTempC > 85.0) {
       headline = L"Package power excursion detected.";
       insight = L"CPU temperature exceeded safe operating envelope.";
       diagnostics.push_back(L"Package temp " + std::to_wstring((int)snapshot.cpuCoreTempC) + L"C at "
@@ -4919,9 +4937,11 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     // 1. Kernel boot phase transition
     if (prev.bootPhase != snapshot.bootPhase) {
       const wchar_t* phases[] = { L"early boot", L"driver init", L"running" };
-      headline = L"Kernel boot phase transition: " + std::wstring(phases[snapshot.bootPhase]) + L".";
+      const int prevPhase = std::clamp(prev.bootPhase, 0, 2);
+      const int snapPhase = std::clamp(snapshot.bootPhase, 0, 2);
+      headline = L"Kernel boot phase transition: " + std::wstring(phases[snapPhase]) + L".";
       insight = L"System boot phase has advanced.";
-      diagnostics.push_back(L"Boot phase: " + std::wstring(phases[prev.bootPhase]) + L" -> " + std::wstring(phases[snapshot.bootPhase]));
+      diagnostics.push_back(L"Boot phase: " + std::wstring(phases[prevPhase]) + L" -> " + std::wstring(phases[snapPhase]));
       risk += 8;
     }
 
@@ -4992,9 +5012,10 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 8. Time change detection
-    if (prev.systemTime100ns > 0 && snapshot.systemTime100ns > 0) {
+    if (prev.systemTime100ns > 0 && snapshot.systemTime100ns > 0 &&
+        snapshot.systemTime100ns >= prev.systemTime100ns && snapshot.uptimeMs >= prev.uptimeMs) {
       const long long timeDelta = static_cast<long long>(snapshot.systemTime100ns - prev.systemTime100ns);
-      const long long expectedDelta = (snapshot.uptimeMs - prev.uptimeMs) * 10000LL;
+      const long long expectedDelta = static_cast<long long>(snapshot.uptimeMs - prev.uptimeMs) * 10000LL;
       const long long drift = timeDelta - expectedDelta;
       if (drift > 100000000LL || drift < -100000000LL) {
         headline = L"System time change detected.";
@@ -5029,7 +5050,9 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 12. Process count burst (proxy for process notify events)
-    const int procDelta = snapshot.processCount - prev.processCount;
+    const int procDelta = snapshot.processCount >= prev.processCount ?
+      static_cast<int>(snapshot.processCount - prev.processCount) :
+      -static_cast<int>(prev.processCount - snapshot.processCount);
     if (procDelta > 50) {
       headline = L"Process creation burst detected.";
       insight = L"Process count increased by over 50 in one sample, indicating mass process creation.";
@@ -5043,7 +5066,9 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 13. Thread notify burst
-    const int threadDelta = snapshot.threadCount - prev.threadCount;
+    const int threadDelta = snapshot.threadCount >= prev.threadCount ?
+      static_cast<int>(snapshot.threadCount - prev.threadCount) :
+      -static_cast<int>(prev.threadCount - snapshot.threadCount);
     if (threadDelta > 200) {
       headline = L"Thread creation burst detected.";
       insight = L"Thread count increased by over 200 in one sample.";
@@ -5184,8 +5209,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       insight = L"The running executable no longer passes signature verification.";
       diagnostics.push_back(L"Signature: valid -> invalid on " + snapshot.selfExePath);
       risk += 20;
-    }
-    if (snapshot.selfSignatureValid == 0 && prev.selfSignatureValid != 0) {
+    } else if (snapshot.selfSignatureValid == 0 && prev.selfSignatureValid != 0) {
       headline = L"Executable signature verification failed.";
       insight = L"The main executable does not have a valid code signature.";
       diagnostics.push_back(L"No valid signature on executable.");
@@ -5509,13 +5533,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       risk += 2;
     }
 
-    // 15. Sleep state entry
-    if (snapshot.sleepStateActive == 1 && prev.sleepStateActive == 0) {
-      headline = L"Sleep state entry.";
-      insight = L"System is entering a sleep state.";
-      diagnostics.push_back(L"Sleep: entering sleep state.");
-      risk += 2;
-    }
+    // 15. Sleep state entry (covered by rule 12)
 
     // 16. Sleep state exit
     if (snapshot.sleepStateActive == 0 && prev.sleepStateActive == 1) {
@@ -5544,9 +5562,11 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     // 19. Power plan change
     if (snapshot.powerPlanIndex != prev.powerPlanIndex && prev.powerPlanIndex >= 0) {
       const wchar_t* plans[] = { L"Power Saver", L"Balanced", L"High Performance" };
+      const int prevPlan = std::clamp(prev.powerPlanIndex, 0, 2);
+      const int snapPlan = std::clamp(snapshot.powerPlanIndex, 0, 2);
       headline = L"Power plan changed.";
       insight = L"Active power plan has been modified.";
-      diagnostics.push_back(L"Power plan: " + std::wstring(plans[prev.powerPlanIndex]) + L" -> " + std::wstring(plans[snapshot.powerPlanIndex]) + L".");
+      diagnostics.push_back(L"Power plan: " + std::wstring(plans[prevPlan]) + L" -> " + std::wstring(plans[snapPlan]) + L".");
       risk += 8;
     }
 
@@ -5979,9 +5999,10 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 20. RTC drift
-    if (prev.systemTime100ns > 0 && snapshot.systemTime100ns > 0) {
+    if (prev.systemTime100ns > 0 && snapshot.systemTime100ns > 0 &&
+        snapshot.systemTime100ns >= prev.systemTime100ns && snapshot.uptimeMs >= prev.uptimeMs) {
       const long long timeDelta = static_cast<long long>(snapshot.systemTime100ns - prev.systemTime100ns);
-      const long long expectedDelta = (snapshot.uptimeMs - prev.uptimeMs) * 10000LL;
+      const long long expectedDelta = static_cast<long long>(snapshot.uptimeMs - prev.uptimeMs) * 10000LL;
       const long long drift = timeDelta - expectedDelta;
       if (std::abs(drift) > 50000000LL && std::abs(drift) < 100000000LL) {
         headline = L"RTC drift detected.";
@@ -6364,13 +6385,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
       risk += 18;
     }
 
-    // 16. UAC policy change
-    if (snapshot.regHashUac != prevRegHashUac_ && prevRegHashUac_ != 0) {
-      headline = L"UAC policy change.";
-      insight = L"User Account Control policy registry keys have been modified.";
-      diagnostics.push_back(L"UAC hash: " + std::to_wstring(prevRegHashUac_) + L" -> " + std::to_wstring(snapshot.regHashUac) + L".");
-      risk += 16;
-    }
+    // 16. UAC policy change (covered by #14, same condition)
 
     // 17. Task scheduler config change
     if (snapshot.regHashTaskSched != prevRegHashTaskSched_ && prevRegHashTaskSched_ != 0) {
@@ -6876,7 +6891,6 @@ void MonixApp::SeedReferenceState() {
   state_.snapshot.dnsPseudo = 18;
   state_.snapshot.latencyMs = 24;
   state_.snapshot.cpuCoreTempC = 47.2;
-  state_.snapshot.cpuCoreTempC = true;
   state_.snapshot.gpuTempC = 42.8;
   state_.snapshot.gpuTempEstimated = true;
   state_.snapshot.storageTempC = 33.1;
@@ -7248,9 +7262,10 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     if (snapshot.uptimeMs < previous.uptimeMs && previous.uptimeMs > 60000) {
       PushLog(L"KERNEL", L"ERROR", L"Unexpected reboot detected: uptime " + std::to_wstring(previous.uptimeMs / 1000) + L"s -> " + std::to_wstring(snapshot.uptimeMs / 1000) + L"s.", ColorRole::Error, L"os", L"boot", L"event=unexpected_reboot");
     }
-    if (previous.systemTime100ns > 0 && snapshot.systemTime100ns > 0) {
+    if (previous.systemTime100ns > 0 && snapshot.systemTime100ns > 0 &&
+        snapshot.systemTime100ns >= previous.systemTime100ns && snapshot.uptimeMs >= previous.uptimeMs) {
       const long long timeDelta = static_cast<long long>(snapshot.systemTime100ns - previous.systemTime100ns);
-      const long long expectedDelta = (snapshot.uptimeMs - previous.uptimeMs) * 10000LL;
+      const long long expectedDelta = static_cast<long long>(snapshot.uptimeMs - previous.uptimeMs) * 10000LL;
       const long long drift = timeDelta - expectedDelta;
       if (drift > 100000000LL || drift < -100000000LL) {
         PushLog(L"KERNEL", L"WARNING", L"System time change: drift " + std::to_wstring(drift / 10000) + L"ms.", ColorRole::Kernel, L"os", L"time", L"event=time_change");
@@ -7313,7 +7328,9 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     }
     if (snapshot.powerPlanIndex != previous.powerPlanIndex && previous.powerPlanIndex >= 0 && snapshot.powerPlanIndex >= 0) {
       const wchar_t* plans[] = { L"Power Saver", L"Balanced", L"High Performance" };
-      PushLog(L"POWER", L"WARNING", L"Power plan changed: " + std::wstring(plans[previous.powerPlanIndex]) + L" -> " + std::wstring(plans[snapshot.powerPlanIndex]) + L".", ColorRole::Kernel, L"power", L"plan", L"event=plan_change");
+      const int prevPlan = std::clamp(previous.powerPlanIndex, 0, 2);
+      const int snapPlan = std::clamp(snapshot.powerPlanIndex, 0, 2);
+      PushLog(L"POWER", L"WARNING", L"Power plan changed: " + std::wstring(plans[prevPlan]) + L" -> " + std::wstring(plans[snapPlan]) + L".", ColorRole::Kernel, L"power", L"plan", L"event=plan_change");
     }
     if (snapshot.highPerfActive == 1 && previous.highPerfActive == 0) {
       PushLog(L"POWER", L"WARNING", L"High performance mode activated.", ColorRole::Kernel, L"power", L"plan", L"event=high_perf");
@@ -7633,6 +7650,11 @@ std::vector<SettingActionRect> MonixApp::BuildSettingActionRects(const RECT& cli
     RECT rightBottom2 = contentArea;
     rightBottom2.left = leftPanel.right + 14;
     rightBottom2.top = rightBottom.bottom + 14;
+    appendPanel(leftPanel, FullCrtSettings(), leftPanel.top + 58);
+    appendPanel(rightTop, AdvancedCrtSettings(), rightTop.top + 58);
+    appendPanel(rightMid, ColorCorrectionSettings(), rightMid.top + 58);
+    appendPanel(rightMid2, ScanlineStyleSettings(), rightMid2.top + 58);
+    appendPanel(rightBottom, BurnInSettings(), rightBottom.top + 58);
     appendPanel(rightBottom2, BorderSettings(), rightBottom2.top + 58);
   } else if (state_.shaderBrowser.subTab == SettingsSubTab::Logging) {
     RECT leftPanel = contentArea;
@@ -8181,11 +8203,11 @@ void MonixApp::CopyToClipboard(const std::wstring& text) const {
   const std::size_t bytes = (text.size() + 1) * sizeof(wchar_t);
   HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
   if (memory) {
-    EmptyClipboard();
     void* buffer = GlobalLock(memory);
     if (buffer) {
       std::memcpy(buffer, text.c_str(), bytes);
       GlobalUnlock(memory);
+      EmptyClipboard();
       SetClipboardData(CF_UNICODETEXT, memory);
     } else {
       GlobalFree(memory);
@@ -8370,15 +8392,15 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       SetFocus(hwnd);
       RECT client {};
       GetClientRect(hwnd, &client);
-      ComputeViewport(client);
       POINT wndPt { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+      std::lock_guard<std::mutex> lock(stateMutex_);
+      ComputeViewport(client);
       POINT point = MapToViewport(wndPt);
       if (state_.clickDebugMode) {
         state_.clickDebugWnd = wndPt;
         state_.clickDebugBmp = point;
         state_.clickDebugMs = GetTickCount64();
       }
-      std::lock_guard<std::mutex> lock(stateMutex_);
       if (!state_.loggedIn) {
         InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
@@ -8578,10 +8600,10 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       PlayClickSound();
       RECT client {};
       GetClientRect(hwnd, &client);
-      ComputeViewport(client);
       POINT wndPt { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-      POINT point = MapToViewport(wndPt);
       std::lock_guard<std::mutex> lock(stateMutex_);
+      ComputeViewport(client);
+      POINT point = MapToViewport(wndPt);
       if (!state_.intro.active && IsCoreMonitorThemeActive()) {
         state_.taskMenu.visible = false;
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -8969,12 +8991,14 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       if (!painted) {
         HDC memoryDc = CreateCompatibleDC(hdc);
         HBITMAP bitmap = CreateCompatibleBitmap(hdc, client.right - client.left, client.bottom - client.top);
-        HGDIOBJ oldBitmap = SelectObject(memoryDc, bitmap);
-        Render(memoryDc, client);
-        BitBlt(hdc, 0, 0, client.right, client.bottom, memoryDc, 0, 0, SRCCOPY);
-        SelectObject(memoryDc, oldBitmap);
-        DeleteObject(bitmap);
-        DeleteDC(memoryDc);
+        if (memoryDc && bitmap) {
+          HGDIOBJ oldBitmap = SelectObject(memoryDc, bitmap);
+          Render(memoryDc, client);
+          BitBlt(hdc, 0, 0, client.right, client.bottom, memoryDc, 0, 0, SRCCOPY);
+          SelectObject(memoryDc, oldBitmap);
+        }
+        if (bitmap) DeleteObject(bitmap);
+        if (memoryDc) DeleteDC(memoryDc);
       }
       QueryPerformanceCounter(&frameEnd);
       {

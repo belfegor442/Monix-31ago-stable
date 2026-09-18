@@ -698,7 +698,7 @@ struct GpuValidator {
                     std::string val = line.substr(eq + 1);
                     std::istringstream iss(val);
                     int idx = 0;
-                    while (iss >> u.floatVal[idx] && idx < 16) idx++;
+                    while (iss >> u.floatVal[idx] && idx < 15) idx++;
                     u.location = -1;
                     retroarch.uniforms.push_back(u);
                 }

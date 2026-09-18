@@ -5,6 +5,7 @@
 
 #include <windows.h>
 #include <chrono>
+#include <codecvt>
 #include <filesystem>
 #include <fstream>
 #include <algorithm>
@@ -41,21 +42,24 @@ void MonixApp::CleanupLogFiles() {
     return;
   }
 
-  std::shared_lock<std::shared_mutex> lock(configMutex_);
-  const auto cutoff = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * std::max<UINT>(1, config_.logRetentionDays));
-  for (const auto& entry : std::filesystem::directory_iterator(paths_.logsDir)) {
-    if (!entry.is_regular_file()) {
-      continue;
+  try {
+    std::shared_lock<std::shared_mutex> lock(configMutex_);
+    const auto cutoff = std::filesystem::file_time_type::clock::now() - std::chrono::hours(24 * std::max<UINT>(1, config_.logRetentionDays));
+    for (const auto& entry : std::filesystem::directory_iterator(paths_.logsDir)) {
+      if (!entry.is_regular_file()) {
+        continue;
+      }
+      const auto extension = ToUpper(entry.path().extension().wstring());
+      if (extension != L".LOG" && extension != L".JSONL" && extension != L".CSV" && extension != L".JSON") {
+        continue;
+      }
+      std::error_code ec;
+      const auto lastWrite = std::filesystem::last_write_time(entry.path(), ec);
+      if (!ec && lastWrite < cutoff) {
+        std::filesystem::remove(entry.path(), ec);
+      }
     }
-    const auto extension = ToUpper(entry.path().extension().wstring());
-    if (extension != L".LOG" && extension != L".JSONL" && extension != L".CSV" && extension != L".JSON") {
-      continue;
-    }
-    std::error_code ec;
-    const auto lastWrite = std::filesystem::last_write_time(entry.path(), ec);
-    if (!ec && lastWrite < cutoff) {
-      std::filesystem::remove(entry.path(), ec);
-    }
+  } catch (const std::exception&) {
   }
 }
 
@@ -129,6 +133,7 @@ void MonixApp::FlushLogQueues(bool force) {
 
   if (!plainBatch.empty()) {
     std::wofstream output(ResolveLogFilePath(L"log"), std::ios::app);
+    output.imbue(std::locale(""));
     if (output.is_open()) {
       for (const auto& line : plainBatch) {
         output << line << L"\n";

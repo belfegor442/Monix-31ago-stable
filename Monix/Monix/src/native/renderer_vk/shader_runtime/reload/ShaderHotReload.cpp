@@ -47,6 +47,9 @@ void ShaderHotReload::removeWatchPath(const std::filesystem::path& path) {
 
 void ShaderHotReload::start() {
     if (running_.load()) return;
+    lastProcessTime_ = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
     running_.store(true);
     watcherThread_ = std::thread(&ShaderHotReload::watcherThread, this);
 }

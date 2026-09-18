@@ -291,7 +291,10 @@ Status VulkanBackend::resize(uint32_t width, uint32_t height) {
     renderer_->resize(width, height);
 
     if (presetLoaded_ && compiled_) {
-        return loadCompiledPreset(*compiled_, width, height);
+        const CompiledPreset* saved = compiled_;
+        auto result = loadCompiledPreset(*saved, width, height);
+        compiled_ = saved;
+        return result;
     }
     return Status::success();
 }
@@ -317,7 +320,7 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
         return Status::failure("beginFrame failed");
     }
 
-    const auto& preset = renderer_->currentPreset();
+    auto& preset = const_cast<VulkanRenderer::PresetResources&>(renderer_->currentPreset());
     if (!preset.valid()) {
         renderer_->endFrame();
         return Status::failure("No valid preset in renderer");
@@ -330,7 +333,7 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
         const int passIdx = passOrder[idx];
         if (passIdx < 0 || passIdx >= static_cast<int>(preset.passes.size())) continue;
 
-        auto& pass = const_cast<VulkanRenderer::PresetPassResources&>(preset.passes[passIdx]);
+        auto& pass = preset.passes[passIdx];
         const bool isLastPass = (idx == totalPasses - 1);
 
         VkImageView rtView;

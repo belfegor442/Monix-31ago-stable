@@ -314,34 +314,23 @@ void EnvironmentCollector::CollectSecurityState(SecurityStateEvidence& out) {
 
 void EnvironmentCollector::CollectDrivers(std::vector<DriverEvidence>& out) {
   out.clear();
-  HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, 0);
-  if (hSnap == INVALID_HANDLE_VALUE) return;
+  DWORD bytesNeeded = 0;
+  EnumDeviceDrivers(nullptr, 0, &bytesNeeded);
+  if (bytesNeeded == 0) return;
+  std::vector<void*> bases(bytesNeeded / sizeof(void*));
+  if (!EnumDeviceDrivers(bases.data(), bytesNeeded, &bytesNeeded)) return;
 
-  MODULEENTRY32W me{};
-  me.dwSize = sizeof(me);
-  if (Module32FirstW(hSnap, &me)) {
-    do {
+  DWORD driverCount = bytesNeeded / sizeof(void*);
+  for (DWORD i = 0; i < driverCount; ++i) {
+    wchar_t nameBuf[MAX_PATH] = {};
+    if (GetDeviceDriverBaseNameW(bases[i], nameBuf, MAX_PATH)) {
       DriverEvidence drv;
-      drv.name = me.szModule;
-      drv.path = me.szExePath;
-      drv.fileSize = me.modBaseSize;
+      drv.name = nameBuf;
+      drv.path = nameBuf;
       drv.state = DataState::Valid;
       out.push_back(std::move(drv));
-    } while (Module32NextW(hSnap, &me));
-  }
-  CloseHandle(hSnap);
-
-  std::set<std::wstring> seenNames;
-  std::vector<DriverEvidence> unique;
-  for (auto& drv : out) {
-    std::wstring lower = drv.name;
-    std::transform(lower.begin(), lower.end(), lower.begin(), ::towlower);
-    if (seenNames.find(lower) == seenNames.end()) {
-      seenNames.insert(lower);
-      unique.push_back(std::move(drv));
     }
   }
-  out = std::move(unique);
 }
 
 void EnvironmentCollector::CollectProcesses(std::vector<ProcessEvidence>& out) {

@@ -11,15 +11,17 @@ void ScramEngine::AddRule(std::unique_ptr<RiskRule> rule) {
   rules_.push_back(std::move(rule));
 }
 
-static std::size_t HashFindingKey(const std::wstring& headline, int riskDelta) {
+static std::size_t HashFindingKey(const std::wstring& headline, const std::wstring& insight, int riskDelta) {
   std::size_t h = std::hash<std::wstring>{}(headline);
-  h ^= std::hash<int>{}(riskDelta) << 1;
+  h ^= std::hash<int>{}(riskDelta) + 0x9e3779b9 + (h << 6) + (h >> 2);
+  h ^= std::hash<std::wstring>{}(insight) + 0x9e3779b9 + (h << 6) + (h >> 2);
   return h;
 }
 
 ScramResult ScramEngine::Evaluate(const Snapshot& current,
                                   const Snapshot* previous,
                                   const std::wstring& previousHeadline) {
+  std::lock_guard<std::mutex> lock(mutex_);
   ScramResult result;
   result.riskScore = 0;
   ++totalEvaluations_;
@@ -65,7 +67,7 @@ ScramResult ScramEngine::Evaluate(const Snapshot& current,
 
   std::vector<ScramFinding> filteredFindings;
   for (const auto& f : allFindings) {
-    std::size_t key = HashFindingKey(f.headline, f.riskDelta);
+    std::size_t key = HashFindingKey(f.headline, f.insight, f.riskDelta);
     auto& state = findingState_[key];
 
     state.lastRiskDelta = f.riskDelta;

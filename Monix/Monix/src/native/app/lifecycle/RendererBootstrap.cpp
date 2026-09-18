@@ -160,7 +160,7 @@ bool MonixApp::InitializeOpenGlBootstrap() {
       auto& err = loadStatus.message;
       slogf("loadPreset FAILED:");
       slogf(err.c_str());
-      std::wstring werr(err.begin(), err.end());
+      std::wstring werr = Utf8ToWide(err);
       PushLog(L"SHADER", L"ERROR",
         L"Preset load failed: " + werr,
         ColorRole::Error, L"shader", L"load", L"action=load_fail");
@@ -312,7 +312,7 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     monix::renderer_vk::FrameImage srcFrame{};
     srcFrame.pixels = openGl_.uiPixels;
     srcFrame.extent = {static_cast<uint32_t>(openGl_.uiWidth), static_cast<uint32_t>(openGl_.uiHeight)};
-    srcFrame.bytes = openGl_.uiWidth * openGl_.uiHeight * 4;
+    srcFrame.bytes = static_cast<size_t>(openGl_.uiWidth) * static_cast<size_t>(openGl_.uiHeight) * 4;
     monix::renderer_vk::FrameContext fc{};
     auto status = openGl_.shaderRenderer->render(fc, srcFrame.pixels ? &srcFrame : nullptr);
     char buf[256];

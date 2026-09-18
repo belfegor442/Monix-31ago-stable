@@ -48,8 +48,9 @@ std::string stripParameterUniformBlock(const std::string& source) {
             continue;
         }
         if (skipping) {
-            if (trimmed.find("#if") == 0 && trimmed.find("#ifdef") == 0) ++depth;
+            if (trimmed.find("#ifdef") == 0) ++depth;
             else if (trimmed.find("#if ") == 0) ++depth;
+            else if (trimmed.find("#ifndef") == 0) ++depth;
             if (trimmed.find("#endif") != std::string::npos) {
                 --depth;
                 if (depth == 0) { skipping = false; }

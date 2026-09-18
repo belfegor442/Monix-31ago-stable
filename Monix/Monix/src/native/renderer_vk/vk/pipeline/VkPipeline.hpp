@@ -18,6 +18,6 @@ VkPipeline createGraphicsPipeline(VkCtx& ctx, std::span<const uint32_t> vertSpir
                                    VkVertexInputBindingDescription vertBinding,
                                    std::span<const VkVertexInputAttributeDescription> vertAttrs);
 void destroyPipeline(VkCtx& ctx, VkPipeline pipeline);
-VkShaderModule createShaderModule(VkCtx& ctx, std::span<const uint32_t> spirv);
+VkShaderModule createShaderModule(VkCtx& ctx, std::span<const uint32_t> spirv, VkShaderStageFlagBits stage = VK_SHADER_STAGE_VERTEX_BIT);
 void destroyShaderModule(VkCtx& ctx, VkShaderModule mod);
 }

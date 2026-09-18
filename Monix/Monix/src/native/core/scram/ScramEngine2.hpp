@@ -134,8 +134,14 @@ public:
     return calibrated_;
   }
 
-  const std::vector<std::unique_ptr<ScramRule2>>& Rules() const {
-    return rules_;
+  std::vector<const ScramRule2*> Rules() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<const ScramRule2*> result;
+    result.reserve(rules_.size());
+    for (const auto& r : rules_) {
+      result.push_back(r.get());
+    }
+    return result;
   }
 
 private:

@@ -10,7 +10,9 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
   if (!previous) return;
   const auto& prev = *previous;
 
-  const int fs32Delta = current.fsSystem32FileCount - prev.fsSystem32FileCount;
+  const int fs32Delta = (current.fsSystem32FileCount > prev.fsSystem32FileCount) ?
+    static_cast<int>(current.fsSystem32FileCount - prev.fsSystem32FileCount) :
+    -static_cast<int>(prev.fsSystem32FileCount - current.fsSystem32FileCount);
 
   // 1. File create event (System32 file count increase)
   if (fs32Delta > 20) {
@@ -27,7 +29,7 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
     findings.push_back({
       L"File deletion event in System32.",
       L"System32 file count decreased by over 50 files.",
-      L"System32: " + std::to_wstring(current.fsSystem32FileCount - prev.fsSystem32FileCount) + L" files.",
+      L"System32: " + std::to_wstring(-fs32Delta) + L" files.",
       12
     });
   }
@@ -43,7 +45,9 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
   }
 
   // 4. File move event (Program Files count increase)
-  const int pfDelta = current.fsProgramFilesCount - prev.fsProgramFilesCount;
+  const int pfDelta = (current.fsProgramFilesCount > prev.fsProgramFilesCount) ?
+    static_cast<int>(current.fsProgramFilesCount - prev.fsProgramFilesCount) :
+    -static_cast<int>(prev.fsProgramFilesCount - current.fsProgramFilesCount);
   if (pfDelta > 30) {
     findings.push_back({
       L"File move/copy event to Program Files.",
@@ -55,7 +59,9 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
 
   // 5. File overwrite event (recycle bin delta)
   if (current.fsRecycleBinContentCount != prev.fsRecycleBinContentCount) {
-    const int binDelta = current.fsRecycleBinContentCount - prev.fsRecycleBinContentCount;
+    const int binDelta = (current.fsRecycleBinContentCount > prev.fsRecycleBinContentCount) ?
+      static_cast<int>(current.fsRecycleBinContentCount - prev.fsRecycleBinContentCount) :
+      -static_cast<int>(prev.fsRecycleBinContentCount - current.fsRecycleBinContentCount);
     if (binDelta > 50) {
       findings.push_back({
         L"File overwrite/replace burst.",
@@ -71,7 +77,7 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
     findings.push_back({
       L"File truncation/removal in Program Files.",
       L"Program Files directory count decreased by over 20.",
-      L"Program Files: " + std::to_wstring(current.fsProgramFilesCount - prev.fsProgramFilesCount) + L".",
+      L"Program Files: " + std::to_wstring(-pfDelta) + L".",
       10
     });
   }
@@ -88,7 +94,9 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
 
   // 8. System file modification
   if (current.fsSystem32SystemCount != prev.fsSystem32SystemCount && prev.fsSystem32SystemCount > 0) {
-    const int sysDelta = current.fsSystem32SystemCount - prev.fsSystem32SystemCount;
+    const int sysDelta = (current.fsSystem32SystemCount > prev.fsSystem32SystemCount) ?
+      static_cast<int>(current.fsSystem32SystemCount - prev.fsSystem32SystemCount) :
+      -static_cast<int>(prev.fsSystem32SystemCount - current.fsSystem32SystemCount);
     findings.push_back({
       L"System file modification detected.",
       L"System file count in System32 has changed.",
@@ -129,7 +137,9 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
 
   // 12. Mount point change (delta-based: only significant changes)
   if (current.fsMountPointCount != prev.fsMountPointCount) {
-    const int mpDelta = current.fsMountPointCount - prev.fsMountPointCount;
+    const int mpDelta = (current.fsMountPointCount > prev.fsMountPointCount) ?
+      static_cast<int>(current.fsMountPointCount - prev.fsMountPointCount) :
+      -static_cast<int>(prev.fsMountPointCount - current.fsMountPointCount);
     if (mpDelta > 3 || mpDelta < -3) {
       findings.push_back({
         L"Mount point activity detected.",

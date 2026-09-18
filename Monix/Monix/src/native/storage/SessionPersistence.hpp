@@ -103,6 +103,7 @@ private:
   static std::wstring ReadWString(FILE* f) {
     uint32_t len = 0;
     if (fread(&len, sizeof(uint32_t), 1, f) != 1) return {};
+    if (len > 1024 * 1024) return {};
     std::wstring s(len, L'\0');
     if (fread(&s[0], sizeof(wchar_t), len, f) != len) return {};
     return s;

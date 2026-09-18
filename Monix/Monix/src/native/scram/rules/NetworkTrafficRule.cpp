@@ -13,7 +13,9 @@ void NetworkTrafficRule::Evaluate(const Snapshot& current,
   if (!previous) return;
   const Snapshot& prev = *previous;
 
-  const int inboundDelta = current.inboundConnections - prev.inboundConnections;
+  const int inboundDelta = (current.inboundConnections > prev.inboundConnections) ?
+    static_cast<int>(current.inboundConnections - prev.inboundConnections) :
+    -static_cast<int>(prev.inboundConnections - current.inboundConnections);
   if (inboundDelta > 20) {
     findings.push_back({
       L"Inbound connection burst detected.",
@@ -23,7 +25,9 @@ void NetworkTrafficRule::Evaluate(const Snapshot& current,
     });
   }
 
-  const int outboundDelta = current.outboundConnections - prev.outboundConnections;
+  const int outboundDelta = (current.outboundConnections > prev.outboundConnections) ?
+    static_cast<int>(current.outboundConnections - prev.outboundConnections) :
+    -static_cast<int>(prev.outboundConnections - current.outboundConnections);
   if (outboundDelta > 30) {
     findings.push_back({
       L"Outbound connection burst detected.",

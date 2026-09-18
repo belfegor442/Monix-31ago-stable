@@ -47,7 +47,7 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 4. Driver count surge (proxy for callback registration)
-  if (current.driverCount > prev.driverCount + 3) {
+  if (current.driverCount > prev.driverCount + 3 && prev.driverCount > 0) {
     findings.push_back({
       L"Driver count surge detected.",
       L"Multiple drivers loaded in short interval, possibly kernel callback registration burst.",
@@ -152,7 +152,9 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 12. Process count burst (proxy for process notify events)
-  const int procDelta = current.processCount - prev.processCount;
+  const int procDelta = (current.processCount > prev.processCount) ?
+    static_cast<int>(current.processCount - prev.processCount) :
+    -static_cast<int>(prev.processCount - current.processCount);
   if (procDelta > 50) {
     findings.push_back({
       L"Process creation burst detected.",
@@ -170,7 +172,9 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 13. Thread notify burst
-  const int threadDelta = current.threadCount - prev.threadCount;
+  const int threadDelta = (current.threadCount > prev.threadCount) ?
+    static_cast<int>(current.threadCount - prev.threadCount) :
+    -static_cast<int>(prev.threadCount - current.threadCount);
   if (threadDelta > 200) {
     findings.push_back({
       L"Thread creation burst detected.",

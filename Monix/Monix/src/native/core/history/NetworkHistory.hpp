@@ -172,7 +172,7 @@ public:
   double StddevRtt() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (samples_.size() < 2) return 0.0;
-    double mean = AvgRtt();
+    double mean = AvgRttUnlocked();
     double sumSq = 0;
     for (const auto& s : samples_) {
       double diff = s.rttMs - mean;
@@ -318,6 +318,13 @@ private:
   }
 
   void UpdateStats() {
+  }
+
+  double AvgRttUnlocked() const {
+    if (samples_.empty()) return 0.0;
+    double sum = 0;
+    for (const auto& s : samples_) sum += s.rttMs;
+    return sum / samples_.size();
   }
 
   std::deque<NetworkSample> samples_;

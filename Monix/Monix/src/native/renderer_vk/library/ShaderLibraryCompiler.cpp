@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <fstream>
 #include <memory>
+#include <mutex>
 #include <sstream>
 
 namespace monix::renderer_vk {
@@ -30,10 +31,10 @@ ShaderLibraryCompiler::ShaderLibraryCompiler(ShaderLibrary& library, ShaderRunti
 
 ShaderLibraryCompiler ShaderLibraryCompiler::forTests(ShaderLibrary& library) {
     static ShaderRuntimeConfig testConfig;
-    static bool configured = false;
     static std::unique_ptr<ShaderRuntime> testRuntime;
+    static std::once_flag flag;
 
-    if (!configured) {
+    std::call_once(flag, []() {
         auto cwd = std::filesystem::current_path();
         testConfig.rootDirectory = cwd;
         testConfig.shaderCacheDirectory = cwd / "build" / "shader-cache-test";
@@ -42,8 +43,7 @@ ShaderLibraryCompiler ShaderLibraryCompiler::forTests(ShaderLibrary& library) {
 
         testRuntime = std::make_unique<ShaderRuntime>(testConfig);
         testRuntime->initialize();
-        configured = true;
-    }
+    });
 
     return ShaderLibraryCompiler(library, *testRuntime);
 }

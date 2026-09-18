@@ -84,7 +84,7 @@ class PipelineHealth {
   std::string SerializeJson() const {
     std::lock_guard lock(mutex_);
     std::string json = R"({)"
-      R"("healthy":)" + std::string(IsHealthy() ? "true" : "false") +
+      R"("healthy":)" + std::string(checkpoint_.consecutiveErrors < 5 ? "true" : "false") +
       R"(,"snapshots":)" + std::to_string(checkpoint_.totalSnapshots) +
       R"(,"errors":)" + std::to_string(checkpoint_.totalErrors) +
       R"(,"consecutiveErrors":)" + std::to_string(checkpoint_.consecutiveErrors) +

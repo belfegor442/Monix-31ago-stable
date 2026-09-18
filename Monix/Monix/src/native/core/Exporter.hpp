@@ -374,7 +374,7 @@ private:
     for (const auto& r : records) {
       if (!first) ss << L",\n";
       first = false;
-      ss << L"  {\"pid\":" << r.pid << L",\"name\":\"" << r.name
+      ss << L"  {\"pid\":" << r.pid << L",\"name\":\"" << EscapeJson(r.name)
          << L"\",\"peakCpu\":" << r.peakCpu
          << L",\"avgCpu\":" << r.avgCpu
          << L",\"peakRam\":" << r.peakRam
@@ -447,8 +447,8 @@ private:
     for (const auto& e : entries) {
       if (!first) ss << L",\n";
       first = false;
-      ss << L"  {\"ts\":" << e.timestampNs << L",\"label\":\"" << e.label
-         << L"\",\"detail\":\"" << e.detail
+      ss << L"  {\"ts\":" << e.timestampNs << L",\"label\":\"" << EscapeJson(e.label)
+         << L"\",\"detail\":\"" << EscapeJson(e.detail)
          << L"\",\"severity\":\"" << static_cast<int>(e.severity) << L"\"}";
     }
     ss << L"\n]";

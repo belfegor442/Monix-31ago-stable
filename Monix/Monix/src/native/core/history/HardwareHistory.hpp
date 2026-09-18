@@ -111,8 +111,8 @@ public:
     ThermalHistorySample thermal;
     thermal.timestampNs = snap.timestampNs;
     thermal.cpuCoreTempC = snap.thermal.cpuCoreTempC;
-    thermal.gpuTempC = 0.0;
-    thermal.ssdTempC = 0.0;
+    thermal.gpuTempC = snap.gpu.tempC;
+    thermal.ssdTempC = snap.storage.tempC;
     thermal.fanCount = snap.thermal.fanCount;
     for (int i = 0; i < snap.thermal.fanCount && i < 10; ++i) {
       if (i < static_cast<int>(snap.thermal.fanSpeeds.size())) {
@@ -130,7 +130,7 @@ public:
     storage.iops = static_cast<double>(snap.storage.readIops + snap.storage.writeIops);
     storage.queueDepth = snap.storage.queueLength;
     storage.activeTimePct = 0.0;
-    storage.ready = (snap.storage.smartHealthOk >= 0) ? 1 : 0;
+    storage.ready = (snap.storage.smartHealthOk > 0) ? 1 : 0;
     storage.wearPct = 0.0;
     storage.tempC = snap.storage.tempC;
     storageSamples_.push_back(storage);

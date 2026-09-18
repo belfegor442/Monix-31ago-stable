@@ -47,7 +47,7 @@ void vk_pipe::destroyPipelineLayout(VkCtx& ctx, VkPipelineLayout layout) {
     }
 }
 
-VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t> spirv) {
+VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t> spirv, VkShaderStageFlagBits stage) {
     if (spirv.empty()) {
         OutputDebugStringA("[VK] createShaderModule: EMPTY spirv\n");
         return VK_NULL_HANDLE;
@@ -89,7 +89,7 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
             reinterpret_cast<uint64_t>(mod), "VkShaderModule");
         // R351-R360: register with pipeline manager
         pipeMgr().createShaderModule(ctx.device(), spirv.data(),
-            static_cast<uint32_t>(codeSizeBytes), VK_SHADER_STAGE_VERTEX_BIT);
+            static_cast<uint32_t>(codeSizeBytes), stage);
     }
     return mod;
 }
@@ -137,8 +137,8 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
         return VK_NULL_HANDLE;
     }
 
-    VkShaderModule vertMod = createShaderModule(ctx, vertSpirv);
-    VkShaderModule fragMod = createShaderModule(ctx, fragSpirv);
+    VkShaderModule vertMod = createShaderModule(ctx, vertSpirv, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderModule fragMod = createShaderModule(ctx, fragSpirv, VK_SHADER_STAGE_FRAGMENT_BIT);
     if (!vertMod || !fragMod) {
         destroyShaderModule(ctx, vertMod);
         destroyShaderModule(ctx, fragMod);

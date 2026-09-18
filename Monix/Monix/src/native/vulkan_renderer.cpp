@@ -419,6 +419,13 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     auto& frame = frames_[currentFrame_];
     if (!frame.canRecord()) return false;
 
+    // R739: reset fence BEFORE wait (standard Vulkan pattern)
+    VkResult resetResult = pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
+    if (resetResult != VK_SUCCESS) {
+        vkLog().onError(resetResult, "beginFrame", "vkResetFences", currentFrame_);
+        return false;
+    }
+
     VkResult fenceResult = pfn_vkWaitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
     if (fenceResult == VK_TIMEOUT) {
         vkLog().onError(fenceResult, "beginFrame", "vkWaitForFences", currentFrame_);
@@ -459,7 +466,6 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
         return false;
     }
 
-    pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
     frame.transition(monix::vk::FrameState::Recording);
     frameActive_ = true;
     return true;

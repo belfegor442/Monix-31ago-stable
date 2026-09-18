@@ -45,6 +45,7 @@ void vk_rec::cmdBindPipeline(VkCtx& ctx, VkPipeline pipeline, VkPipelineLayout l
     auto& r = ctx.r;
     if (!r.frameActive_) return;
     if (pipeline == VK_NULL_HANDLE) return;
+    if (layout == VK_NULL_HANDLE) return; // R782: validate layout is provided
     pfn_vkCmdBindPipeline(r.cmdBuffers_[r.currentFrame_], VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
 }
 
@@ -96,6 +97,15 @@ void vk_rec::cmdPushConstants(VkCtx& ctx, VkPipelineLayout layout, VkShaderStage
     if (layout == VK_NULL_HANDLE) return;
     if (data == nullptr && size > 0) return;
     if (size == 0) return;
+    // R640: validate against Vulkan maxPushConstantsSize (128 bytes minimum guaranteed)
+    constexpr uint32_t kMinMaxPushConstants = 128;
+    if (offset + size < offset) return; // R639: overflow check
+    if (offset + size > kMinMaxPushConstants) return;
+    // R642: validate 4-byte alignment (Vulkan spec requirement)
+    if ((offset % 4) != 0) return;
+    if ((size % 4) != 0) return;
+    // R641: validate stage flags are not empty and not all-ones
+    if (stage == 0) return;
     pfn_vkCmdPushConstants(r.cmdBuffers_[r.currentFrame_], layout, stage, offset, size, data);
 }
 

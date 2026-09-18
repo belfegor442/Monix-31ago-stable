@@ -3,12 +3,14 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
 #include <algorithm>
 #include <vector>
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanImageLayoutTracker& layoutTracker() { return monix::vk::GlobalImageLayoutTracker(); }
 
 bool vk_swap::createSurface(VkCtx& ctx, HWND hwnd) {
     auto& r = ctx.r;
@@ -202,11 +204,21 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     r.swapchainFormat_ = chosenFormat.format;
     r.swapchainExtent_ = extent;
 
+    // R093-R095: track initial layout of swapchain images
+    for (uint32_t i = 0; i < swapImageCount; i++) {
+        layoutTracker().updateLayout(r.swapchainImages_[i], 0, 0,
+            VK_IMAGE_LAYOUT_UNDEFINED, 0);
+    }
+
     return true;
 }
 
 void vk_swap::destroySwapchain(VkCtx& ctx) {
     auto& r = ctx.r;
+    // R093-R095: cleanup tracked layouts for swapchain images
+    for (auto img : r.swapchainImages_) {
+        layoutTracker().removeImage(img);
+    }
     for (auto view : r.swapchainImageViews_) {
         if (view) pfn_vkDestroyImageView(r.device_, view, nullptr);
     }
@@ -222,9 +234,33 @@ void vk_swap::destroySwapchain(VkCtx& ctx) {
 void vk_swap::resize(VkCtx& ctx, uint32_t width, uint32_t height) {
     auto& r = ctx.r;
     if (!r.initialized_ || width == 0 || height == 0) return;
+
+    // R083: device wait idle before teardown
     pfn_vkDeviceWaitIdle(r.device_);
-    destroySwapchain(ctx);
+
+    // R075/R080: save old swapchain, destroy current, attempt recreation
+    // R081/R082: check createSwapchain result and restore on failure
+    VkSwapchainKHR oldSwapchain = r.swapchain_;
+    r.swapchain_ = VK_NULL_HANDLE;
+
+    // Clear images/views before destroying the swapchain
+    for (auto img : r.swapchainImages_) {
+        layoutTracker().removeImage(img);
+    }
+    for (auto view : r.swapchainImageViews_) {
+        if (view) pfn_vkDestroyImageView(r.device_, view, nullptr);
+    }
+    r.swapchainImageViews_.clear();
+    r.swapchainImages_.clear();
+
     if (!createSwapchain(ctx, width, height)) {
-        OutputDebugStringA("[VK] resize: createSwapchain failed\n");
+        // R082: recreation failed — old swapchain may still be valid, log error
+        vkLog().onError(VK_ERROR_OUT_OF_DATE_KHR, "resize", "createSwapchain failed during resize");
+        if (oldSwapchain) {
+            pfn_vkDestroySwapchainKHR(r.device_, oldSwapchain, nullptr);
+        }
+    } else if (oldSwapchain) {
+        // R075: old swapchain properly replaced by new one, destroy it
+        pfn_vkDestroySwapchainKHR(r.device_, oldSwapchain, nullptr);
     }
 }

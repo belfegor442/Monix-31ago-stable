@@ -3,10 +3,12 @@
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanSyncTracker.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanSyncTracker& syncTracker() { return monix::vk::GlobalSyncTracker(); }
 
 bool vk_sync::createSyncObjects(VkCtx& ctx) {
     auto& r = ctx.r;
@@ -31,6 +33,10 @@ bool vk_sync::createSyncObjects(VkCtx& ctx) {
             }
             return false;
         }
+        // Track sync objects (R118-R123)
+        syncTracker().trackSemaphore(reinterpret_cast<uint64_t>(r.imageAvailableSem_[i]), i, "imageAvailable");
+        syncTracker().trackSemaphore(reinterpret_cast<uint64_t>(r.renderFinishedSem_[i]), i, "renderFinished");
+        syncTracker().trackFence(reinterpret_cast<uint64_t>(r.inFlightFences_[i]), i, "inFlightFence");
     }
 
     return true;

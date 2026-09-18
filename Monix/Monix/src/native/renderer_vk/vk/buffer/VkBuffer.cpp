@@ -19,6 +19,12 @@ VkBufferResource vk_buf::createBuffer(VkCtx& ctx, VkDeviceSize size, VkBufferUsa
     auto& r = ctx.r;
     VkBufferResource result{};
     if (size == 0) return result;
+    // R181: overflow protection — cap at 256 MB per buffer
+    constexpr VkDeviceSize kMaxBufferSize = 256ULL * 1024 * 1024;
+    if (size > kMaxBufferSize) {
+        vkLog().onError(VK_ERROR_TOO_MANY_OBJECTS, "createBuffer", "size exceeds 256 MB limit");
+        return result;
+    }
 
     VkBufferCreateInfo bufferInfo{};
     bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -106,9 +112,22 @@ void vk_buf::destroyBuffer(VkCtx& ctx, VkBufferResource& buf) {
 }
 
 void vk_buf::uploadBuffer(VkCtx& ctx, VkBufferResource& dst, const void* data, VkDeviceSize size) {
-    if (!dst.mapped) return;
-    if (data == nullptr || size == 0) return;
-    if (size > dst.size) return;
+    // R188-R190: report mapping failure
+    if (!dst.mapped) {
+        OutputDebugStringA("[VK] uploadBuffer: buffer not mapped, upload skipped\n");
+        return;
+    }
+    // R192: validate data pointer
+    if (data == nullptr) {
+        OutputDebugStringA("[VK] uploadBuffer: data is null\n");
+        return;
+    }
+    // R191/R193: validate size
+    if (size == 0) return;
+    if (size > dst.size) {
+        OutputDebugStringA("[VK] uploadBuffer: size exceeds buffer capacity\n");
+        return;
+    }
     memcpy(dst.mapped, data, static_cast<size_t>(size));
 }
 

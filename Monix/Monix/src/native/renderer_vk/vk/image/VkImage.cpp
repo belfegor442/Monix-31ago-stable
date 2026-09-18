@@ -5,11 +5,13 @@
 #include "renderer_vk/core/VkResultClassifier.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
 #include "renderer_vk/core/VulkanResourceTracker.hpp"
+#include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
 static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalResourceTracker(); }
+static monix::vk::VulkanImageLayoutTracker& layoutTracker() { return monix::vk::GlobalImageLayoutTracker(); }
 
 VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat fmt,
                                      bool renderTarget, bool cpuReadable) {
@@ -86,6 +88,8 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
     result.height = h;
     result.isRenderTarget = renderTarget;
     result.currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    // Track initial layout (R216-R218)
+    layoutTracker().updateLayout(result.image, 0, 0, VK_IMAGE_LAYOUT_UNDEFINED, 0);
     return result;
 }
 
@@ -96,6 +100,7 @@ void vk_img::destroyImage(VkCtx& ctx, VkImageResource& img) {
         pfn_vkDestroyImageView(r.device_, img.view, nullptr);
     }
     if (img.image) {
+        layoutTracker().removeImage(img.image);
         tracker().untrack(reinterpret_cast<uint64_t>(img.image));
         pfn_vkDestroyImage(r.device_, img.image, nullptr);
     }

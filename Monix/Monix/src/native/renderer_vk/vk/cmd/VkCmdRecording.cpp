@@ -2,10 +2,12 @@
 #include "vulkan_renderer.h"
 #include "vk/vk_globals.hpp"
 #include "renderer_vk/core/VulkanErrorLog.hpp"
+#include "renderer_vk/core/VulkanImageLayoutTracker.hpp"
 
 struct VkCtx { VulkanRenderer& r; };
 
 static monix::vk::VulkanErrorLog& vkLog() { return monix::vk::GlobalVulkanErrorLog(); }
+static monix::vk::VulkanImageLayoutTracker& layoutTracker() { return monix::vk::GlobalImageLayoutTracker(); }
 
 void vk_rec::cmdBeginRendering(VkCtx& ctx, VkImageView colorTarget, uint32_t w, uint32_t h, VkClearValue clear) {
     auto& r = ctx.r;
@@ -178,7 +180,7 @@ void vk_rec::cmdTransitionLayout(VkCtx& ctx, VkImageResource& img, VkImageLayout
     auto& r = ctx.r;
     if (!r.frameActive_) return;
     if (img.image == VK_NULL_HANDLE) return;
-    if (img.currentLayout == newLayout) return;
+    if (img.currentLayout == newLayout) return; // R229: skip redundant barrier
 
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -240,7 +242,29 @@ void vk_rec::cmdTransitionLayout(VkCtx& ctx, VkImageResource& img, VkImageLayout
         barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         srcStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
         dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    } else if (img.currentLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        srcStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dstStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    } else if (img.currentLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
+        barrier.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        barrier.dstAccessMask = 0;
+        srcStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dstStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+    } else if (img.currentLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+        barrier.srcAccessMask = 0;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+        dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    } else if (img.currentLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        srcStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
     } else {
+        // R226-R228: unknown transition — log error and use safest possible barrier
+        vkLog().onError(VK_ERROR_FEATURE_NOT_PRESENT, "cmdTransitionLayout", "unsupported layout transition");
         barrier.srcAccessMask = 0;
         barrier.dstAccessMask = 0;
         srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
@@ -251,6 +275,8 @@ void vk_rec::cmdTransitionLayout(VkCtx& ctx, VkImageResource& img, VkImageLayout
         0, nullptr, 0, nullptr, 1, &barrier);
 
     img.currentLayout = newLayout;
+    // Track per-subresource layout (R216-R248)
+    layoutTracker().updateLayout(img.image, 0, 0, newLayout, r.currentFrame_);
 }
 
 void vk_rec::cmdTransitionImage(VkCtx& ctx, VkImage img, VkImageLayout oldLayout, VkImageLayout newLayout,
@@ -307,7 +333,29 @@ void vk_rec::cmdTransitionImage(VkCtx& ctx, VkImage img, VkImageLayout oldLayout
         barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         srcStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
         dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    } else if (oldLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        srcStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dstStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    } else if (oldLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
+        barrier.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        barrier.dstAccessMask = 0;
+        srcStage = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dstStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+    } else if (oldLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        srcStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    } else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+        barrier.srcAccessMask = 0;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+        dstStage = VK_PIPELINE_STAGE_TRANSFER_BIT;
     } else {
+        // R226-R228: unknown transition — log error
+        vkLog().onError(VK_ERROR_FEATURE_NOT_PRESENT, "cmdTransitionImage", "unsupported layout transition");
         barrier.srcAccessMask = 0;
         barrier.dstAccessMask = 0;
         srcStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
@@ -316,6 +364,9 @@ void vk_rec::cmdTransitionImage(VkCtx& ctx, VkImage img, VkImageLayout oldLayout
 
     pfn_vkCmdPipelineBarrier(r.cmdBuffers_[r.currentFrame_], srcStage, dstStage, 0,
         0, nullptr, 0, nullptr, 1, &barrier);
+
+    // Track per-subresource layout (R216-R248)
+    layoutTracker().updateLayout(img, range.baseMipLevel, range.baseArrayLayer, newLayout, r.currentFrame_);
 }
 
 void vk_rec::drawFullScreenQuad(VkCtx& ctx) {

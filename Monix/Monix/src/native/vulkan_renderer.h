@@ -26,6 +26,11 @@
 #include "renderer_vk/core/VulkanOwnershipGraph.hpp"
 #include "renderer_vk/core/VulkanThreadManager.hpp"
 #include "renderer_vk/core/VulkanUboValidator.hpp"
+#include "renderer_vk/core/VulkanImmediateOps.hpp"
+#include "renderer_vk/core/VulkanResourceLifecycle.hpp"
+#include "renderer_vk/core/VulkanShutdownManager.hpp"
+#include "renderer_vk/core/VulkanStressTestHarness.hpp"
+#include "renderer_vk/core/VulkanDeviceLostRecovery.hpp"
 // ============================================================================
 // vulkan_renderer.h — Vulkan 1.3 renderer with Dynamic Rendering
 //

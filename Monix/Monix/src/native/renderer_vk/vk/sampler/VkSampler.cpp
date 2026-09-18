@@ -17,6 +17,16 @@ VkSamplerResource vk_smp::createSampler(VkCtx& ctx, VkFilter minFilter, VkFilter
     auto& r = ctx.r;
     VkSamplerResource result{};
 
+    // R124-R130: validate sampler parameters
+    if (minFilter != VK_FILTER_NEAREST && minFilter != VK_FILTER_LINEAR) {
+        vkLog().onError(VK_ERROR_FORMAT_NOT_SUPPORTED, "createSampler", "invalid minFilter");
+        return result;
+    }
+    if (magFilter != VK_FILTER_NEAREST && magFilter != VK_FILTER_LINEAR) {
+        vkLog().onError(VK_ERROR_FORMAT_NOT_SUPPORTED, "createSampler", "invalid magFilter");
+        return result;
+    }
+
     VkSamplerCreateInfo samplerInfo{};
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     samplerInfo.magFilter = magFilter;

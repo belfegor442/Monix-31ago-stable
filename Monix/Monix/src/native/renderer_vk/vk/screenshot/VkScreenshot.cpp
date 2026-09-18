@@ -15,6 +15,12 @@ void vk_ss::requestScreenshot(VkCtx& ctx, uint32_t w, uint32_t h) {
     if (w == 0 || h == 0 || w > 8192 || h > 8192) return;
     VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * h * 4;
     if (bytes > 0x10000000ULL) return;
+    // R487-R490: memory budget check — don't allocate more than 256MB for screenshots
+    constexpr VkDeviceSize kMaxScreenshotMemory = 256ULL * 1024 * 1024;
+    if (bytes > kMaxScreenshotMemory) {
+        OutputDebugStringA("[VK] requestScreenshot: exceeds 256MB memory budget\n");
+        return;
+    }
     // R481-R486: dedup and rate-limit via screenshot manager
     uint64_t nowMs = GetTickCount64();
     uint32_t reqId = ssMgr().requestScreenshot(w, h, nullptr, nowMs);

@@ -42,6 +42,27 @@ bool vk_dev::createLogicalDevice(VkCtx& ctx) {
         VK_KHR_SWAPCHAIN_EXTENSION_NAME,
     };
 
+    // R027-R032: Validate required device extensions are available
+    if (pfn_vkEnumerateDeviceExtensionProperties) {
+        uint32_t devExtCount = 0;
+        pfn_vkEnumerateDeviceExtensionProperties(r.physDev_, nullptr, &devExtCount, nullptr);
+        if (devExtCount > 0) {
+            std::vector<VkExtensionProperties> devExts(devExtCount);
+            pfn_vkEnumerateDeviceExtensionProperties(r.physDev_, nullptr, &devExtCount, devExts.data());
+            bool swapchainSupported = false;
+            for (auto& e : devExts) {
+                if (strcmp(e.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) {
+                    swapchainSupported = true;
+                    break;
+                }
+            }
+            if (!swapchainSupported) {
+                OutputDebugStringA("[VK] VK_KHR_swapchain not supported by device\n");
+                return false;
+            }
+        }
+    }
+
     VkDeviceCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     createInfo.pNext = &r.dynamicRenderingFeat_;

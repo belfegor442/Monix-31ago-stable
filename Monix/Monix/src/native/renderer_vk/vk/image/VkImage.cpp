@@ -20,6 +20,18 @@ VkImageResource vk_img::createImage(VkCtx& ctx, uint32_t w, uint32_t h, VkFormat
     auto& r = ctx.r;
     VkImageResource result{};
 
+    // R531-R540: validate image dimensions
+    if (w == 0 || h == 0) return result;
+    if (w > 16384 || h > 16384) {
+        vkLog().onError(VK_ERROR_TOO_MANY_OBJECTS, "createImage", "dimensions exceed 16384");
+        return result;
+    }
+    // Validate format is not UNDEFINED
+    if (fmt == VK_FORMAT_UNDEFINED) {
+        vkLog().onError(VK_ERROR_FORMAT_NOT_SUPPORTED, "createImage", "format is UNDEFINED");
+        return result;
+    }
+
     VkImageCreateInfo imageInfo{};
     imageInfo.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     imageInfo.imageType = VK_IMAGE_TYPE_2D;

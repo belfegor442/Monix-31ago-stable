@@ -72,32 +72,57 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     }
 
     VkSurfaceFormatKHR chosenFormat = formats[0];
+    // R049-R050: prefer SRGB, then UNORM, then any
+    bool foundFormat = false;
     for (auto& f : formats) {
         if (f.format == VK_FORMAT_B8G8R8A8_SRGB && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
             chosenFormat = f;
+            foundFormat = true;
             break;
         }
     }
-    for (auto& f : formats) {
-        if (f.format == VK_FORMAT_B8G8R8A8_UNORM && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
-            chosenFormat = f;
-            break;
+    if (!foundFormat) {
+        for (auto& f : formats) {
+            if (f.format == VK_FORMAT_B8G8R8A8_UNORM && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+                chosenFormat = f;
+                foundFormat = true;
+                break;
+            }
         }
     }
-    for (auto& f : formats) {
-        if (f.format == VK_FORMAT_B8G8R8A8_UNORM) {
-            chosenFormat = f;
-            break;
+    if (!foundFormat) {
+        for (auto& f : formats) {
+            if (f.format == VK_FORMAT_B8G8R8A8_UNORM) {
+                chosenFormat = f;
+                foundFormat = true;
+                break;
+            }
         }
+    }
+    if (!foundFormat) {
+        // R055-R060: fallback to first available format
+        chosenFormat = formats[0];
     }
 
     VkPresentModeKHR chosenPresentMode = VK_PRESENT_MODE_FIFO_KHR;
+    // R055-R060: validate present modes and prefer mailbox
+    bool foundMailbox = false;
     for (auto m : presentModes) {
         if (m == VK_PRESENT_MODE_MAILBOX_KHR) {
             chosenPresentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+            foundMailbox = true;
             break;
         }
     }
+    // R061-R066: validate image count within capabilities
+    uint32_t imageCount = caps.minImageCount + 1;
+    if (imageCount < caps.minImageCount) {
+        imageCount = caps.minImageCount;
+    }
+    if (caps.maxImageCount > 0 && imageCount > caps.maxImageCount) {
+        imageCount = caps.maxImageCount;
+    }
+    if (imageCount < 1) imageCount = 1;
 
     VkExtent2D extent = caps.currentExtent;
     if (extent.width == UINT32_MAX) {
@@ -106,11 +131,6 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     }
     extent.width = std::clamp(extent.width, caps.minImageExtent.width, caps.maxImageExtent.width);
     extent.height = std::clamp(extent.height, caps.minImageExtent.height, caps.maxImageExtent.height);
-
-    uint32_t imageCount = caps.minImageCount + 1;
-    if (caps.maxImageCount > 0 && imageCount > caps.maxImageCount) {
-        imageCount = caps.maxImageCount;
-    }
 
     r.oldSwapchain_ = r.swapchain_;
 

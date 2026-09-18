@@ -279,6 +279,13 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
     monix::vk::GlobalOwnershipGraph().clear();
     monix::vk::GlobalQueueOwnershipTracker().clear();
 
+    // New subsystems (R67-R150, R491-R502, R721-R736)
+    monix::vk::GlobalImmediateOps().clear();
+    monix::vk::GlobalResourceLifecycle().clear();
+    monix::vk::GlobalShutdownManager().clear();
+    monix::vk::GlobalStressTestHarness().setEnabled(false);
+    monix::vk::GlobalDeviceLostRecovery().setConfig({});
+
     initialized_ = true;
     initCtx_.transition(monix::vk::InitState::FullyInitialized);
     return true;
@@ -291,12 +298,16 @@ void VulkanRenderer::shutdown() {
     VkCtx ctx{*this};
     if (!initialized_) return;
 
+    monix::vk::GlobalShutdownManager().beginShutdown();
+
     if (device_) {
         VkResult idleResult = pfn_vkDeviceWaitIdle(device_);
         if (idleResult != VK_SUCCESS) {
             vkLog().onError(idleResult, "shutdown", "vkDeviceWaitIdle");
+            monix::vk::GlobalShutdownManager().reportError(idleResult);
         }
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 1: Destroy user resources
     if (quadCreated_) {
@@ -314,6 +325,7 @@ void VulkanRenderer::shutdown() {
         vk_img::destroyImage(ctx, uploadImage_);
         uploadCreated_ = false;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 2: Destroy descriptor pool (invalidates all descriptor sets)
     if (descPool_) {
@@ -321,6 +333,7 @@ void VulkanRenderer::shutdown() {
         vkTracker().untrack(reinterpret_cast<uint64_t>(descPool_));
         descPool_ = VK_NULL_HANDLE;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 3: Destroy command pool (invalidates all command buffers)
     if (cmdPool_) {
@@ -328,6 +341,7 @@ void VulkanRenderer::shutdown() {
         vkTracker().untrack(reinterpret_cast<uint64_t>(cmdPool_));
         cmdPool_ = VK_NULL_HANDLE;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 4: Destroy sync objects
     if (syncCreated_) {
@@ -347,9 +361,11 @@ void VulkanRenderer::shutdown() {
         }
         syncCreated_ = false;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 5: Destroy swapchain
     vk_swap::destroySwapchain(ctx);
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 6: Destroy debug messenger
     if (debugMessenger_) {
@@ -357,6 +373,7 @@ void VulkanRenderer::shutdown() {
         vkTracker().untrack(reinterpret_cast<uint64_t>(debugMessenger_));
         debugMessenger_ = VK_NULL_HANDLE;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 7: Destroy surface
     if (surface_) {
@@ -364,6 +381,7 @@ void VulkanRenderer::shutdown() {
         vkTracker().untrack(reinterpret_cast<uint64_t>(surface_));
         surface_ = VK_NULL_HANDLE;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 8: Request shader thread shutdown with proper ordering (R729-R732)
     shutdownRequested_.store(true, std::memory_order_release);
@@ -382,7 +400,7 @@ void VulkanRenderer::shutdown() {
         }
     }
 
-    // Phase 9: Destroy device (validates all handles were properly cleaned up)
+    // Phase 9: Destroy device
     if (device_) {
         auto leaks = vkTracker().leakReport();
         if (!leaks.empty()) {
@@ -390,10 +408,12 @@ void VulkanRenderer::shutdown() {
             sprintf_s(buf, "[VK] shutdown: %zu resource leaks detected\n", leaks.size());
             OutputDebugStringA(buf);
         }
+        monix::vk::GlobalResourceLifecycle().onDeviceLost();
         pfn_vkDestroyDevice(device_, nullptr);
         vkTracker().untrack(reinterpret_cast<uint64_t>(device_));
         device_ = VK_NULL_HANDLE;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     // Phase 10: Destroy instance
     if (instance_) {
@@ -401,6 +421,7 @@ void VulkanRenderer::shutdown() {
         vkTracker().untrack(reinterpret_cast<uint64_t>(instance_));
         instance_ = VK_NULL_HANDLE;
     }
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     if (g_vkModule) {
         FreeLibrary(g_vkModule);
@@ -431,6 +452,13 @@ void VulkanRenderer::shutdown() {
     monix::vk::GlobalOwnershipGraph().clear();
     monix::vk::GlobalQueueOwnershipTracker().clear();
     monix::vk::GlobalUboValidator().clear();
+    monix::vk::GlobalImmediateOps().clear();
+    monix::vk::GlobalResourceLifecycle().clear();
+    monix::vk::GlobalShutdownManager().clear();
+    monix::vk::GlobalStressTestHarness().clearResults();
+    monix::vk::GlobalDeviceLostRecovery().clear();
+
+    monix::vk::GlobalShutdownManager().advancePhase();
 
     initialized_ = false;
     initCtx_.state.store(monix::vk::InitState::Uninitialized, std::memory_order_release);

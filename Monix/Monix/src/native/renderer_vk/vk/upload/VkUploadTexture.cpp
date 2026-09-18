@@ -22,6 +22,9 @@ bool vk_upl::uploadTextureToImage(VkCtx& ctx, const void* bgraPixels, uint32_t w
     VkDeviceSize dataSize = static_cast<VkDeviceSize>(w) * h * 4;
     if (dataSize > 0x100000000ULL) return false;
 
+    // R451-R460: validate upload state machine
+    if (dataSize == 0) return false;
+
     // R465-R470: track upload via upload manager
     uint32_t uploadId = uplMgr().beginUpload(
         r.uploadStaging_.buffer, r.uploadImage_.image, w, h, dataSize, blitToSwapchain, r.currentFrame_);

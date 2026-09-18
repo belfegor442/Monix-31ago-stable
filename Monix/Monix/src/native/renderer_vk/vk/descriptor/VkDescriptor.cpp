@@ -26,12 +26,22 @@ bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     poolInfo.poolSizeCount = 2;
     poolInfo.pPoolSizes = poolSizes;
 
+    // R301-R307: validate pool sizes
+    for (uint32_t i = 0; i < poolInfo.poolSizeCount; i++) {
+        if (poolSizes[i].descriptorCount == 0) {
+            OutputDebugStringA("[VK] createDescriptorPool: pool size descriptorCount is 0\n");
+            return false;
+        }
+    }
+
     VkResult result = pfn_vkCreateDescriptorPool(r.device_, &poolInfo, nullptr, &r.descPool_);
     if (result != VK_SUCCESS) {
         vkLog().onError(result, "createDescriptorPool", "VkDescriptorPool");
     } else if (r.descPool_) {
         tracker().track(monix::vk::VulkanResourceType::DescriptorPool,
             reinterpret_cast<uint64_t>(r.descPool_), "VkDescriptorPool");
+        // R301-R310: register pool with descriptor manager
+        descMgr().createPool(r.device_, kMaxDescriptorSets);
     }
     return result == VK_SUCCESS;
 }
@@ -39,6 +49,27 @@ bool vk_desc::createDescriptorPool(VkCtx& ctx) {
 VkDescriptorSetLayout vk_desc::createDescriptorSetLayout(VkCtx& ctx,
     std::span<const VkDescriptorSetLayoutBinding> bindings) {
     auto& r = ctx.r;
+
+    // R311-R320: validate binding descriptors
+    if (bindings.empty()) {
+        OutputDebugStringA("[VK] createDescriptorSetLayout: no bindings provided\n");
+        return VK_NULL_HANDLE;
+    }
+    for (size_t i = 0; i < bindings.size(); i++) {
+        if (bindings[i].descriptorCount == 0) {
+            char buf[128];
+            sprintf_s(buf, "[VK] createDescriptorSetLayout: binding[%zu] descriptorCount=0\n", i);
+            OutputDebugStringA(buf);
+            return VK_NULL_HANDLE;
+        }
+        if (bindings[i].stageFlags == 0) {
+            char buf[128];
+            sprintf_s(buf, "[VK] createDescriptorSetLayout: binding[%zu] stageFlags=0\n", i);
+            OutputDebugStringA(buf);
+            return VK_NULL_HANDLE;
+        }
+    }
+
     VkDescriptorSetLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());

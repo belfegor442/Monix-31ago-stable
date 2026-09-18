@@ -41,5 +41,8 @@ bool vk_sync::createSyncObjects(VkCtx& ctx) {
         syncTracker().trackFence(reinterpret_cast<uint64_t>(r.inFlightFences_[i]), i, "inFlightFence");
     }
 
+    // R271-R280: initialize GPU scheduler with device/queue info
+    gpuScheduler().init(r.device_, r.physDev_, r.graphicsFamily_);
+
     return true;
 }

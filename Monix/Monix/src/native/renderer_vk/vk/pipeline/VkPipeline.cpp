@@ -115,6 +115,28 @@ VkPipeline vk_pipe::createGraphicsPipeline(VkCtx& ctx,
     if (layout == VK_NULL_HANDLE) return VK_NULL_HANDLE;
     if (vertSpirv.empty() || fragSpirv.empty()) return VK_NULL_HANDLE;
 
+    // R371-R380: validate SPIR-V magic and size before creating shader modules
+    if (vertSpirv[0] != 0x07230203) {
+        OutputDebugStringA("[VK] createGraphicsPipeline: invalid vert SPIR-V magic\n");
+        return VK_NULL_HANDLE;
+    }
+    if (fragSpirv[0] != 0x07230203) {
+        OutputDebugStringA("[VK] createGraphicsPipeline: invalid frag SPIR-V magic\n");
+        return VK_NULL_HANDLE;
+    }
+    size_t vertBytes = vertSpirv.size() * sizeof(uint32_t);
+    size_t fragBytes = fragSpirv.size() * sizeof(uint32_t);
+    if (vertBytes > 0x10000000 || fragBytes > 0x10000000) {
+        OutputDebugStringA("[VK] createGraphicsPipeline: SPIR-V too large\n");
+        return VK_NULL_HANDLE;
+    }
+
+    // R381-R390: validate format is supported
+    if (colorFormat == VK_FORMAT_UNDEFINED) {
+        OutputDebugStringA("[VK] createGraphicsPipeline: colorFormat is UNDEFINED\n");
+        return VK_NULL_HANDLE;
+    }
+
     VkShaderModule vertMod = createShaderModule(ctx, vertSpirv);
     VkShaderModule fragMod = createShaderModule(ctx, fragSpirv);
     if (!vertMod || !fragMod) {

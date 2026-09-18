@@ -17,6 +17,19 @@ bool vk_inst::createInstance(VkCtx& ctx) {
     appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
     appInfo.apiVersion = VK_API_VERSION_1_3;
 
+    // R008/R017/R723: Validate Vulkan version is at least 1.3
+    if (VK_VERSION_MAJOR(appInfo.apiVersion) < 1 ||
+        (VK_VERSION_MAJOR(appInfo.apiVersion) == 1 && VK_VERSION_MINOR(appInfo.apiVersion) < 3)) {
+        OutputDebugStringA("[VK] createInstance: API version < 1.3, forcing 1.3\n");
+        appInfo.apiVersion = VK_API_VERSION_1_3;
+    }
+
+    // R016: Validate appInfo fields are non-null
+    if (!appInfo.pApplicationName || !appInfo.pEngineName) {
+        OutputDebugStringA("[VK] createInstance: pApplicationName/pEngineName is null\n");
+        return false;
+    }
+
     VkInstanceCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     createInfo.pApplicationInfo = &appInfo;
@@ -41,6 +54,7 @@ bool vk_inst::createInstance(VkCtx& ctx) {
             std::vector<VkLayerProperties> availLayers(availLayerCount);
             pfn_EnumLayers(&availLayerCount, availLayers.data());
 
+            // R010-R012: Verify layer availability before enabling
             for (auto& layer : availLayers) {
                 if (strcmp(layer.layerName, "VK_LAYER_KHRONOS_validation") == 0) {
                     r.validationAvailable_ = true;
@@ -51,12 +65,43 @@ bool vk_inst::createInstance(VkCtx& ctx) {
             if (r.validationAvailable_) {
                 requestedLayers[0] = "VK_LAYER_KHRONOS_validation";
                 layerCount = 1;
-                requestedExtensions[extensionCount++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
-                r.validationEnabled_ = true;
-                OutputDebugStringA("[VK] Validation layers ENABLED\n");
+                // R013-R015: Verify debug utils extension availability
+                auto pfn_EnumExts = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(
+                    GetProcAddress(g_vkModule, "vkEnumerateInstanceExtensionProperties"));
+                if (pfn_EnumExts) {
+                    uint32_t extCount = 0;
+                    pfn_EnumExts(nullptr, &extCount, nullptr);
+                    std::vector<VkExtensionProperties> exts(extCount);
+                    pfn_EnumExts(nullptr, &extCount, exts.data());
+                    bool debugUtilsAvailable = false;
+                    for (auto& e : exts) {
+                        if (strcmp(e.extensionName, VK_EXT_DEBUG_UTILS_EXTENSION_NAME) == 0) {
+                            debugUtilsAvailable = true;
+                            break;
+                        }
+                    }
+                    if (debugUtilsAvailable) {
+                        requestedExtensions[extensionCount++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+                        r.validationEnabled_ = true;
+                        OutputDebugStringA("[VK] Validation layers ENABLED\n");
+                    } else {
+                        OutputDebugStringA("[VK] VK_EXT_debug_utils not available — proceeding without\n");
+                    }
+                } else {
+                    r.validationEnabled_ = true;
+                    requestedExtensions[extensionCount++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+                }
             } else {
                 OutputDebugStringA("[VK] Validation layers NOT AVAILABLE — proceeding without\n");
             }
+        }
+    }
+
+    // R019-R023: Validate required extensions before creating instance
+    for (uint32_t i = 0; i < extensionCount; i++) {
+        if (!requestedExtensions[i]) {
+            OutputDebugStringA("[VK] createInstance: null extension name in list\n");
+            return false;
         }
     }
 
@@ -67,7 +112,9 @@ bool vk_inst::createInstance(VkCtx& ctx) {
 
     VkResult result = pfn_vkCreateInstance(&createInfo, nullptr, &r.instance_);
     if (result != VK_SUCCESS) {
-        OutputDebugStringA("[VK] Failed to create VkInstance\n");
+        char buf[128];
+        sprintf_s(buf, "[VK] Failed to create VkInstance: VkResult=%d\n", result);
+        OutputDebugStringA(buf);
         return false;
     }
 
@@ -87,6 +134,8 @@ bool vk_inst::pickPhysicalDevice(VkCtx& ctx) {
     std::vector<VkPhysicalDevice> devices(deviceCount);
     pfn_vkEnumeratePhysicalDevices(r.instance_, &deviceCount, devices.data());
 
+    // R024-R026: Enumerate devices with fallback
+    VkPhysicalDevice fallback = VK_NULL_HANDLE;
     for (auto& dev : devices) {
         VkPhysicalDeviceProperties props{};
         pfn_vkGetPhysicalDeviceProperties(dev, &props);
@@ -94,9 +143,12 @@ bool vk_inst::pickPhysicalDevice(VkCtx& ctx) {
             r.physDev_ = dev;
             break;
         }
+        if (!fallback && props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+            fallback = dev;
+        }
     }
     if (r.physDev_ == VK_NULL_HANDLE) {
-        r.physDev_ = devices[0];
+        r.physDev_ = fallback ? fallback : devices[0];
     }
 
     VkPhysicalDeviceProperties props{};

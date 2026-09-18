@@ -32,6 +32,14 @@ bool vk_preset::loadPreset(VkCtx& ctx, uint32_t width, uint32_t height,
     const std::vector<uint32_t>& uboSizes) {
 
     auto& r = ctx.r;
+
+    // R401-R410: validate preset parameters
+    if (width == 0 || height == 0 || width > 16384 || height > 16384) return false;
+    if (vertSpvs.empty()) return false;
+    if (vertSpvs.size() != fragSpvs.size()) return false;
+    if (samplerCounts.size() != vertSpvs.size()) return false;
+    if (pushSizes.size() != vertSpvs.size()) return false;
+
     destroyPreset(ctx);
     r.preset_.outputWidth = width;
     r.preset_.outputHeight = height;
@@ -182,6 +190,14 @@ bool vk_preset::loadPresetReflection(VkCtx& ctx, uint32_t width, uint32_t height
     const std::vector<std::vector<PresetSamplerBinding>>& perPassSamplerBindings) {
 
     auto& r = ctx.r;
+
+    // R411-R420: validate reflection preset parameters
+    if (width == 0 || height == 0 || width > 16384 || height > 16384) return false;
+    if (vertSpvs.empty()) return false;
+    if (vertSpvs.size() != fragSpvs.size()) return false;
+    if (pushSizes.size() != vertSpvs.size()) return false;
+    if (perPassSamplerBindings.size() != vertSpvs.size()) return false;
+
     destroyPreset(ctx);
     r.preset_.outputWidth = width;
     r.preset_.outputHeight = height;

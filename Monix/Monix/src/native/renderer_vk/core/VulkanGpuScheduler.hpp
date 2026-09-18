@@ -59,7 +59,7 @@ struct GpuSemaphorePool {
 
 class VulkanGpuScheduler {
 public:
-    void init(VkDevice device, VkPhysicalDevice physDev, uint32_t graphicsFamily) {
+    void init(VkDevice device, VkPhysicalDevice, uint32_t graphicsFamily) {
         std::lock_guard lock(mtx_);
         device_ = device;
         graphicsFamily_ = graphicsFamily;

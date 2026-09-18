@@ -400,7 +400,6 @@ bool GlBackend::compilePassShader(size_t passIndex) {
     GLuint frag = compileShader(fragSrc.c_str(), GL_FRAGMENT_SHADER);
 
     if (!vert || !frag) {
-        char log[4096] = {};
         FILE* f = nullptr;
         fopen_s(&f, "build\\gl_frame.log", "w");
         if (f) {

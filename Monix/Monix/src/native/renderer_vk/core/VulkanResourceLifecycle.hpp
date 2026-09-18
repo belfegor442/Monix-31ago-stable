@@ -106,7 +106,7 @@ public:
         std::lock_guard lock(mtx_);
         Stats s;
         s.activeCount = activeCount_;
-        s.totalCreated = nextId_ - 1;
+        s.totalCreated = static_cast<uint32_t>(nextId_ - 1);
         for (const auto& r : resources_) {
             if (r.deletionDeferred) s.deferredCount++;
             s.totalBytes += r.size;

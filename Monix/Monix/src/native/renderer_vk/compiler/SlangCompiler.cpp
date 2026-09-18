@@ -231,8 +231,8 @@ Result<ShaderCompileResult> SlangCompiler::compile(const ShaderCompileRequest& r
             components.dependencyContents.push_back(
                 content ? content.value() : "");
         }
-        auto key = cache_->makeKey(components);
-        cache_->store(key, result.spirv, result.reflectionJson);
+        auto cacheKey = cache_->makeKey(components);
+        cache_->store(cacheKey, result.spirv, result.reflectionJson);
     }
 
     return result;

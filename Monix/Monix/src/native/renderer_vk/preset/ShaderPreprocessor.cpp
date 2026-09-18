@@ -270,7 +270,7 @@ Result<std::string> ShaderPreprocessor::preprocessText(const std::string& source
                                                        PreprocessResult& result,
                                                        std::unordered_set<std::string>& includeStack,
                                                        std::unordered_map<std::string, std::string>& macros,
-                                                       bool eraseGuards) const {
+                                                        bool) const {
     const auto normalized = FileSystem::normalize(path).string();
     if (includeStack.find(normalized) != includeStack.end()) {
         return Status::failure("Recursive include detected: " + normalized);

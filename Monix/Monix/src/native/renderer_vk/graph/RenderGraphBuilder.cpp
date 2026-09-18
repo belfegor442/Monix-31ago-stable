@@ -62,7 +62,7 @@ Result<CompiledGraph> RenderGraphBuilder::build(const PresetIr& preset,
                     const auto producerName = producerPass.alias.empty()
                         ? ("Pass" + std::to_string(producerPass.index))
                         : producerPass.alias;
-                    if (auto it = imageByName.find(producerName); it != imageByName.end()) resource = it->second;
+                    if (auto it2 = imageByName.find(producerName); it2 != imageByName.end()) resource = it2->second;
                 }
             } else if (resolution.kind == AliasKind::Feedback) {
                 const auto feedbackName = resolution.name + "Feedback";

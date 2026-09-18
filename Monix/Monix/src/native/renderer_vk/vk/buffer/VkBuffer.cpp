@@ -111,7 +111,7 @@ void vk_buf::destroyBuffer(VkCtx& ctx, VkBufferResource& buf) {
     buf = {};
 }
 
-void vk_buf::uploadBuffer(VkCtx& ctx, VkBufferResource& dst, const void* data, VkDeviceSize size) {
+void vk_buf::uploadBuffer(VkCtx&, VkBufferResource& dst, const void* data, VkDeviceSize size) {
     // R188-R190: report mapping failure
     if (!dst.mapped) {
         OutputDebugStringA("[VK] uploadBuffer: buffer not mapped, upload skipped\n");

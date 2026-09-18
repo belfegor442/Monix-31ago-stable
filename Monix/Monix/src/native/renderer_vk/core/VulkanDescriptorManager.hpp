@@ -124,7 +124,7 @@ public:
         return set;
     }
 
-    void freeSet(VkDevice device, VkDescriptorSet set) {
+    void freeSet(VkDevice, VkDescriptorSet set) {
         std::lock_guard lock(mtx_);
         auto it = sets_.find(reinterpret_cast<uint64_t>(set));
         if (it != sets_.end() && it->second.inUse) {

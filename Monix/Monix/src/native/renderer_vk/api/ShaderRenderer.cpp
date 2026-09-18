@@ -1,5 +1,6 @@
 #include "ShaderRenderer.hpp"
 
+#include "vulkan_renderer.h"
 #include "../compiler/SlangCompiler.hpp"
 #include "../debug/ReflectionDump.hpp"
 #include "../debug/RenderGraphDump.hpp"

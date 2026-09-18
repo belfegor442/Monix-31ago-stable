@@ -78,14 +78,14 @@ public:
         return op.id;
     }
 
-    void onSubmitted(uint32_t id) {
+    void onSubmitted(uint32_t) {
         std::lock_guard lock(mtx_);
         activeOps_ = (activeOps_ > 0) ? activeOps_ - 1 : 0;
         stats_.activeOps = activeOps_;
         stats_.completedOps++;
     }
 
-    void onFailed(uint32_t id) {
+    void onFailed(uint32_t) {
         std::lock_guard lock(mtx_);
         activeOps_ = (activeOps_ > 0) ? activeOps_ - 1 : 0;
         stats_.activeOps = activeOps_;

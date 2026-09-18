@@ -1,14 +1,14 @@
 #pragma once
 
-#include "../shader_runtime/core/ShaderLanguage.hpp"
-#include "../shader_runtime/core/SemanticUniforms.hpp"
-#include "../shader_runtime/adapters/GlslAdapter.hpp"
-#include "../shader_runtime/adapters/SlangAdapter.hpp"
-#include "../shader_runtime/adapters/IShaderLanguageAdapter.hpp"
-#include "../shader_runtime/core/ShaderModule.hpp"
-#include "../shader_runtime/core/ShaderDiagnostics.hpp"
-#include "../compiler/SlangCompiler.hpp"
-#include "../shader_runtime/ShaderRuntime.hpp"
+#include "../core/ShaderLanguage.hpp"
+#include "../core/SemanticUniforms.hpp"
+#include "../adapters/GlslAdapter.hpp"
+#include "../adapters/SlangAdapter.hpp"
+#include "../adapters/IShaderLanguageAdapter.hpp"
+#include "../core/ShaderModule.hpp"
+#include "../core/ShaderDiagnostics.hpp"
+#include "../../compiler/SlangCompiler.hpp"
+#include "../ShaderRuntime.hpp"
 
 #include <cassert>
 #include <cstdio>

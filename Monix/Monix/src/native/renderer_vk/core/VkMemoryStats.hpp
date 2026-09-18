@@ -15,7 +15,7 @@ struct MemoryAlloc {
 
 class VkMemoryStats {
 public:
-    void onAllocate(VkDeviceMemory mem, VkDeviceSize size, uint32_t typeIndex) {
+    void onAllocate(VkDeviceMemory, VkDeviceSize size, uint32_t typeIndex) {
         std::lock_guard lock(mtx_);
         totalBytes_ += size;
         totalAllocs_++;
@@ -23,7 +23,7 @@ public:
         perType_[typeIndex].count++;
     }
 
-    void onFree(VkDeviceMemory mem, VkDeviceSize size, uint32_t typeIndex) {
+    void onFree(VkDeviceMemory, VkDeviceSize size, uint32_t typeIndex) {
         std::lock_guard lock(mtx_);
         if (totalBytes_ >= size) totalBytes_ -= size;
         else totalBytes_ = 0;

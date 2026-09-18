@@ -30,7 +30,7 @@ enum class ShutdownPhase : uint8_t {
     Complete
 };
 
-static const char* ShutdownPhaseName(ShutdownPhase p) {
+[[maybe_unused]] static const char* ShutdownPhaseName(ShutdownPhase p) {
     switch (p) {
         case ShutdownPhase::Running: return "Running";
         case ShutdownPhase::Quiesce: return "Quiesce";

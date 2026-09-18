@@ -42,7 +42,7 @@ bool ShaderWorkspaceConfig::isValid() const {
     return true;
 }
 
-static std::string trimString(const std::string& s) {
+[[maybe_unused]] static std::string trimString(const std::string& s) {
     size_t start = s.find_first_not_of(" \t\r\n\"");
     if (start == std::string::npos) return "";
     size_t end = s.find_last_not_of(" \t\r\n\"");

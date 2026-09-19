@@ -4399,10 +4399,17 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     if (snapshot.pingRttMs < 0 && prev.pingRttMs >= 0) {
-      headline = L"Gateway unreachable detected.";
-      insight = L"ICMP probe to default gateway failed.";
-      diagnostics.push_back(L"Gateway probe failed (was " + std::to_wstring(prev.pingRttMs) + L"ms).");
-      risk += 16;
+      if (prev.tcpResets > snapshot.tcpResets) {
+        headline = L"Packet loss spike detected.";
+        insight = L"ICMP probe failed while TCP resets increased.";
+        diagnostics.push_back(L"Packet loss: ICMP failed, resets up.");
+        risk += 16;
+      } else {
+        headline = L"Gateway unreachable detected.";
+        insight = L"ICMP probe to default gateway failed.";
+        diagnostics.push_back(L"Gateway probe failed (was " + std::to_wstring(prev.pingRttMs) + L"ms).");
+        risk += 16;
+      }
     }
 
     if (snapshot.dnsResolutionOk == 0 && prev.dnsResolutionOk == 1) {
@@ -4418,15 +4425,6 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
         insight = L"DNS resolution time increased significantly.";
          diagnostics.push_back(L"DNS spike: " + std::to_wstring(prev.dnsResolutionMs) + L"ms -> " + std::to_wstring(snapshot.dnsResolutionMs) + L"ms");
         risk += 10;
-      }
-    }
-
-    if (snapshot.pingRttMs < 0 && prev.pingRttMs >= 0) {
-      if (prev.tcpResets > snapshot.tcpResets) {
-        headline = L"Packet loss spike detected.";
-        insight = L"ICMP probe failed while TCP resets increased.";
-        diagnostics.push_back(L"Packet loss: ICMP failed, resets up.");
-        risk += 14;
       }
     }
 
@@ -5145,7 +5143,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 21. Kernel panic precursor (multiple high-risk indicators)
-    if (snapshot.cpuPct >= 98.0 && snapshot.ramUsedBytes > snapshot.ramTotalBytes * 95 / 100 && snapshot.diskQueueLength >= 4.0) {
+    if (snapshot.cpuPct >= 98.0 && snapshot.ramTotalBytes > 0 && snapshot.ramUsedBytes > snapshot.ramTotalBytes * 95 / 100 && snapshot.diskQueueLength >= 4.0) {
       headline = L"Kernel panic precursor detected.";
       insight = L"System is critically overloaded: max CPU, exhausted RAM, and deep disk queue.";
       diagnostics.push_back(L"Panic precursor: CPU " + std::to_wstring((int)snapshot.cpuPct) + L"%, RAM " + FormatPercent(snapshot.ramUsedBytes * 100.0 / snapshot.ramTotalBytes) + L", DQ " + std::to_wstring(snapshot.diskQueueLength));
@@ -5841,7 +5839,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     }
 
     // 25. Airflow obstruction indicator
-    if (snapshot.cpuCoreTempC > 70.0 && snapshot.fanSpeeds.size() == prevFanSpeeds_.size()) {
+    if (snapshot.cpuCoreTempC > 70.0 && !snapshot.fanSpeeds.empty() && snapshot.fanSpeeds.size() == prevFanSpeeds_.size()) {
       bool allFansMax = true;
       for (size_t i = 0; i < snapshot.fanSpeeds.size(); ++i) {
         int maxFan = 0;
@@ -6068,7 +6066,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     if (prev.fsSystem32FileCount > snapshot.fsSystem32FileCount + 10) {
       headline = L"File deletion event in System32.";
       insight = L"System32 file count decreased by over 10 files.";
-      diagnostics.push_back(L"System32: " + std::to_wstring(snapshot.fsSystem32FileCount - prev.fsSystem32FileCount) + L" files.");
+      diagnostics.push_back(L"System32: " + std::to_wstring(prev.fsSystem32FileCount - snapshot.fsSystem32FileCount) + L" files deleted.");
       risk += 12;
     }
 
@@ -6104,7 +6102,7 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
     if (prev.fsProgramFilesCount > snapshot.fsProgramFilesCount + 20) {
       headline = L"File truncation/removal in Program Files.";
       insight = L"Program Files directory count decreased by over 20.";
-      diagnostics.push_back(L"Program Files: " + std::to_wstring(snapshot.fsProgramFilesCount - prev.fsProgramFilesCount) + L".");
+      diagnostics.push_back(L"Program Files: " + std::to_wstring(prev.fsProgramFilesCount - snapshot.fsProgramFilesCount) + L" files removed.");
       risk += 10;
     }
 
@@ -7871,6 +7869,7 @@ bool MonixApp::HandleSettingsClick(const RECT& clientRect, POINT point) {
             std::error_code ec;
             std::filesystem::create_directories(dest.parent_path(), ec);
             std::filesystem::copy_file(src, dest, std::filesystem::copy_options::overwrite_existing, ec);
+            if (ec) return true;
             if (shaderLibrary_) {
               shaderLibrary_->rescan();
               if (shaderBrowserPanel_) {
@@ -7890,7 +7889,7 @@ bool MonixApp::HandleSettingsClick(const RECT& clientRect, POINT point) {
               if (resp == IDYES) {
                 std::error_code ec;
                 std::filesystem::remove(entry->path, ec);
-                if (shaderLibrary_) shaderLibrary_->rescan();
+                if (!ec && shaderLibrary_) shaderLibrary_->rescan();
                 state_.shaderBrowser.selectedShaderIndex = -1;
               }
             }
@@ -7998,7 +7997,7 @@ bool MonixApp::HandleSettingsKey(WPARAM key) {
           if (resp == IDYES) {
             std::error_code ec;
             std::filesystem::remove(entry->path, ec);
-            if (shaderLibrary_) shaderLibrary_->rescan();
+            if (!ec && shaderLibrary_) shaderLibrary_->rescan();
             state_.shaderBrowser.selectedShaderIndex = -1;
           }
         }
@@ -8267,8 +8266,7 @@ void MonixApp::ExecuteTaskMenuAction(int itemIndex) {
       SetToast(L"Immediate refresh requested");
       break;
     case 8: {
-      std::wstring cmd = L"/select,\"" + process.name + L"\"";
-      ShellExecuteW(nullptr, L"open", L"explorer.exe", cmd.c_str(), nullptr, SW_SHOW);
+      ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr, SW_SHOW);
       SetToast(L"Opening in Explorer");
       break;
     }
@@ -8957,9 +8955,9 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_TIMER: {
       RECT client {};
       GetClientRect(hwnd, &client);
-      ComputeViewport(client);
       {
         std::lock_guard<std::mutex> lock(stateMutex_);
+        ComputeViewport(client);
         TickAnimations(state_.viewport_);
       }
       InvalidateRect(hwnd, nullptr, FALSE);
@@ -9050,6 +9048,7 @@ void MonixApp::DrawSparkline(HDC dc, const RECT& rect, const std::vector<double>
   }
 
   HPEN pen = CreatePen(PS_SOLID, 2, ResolveColor(color));
+  if (!pen) return;
   HGDIOBJ oldPen = SelectObject(dc, pen);
   const int width = std::max(1L, rect.right - rect.left - 10);
   const int height = std::max(1L, rect.bottom - rect.top - 10);
@@ -9206,6 +9205,7 @@ void MonixApp::DrawClickDebug(HDC dc, const RECT& clientRect) {
 
   const int cw = clientRect.right - clientRect.left;
   const int ch = clientRect.bottom - clientRect.top;
+  if (cw <= 0 || ch <= 0) return;
 
   double scale = 4.0 * ch / (3.0 * cw);
   int visW = static_cast<int>(cw * scale + 0.5);
@@ -9216,13 +9216,15 @@ void MonixApp::DrawClickDebug(HDC dc, const RECT& clientRect) {
   int cx = clientRect.left + cw / 2;
   int cy = clientRect.top + ch / 2;
   HPEN crossPen = CreatePen(PS_DOT, 1, RGB(100, 100, 100));
-  HGDIOBJ oldCrossPen = SelectObject(dc, crossPen);
-  MoveToEx(dc, cx - 20, cy, nullptr);
-  LineTo(dc, cx + 20, cy);
-  MoveToEx(dc, cx, cy - 20, nullptr);
-  LineTo(dc, cx, cy + 20);
-  SelectObject(dc, oldCrossPen);
-  DeleteObject(crossPen);
+  if (crossPen) {
+    HGDIOBJ oldCrossPen = SelectObject(dc, crossPen);
+    MoveToEx(dc, cx - 20, cy, nullptr);
+    LineTo(dc, cx + 20, cy);
+    MoveToEx(dc, cx, cy - 20, nullptr);
+    LineTo(dc, cx, cy + 20);
+    SelectObject(dc, oldCrossPen);
+    DeleteObject(crossPen);
+  }
 
   POINT cursorPt {};
   GetCursorPos(&cursorPt);
@@ -9230,23 +9232,25 @@ void MonixApp::DrawClickDebug(HDC dc, const RECT& clientRect) {
   POINT cursorBmp = MapToViewport(cursorPt);
 
   HPEN curPen = CreatePen(PS_SOLID, 1, RGB(200, 200, 200));
-  HGDIOBJ oldCurPen = SelectObject(dc, curPen);
-  int cr = 8;
-  Ellipse(dc, cursorBmp.x - cr, cursorBmp.y - cr, cursorBmp.x + cr, cursorBmp.y + cr);
-  SelectObject(dc, oldCurPen);
-  DeleteObject(curPen);
+  if (curPen) {
+    HGDIOBJ oldCurPen = SelectObject(dc, curPen);
+    int cr = 8;
+    Ellipse(dc, cursorBmp.x - cr, cursorBmp.y - cr, cursorBmp.x + cr, cursorBmp.y + cr);
+    SelectObject(dc, oldCurPen);
+    DeleteObject(curPen);
+  }
 
   if (state_.clickDebugMs > 0 && GetTickCount64() - state_.clickDebugMs < 5000) {
     HPEN hitPen = CreatePen(PS_SOLID, 3, RGB(255, 255, 255));
-    HGDIOBJ oldHitPen = SelectObject(dc, hitPen);
     HBRUSH hitBrush = CreateSolidBrush(RGB(255, 255, 255));
-    HGDIOBJ oldBrush = SelectObject(dc, hitBrush);
-    int r = 6;
-    Ellipse(dc, state_.clickDebugBmp.x - r, state_.clickDebugBmp.y - r, state_.clickDebugBmp.x + r, state_.clickDebugBmp.y + r);
-    SelectObject(dc, oldHitPen);
-    DeleteObject(hitPen);
-    SelectObject(dc, oldBrush);
-    DeleteObject(hitBrush);
+    if (hitPen || hitBrush) {
+      HGDIOBJ oldHitPen = hitPen ? SelectObject(dc, hitPen) : nullptr;
+      HGDIOBJ oldBrush = hitBrush ? SelectObject(dc, hitBrush) : nullptr;
+      int r = 6;
+      Ellipse(dc, state_.clickDebugBmp.x - r, state_.clickDebugBmp.y - r, state_.clickDebugBmp.x + r, state_.clickDebugBmp.y + r);
+      if (hitPen) { SelectObject(dc, oldHitPen); DeleteObject(hitPen); }
+      if (hitBrush) { SelectObject(dc, oldBrush); DeleteObject(hitBrush); }
+    }
   }
 
   HFONT oldFont = static_cast<HFONT>(SelectObject(dc, smallFont_.get()));
@@ -9654,6 +9658,7 @@ void MonixApp::DrawLogSidebar(HDC dc, const RECT& sidebarRect) {
   auto drawOverlay = [&](HDC dc, const RECT& rect, const std::vector<double>& values, ColorRole color) {
     if (values.size() < 2) return;
     HPEN pen = CreatePen(PS_SOLID, 2, ResolveColor(color));
+    if (!pen) return;
     HGDIOBJ oldPen = SelectObject(dc, pen);
     const int width = std::max(1, static_cast<int>(rect.right - rect.left - 10));
     const int height = std::max(1, static_cast<int>(rect.bottom - rect.top - 10));
@@ -9679,6 +9684,7 @@ void MonixApp::DrawLogSidebar(HDC dc, const RECT& sidebarRect) {
   const int dotSpacing = (legendRect.right - legendRect.left) / 5;
   auto drawDot = [&](int x, const std::wstring& label, ColorRole c) {
     HBRUSH br = CreateSolidBrush(ResolveColor(c));
+    if (!br) return;
     RECT dot = { x, legendRect.top + 4, x + 8, legendRect.bottom - 4 };
     FillRect(dc, &dot, br);
     DeleteObject(br);
@@ -10087,7 +10093,7 @@ void MonixApp::DrawNetworkView(HDC dc, const RECT& clientRect) {
     const auto& flow = state_.snapshot.flows[i];
     DrawTextLine(dc, row.left + 10, row.top + 6, 200, flow.name, ColorRole::White, smallFont_.get());
     DrawTextLine(dc, row.left + 230, row.top + 6, 110, std::to_wstring(flow.activeConnections), ColorRole::Network, smallFont_.get());
-    DrawTextLine(dc, row.left + 360, row.top + 6, row.right - row.left - 490, flow.remote, ColorRole::Dim, smallFont_.get());
+    DrawTextLine(dc, row.left + 360, row.top + 6, static_cast<int>(std::max(0L, row.right - row.left - 490)), flow.remote, ColorRole::Dim, smallFont_.get());
     DrawTextLine(dc, row.right - 104, row.top + 6, 90, flow.state, flow.state == L"ACTIVE" ? ColorRole::Success : ColorRole::Dim, smallFont_.get());
     y += rowHeight;
   }

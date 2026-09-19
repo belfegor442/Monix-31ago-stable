@@ -75,7 +75,9 @@ bool VulkanRenderer::enableValidation() {
 // ============================================================================
 void VulkanRenderer::addValidationMessage(ValidationMessage msg) {
     std::lock_guard<std::mutex> lock(validationMutex_);
-    validationMessages_.push_back(std::move(msg));
+    if (validationMessages_.size() < 5000) {
+        validationMessages_.push_back(std::move(msg));
+    }
 }
 
 // ============================================================================
@@ -229,8 +231,9 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
 // shutdown
 // ============================================================================
 void VulkanRenderer::shutdown() {
+    if (!initialized_ && !device_) return;
 
-    if (device_) {
+    if (device_ && vk.deviceWaitIdle) {
         vk.deviceWaitIdle(device_);
     }
 
@@ -520,7 +523,7 @@ bool VulkanRenderer::pickPhysicalDevice() {
 
     VkPhysicalDeviceProperties props{};
     vk.getPhysicalDeviceProperties(physDev_, &props);
-    char buf[256];
+    char buf[512];
     sprintf_s(buf, "[VK] Using GPU: %s\n", props.deviceName);
     OutputDebugStringA(buf);
 
@@ -618,6 +621,10 @@ bool VulkanRenderer::createSwapchain(uint32_t width, uint32_t height) {
 
     uint32_t formatCount = 0;
     vk.getPhysicalDeviceSurfaceFormatsKHR(physDev_, surface_, &formatCount, nullptr);
+    if (formatCount == 0) {
+        OutputDebugStringA("[VK] No surface formats available\n");
+        return false;
+    }
     std::vector<VkSurfaceFormatKHR> formats(formatCount);
     vk.getPhysicalDeviceSurfaceFormatsKHR(physDev_, surface_, &formatCount, formats.data());
 
@@ -787,6 +794,11 @@ bool VulkanRenderer::createSyncObjects() {
             vk.createSemaphore(device_, &semInfo, nullptr, &renderFinishedSem_[i]) != VK_SUCCESS ||
             vk.createFence(device_, &fenceInfo, nullptr, &inFlightFences_[i]) != VK_SUCCESS) {
             OutputDebugStringA("[VK] Failed to create sync objects\n");
+            for (uint32_t j = 0; j <= i; j++) {
+                if (imageAvailableSem_[j]) { vk.destroySemaphore(device_, imageAvailableSem_[j], nullptr); imageAvailableSem_[j] = VK_NULL_HANDLE; }
+                if (renderFinishedSem_[j]) { vk.destroySemaphore(device_, renderFinishedSem_[j], nullptr); renderFinishedSem_[j] = VK_NULL_HANDLE; }
+                if (inFlightFences_[j]) { vk.destroyFence(device_, inFlightFences_[j], nullptr); inFlightFences_[j] = VK_NULL_HANDLE; }
+            }
             return false;
         }
     }
@@ -885,8 +897,10 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
 
     // Wait for previous frame (1 second timeout to avoid blocking message loop)
     VkResult fenceResult = vk.waitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
-    if (fenceResult == VK_TIMEOUT) {
-        OutputDebugStringA("[VK] beginFrame: fence wait timeout, skipping frame\n");
+    if (fenceResult != VK_SUCCESS) {
+        char buf[128];
+        sprintf_s(buf, "[VK] beginFrame: waitForFences failed: VkResult=%d\n", (int)fenceResult);
+        OutputDebugStringA(buf);
         return false;
     }
     VkResult resetResult = vk.resetFences(device_, 1, &inFlightFences_[currentFrame_]);
@@ -1008,7 +1022,7 @@ uint32_t VulkanRenderer::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFla
     vk.getPhysicalDeviceMemoryProperties(physDev_, &memProps);
 
     for (uint32_t i = 0; i < memProps.memoryTypeCount; i++) {
-        if ((typeFilter & (1 << i)) && (memProps.memoryTypes[i].propertyFlags & props) == props) {
+        if ((typeFilter & (1u << i)) && (memProps.memoryTypes[i].propertyFlags & props) == props) {
             return i;
         }
     }
@@ -1049,12 +1063,21 @@ bool VulkanRenderer::transitionImageLayoutImmediate(VkImage img, VkImageLayout o
     allocInfo.commandBufferCount = 1;
 
     VkCommandBuffer cmd;
-    vk.allocateCommandBuffers(device_, &allocInfo, &cmd);
+    VkResult allocResult = vk.allocateCommandBuffers(device_, &allocInfo, &cmd);
+    if (allocResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] transitionImageLayoutImmediate: Failed to allocate command buffer\n");
+        return false;
+    }
 
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vk.beginCommandBuffer(cmd, &beginInfo);
+    VkResult beginResult = vk.beginCommandBuffer(cmd, &beginInfo);
+    if (beginResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] transitionImageLayoutImmediate: Failed to begin command buffer\n");
+        vk.freeCommandBuffers(device_, cmdPool_, 1, &cmd);
+        return false;
+    }
 
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -1106,14 +1129,24 @@ bool VulkanRenderer::transitionImageLayoutImmediate(VkImage img, VkImageLayout o
     vk.cmdPipelineBarrier(cmd, srcStage, dstStage, 0,
         0, nullptr, 0, nullptr, 1, &barrier);
 
-    vk.endCommandBuffer(cmd);
+    VkResult endResult = vk.endCommandBuffer(cmd);
+    if (endResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] transitionImageLayoutImmediate: Failed to end command buffer\n");
+        vk.freeCommandBuffers(device_, cmdPool_, 1, &cmd);
+        return false;
+    }
 
     VkSubmitInfo submitInfo{};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &cmd;
 
-    vk.queueSubmit(graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    VkResult submitResult = vk.queueSubmit(graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    if (submitResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] transitionImageLayoutImmediate: Failed to submit\n");
+        vk.freeCommandBuffers(device_, cmdPool_, 1, &cmd);
+        return false;
+    }
     vk.queueWaitIdle(graphicsQueue_);
 
     vk.freeCommandBuffers(device_, cmdPool_, 1, &cmd);
@@ -1334,7 +1367,10 @@ VkDescriptorSetLayout VulkanRenderer::createDescriptorSetLayout(
     layoutInfo.pBindings = bindings.data();
 
     VkDescriptorSetLayout layout = VK_NULL_HANDLE;
-    vk.createDescriptorSetLayout(device_, &layoutInfo, nullptr, &layout);
+    VkResult result = vk.createDescriptorSetLayout(device_, &layoutInfo, nullptr, &layout);
+    if (result != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to create descriptor set layout\n");
+    }
     return layout;
 }
 
@@ -1356,7 +1392,10 @@ VkDescriptorSet VulkanRenderer::allocateDescriptorSet(VkDescriptorSetLayout layo
     allocInfo.pSetLayouts = &layout;
 
     VkDescriptorSet set = VK_NULL_HANDLE;
-    vk.allocateDescriptorSets(device_, &allocInfo, &set);
+    VkResult result = vk.allocateDescriptorSets(device_, &allocInfo, &set);
+    if (result != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to allocate descriptor set\n");
+    }
     return set;
 }
 
@@ -1419,7 +1458,10 @@ VkPipelineLayout VulkanRenderer::createPipelineLayout(
     layoutInfo.pPushConstantRanges = pushRanges.data();
 
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    vk.createPipelineLayout(device_, &layoutInfo, nullptr, &layout);
+    VkResult result = vk.createPipelineLayout(device_, &layoutInfo, nullptr, &layout);
+    if (result != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to create pipeline layout\n");
+    }
     return layout;
 }
 
@@ -1602,18 +1644,24 @@ VkShaderModule VulkanRenderer::createShaderModule(std::span<const uint32_t> spir
     VkShaderModuleCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     createInfo.codeSize = spirv.size() * sizeof(uint32_t);
-    createInfo.pCode = spirv.data();
 
-    // Heap-allocate shared state so detached thread never references stack locals
+    // Copy SPIR-V data to heap so the thread doesn't reference stack/span data
+    auto spirvCopy = std::make_shared<std::vector<uint32_t>>(spirv.begin(), spirv.end());
+    createInfo.pCode = spirvCopy->data();
+
+    // Capture values by copy (NOT `this`) to avoid use-after-free if renderer is destroyed
+    auto createFunc = vk.createShaderModule;
+    VkDevice dev = device_;
+
     auto sharedResult = std::make_shared<std::atomic<VkResult>>(VK_ERROR_UNKNOWN);
     auto sharedMod = std::make_shared<std::atomic<VkShaderModule>>(VK_NULL_HANDLE);
     auto sharedDone = std::make_shared<std::atomic<bool>>(false);
 
-    // Run vkCreateShaderModule on a background thread with timeout
-    // Known driver bug: some drivers hang in vkCreateShaderModule with large SPIR-V
-    std::thread worker([this, createInfo, sharedResult, sharedMod, sharedDone]() {
+    pendingShaderThreads_.fetch_add(1, std::memory_order_acq_rel);
+
+    std::thread worker([createFunc, dev, createInfo, sharedResult, sharedMod, sharedDone, spirvCopy]() {
         VkShaderModule mod = VK_NULL_HANDLE;
-        VkResult r = vk.createShaderModule(device_, &createInfo, nullptr, &mod);
+        VkResult r = createFunc(dev, &createInfo, nullptr, &mod);
         sharedMod->store(mod, std::memory_order_release);
         sharedResult->store(r, std::memory_order_release);
         sharedDone->store(true, std::memory_order_release);
@@ -1629,12 +1677,15 @@ VkShaderModule VulkanRenderer::createShaderModule(std::span<const uint32_t> spir
             sprintf_s(buf, "[VK] createShaderModule: TIMEOUT after %d ms (driver hang on %zu words)\n",
                 kTimeoutMs, spirv.size());
             OutputDebugStringA(buf);
+            // Detach — thread is self-contained (no `this` capture), safe to outlive renderer
             worker.detach();
+            pendingShaderThreads_.fetch_sub(1, std::memory_order_acq_rel);
             return VK_NULL_HANDLE;
         }
         Sleep(10);
     }
     worker.join();
+    pendingShaderThreads_.fetch_sub(1, std::memory_order_acq_rel);
 
     VkResult createResult = sharedResult->load(std::memory_order_acquire);
     VkShaderModule mod = sharedMod->load(std::memory_order_acquire);
@@ -1853,11 +1904,14 @@ bool VulkanRenderer::uploadTextureToImage(const void* bgraPixels, uint32_t w, ui
     cmdCopyBufferToImage(uploadStaging_, uploadImage_, w, h);
 
     if (blitToSwapchain) {
+        VkImage swapImg = currentSwapchainImage();
+        if (!swapImg) return false;
+
         // Transition upload image to TRANSFER_SRC for blit
         cmdTransitionLayout(uploadImage_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
         // Transition swapchain to TRANSFER_DST
-        cmdTransitionImage(currentSwapchainImage(),
+        cmdTransitionImage(swapImg,
             VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
         // Blit upload image → swapchain (flip Y: GDI DIBSection is bottom-up, Vulkan is top-down)
@@ -1874,11 +1928,11 @@ bool VulkanRenderer::uploadTextureToImage(const void* bgraPixels, uint32_t w, ui
 
         vk.cmdBlitImage(cmdBuffers_[currentFrame_],
             uploadImage_.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-            currentSwapchainImage(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            swapImg, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
             1, &region, VK_FILTER_LINEAR);
 
         // Transition swapchain to present
-        cmdTransitionImage(currentSwapchainImage(),
+        cmdTransitionImage(swapImg,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     } else {
         // Leave uploadImage_ in SHADER_READ_ONLY for preset rendering
@@ -2109,7 +2163,7 @@ void VulkanRenderer::requestScreenshot(uint32_t w, uint32_t h) {
     screenshot_.pending = true;
     screenshot_.width = w;
     screenshot_.height = h;
-    screenshot_.pixels.resize(w * h * 4);
+    screenshot_.pixels.resize(static_cast<size_t>(w) * h * 4);
     screenshotCopied_ = false;
 }
 
@@ -2146,17 +2200,20 @@ void VulkanRenderer::executeScreenshotCopy(uint32_t w, uint32_t h) {
     if (!screenshotStagingCreated_ || !screenshotStaging_.buffer) return;
     if (screenshotCopied_) return;
 
+    VkImage swapImg = currentSwapchainImage();
+    if (!swapImg) return;
+
     // Transition swapchain from COLOR_ATTACHMENT to TRANSFER_SRC
-    cmdTransitionImage(currentSwapchainImage(),
+    cmdTransitionImage(swapImg,
         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 
     // Copy image to staging buffer
     VkImageResource swapchainRes{};
-    swapchainRes.image = currentSwapchainImage();
+    swapchainRes.image = swapImg;
     cmdCopyImageToBuffer(swapchainRes, screenshotStaging_, w, h);
 
     // Transition swapchain from TRANSFER_SRC directly to PRESENT_SRC
-    cmdTransitionImage(currentSwapchainImage(),
+    cmdTransitionImage(swapImg,
         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 
     screenshotCopied_ = true;
@@ -2317,6 +2374,11 @@ bool VulkanRenderer::loadPreset(
     preset_.outputHeight = height;
 
     size_t passCount = vertSpvs.size();
+    if (passCount == 0 || fragSpvs.size() < passCount ||
+        samplerCounts.size() < passCount || pushSizes.size() < passCount) {
+        OutputDebugStringA("[VK] loadPreset: vector size mismatch\n");
+        return false;
+    }
     preset_.passes.resize(passCount);
 
     FILE* logf = nullptr;
@@ -2483,6 +2545,10 @@ bool VulkanRenderer::loadPresetReflection(
     preset_.outputHeight = height;
 
     size_t passCount = vertSpvs.size();
+    if (passCount == 0 || fragSpvs.size() < passCount || pushSizes.size() < passCount) {
+        OutputDebugStringA("[VK] loadPresetReflection: vector size mismatch\n");
+        return false;
+    }
     preset_.passes.resize(passCount);
 
     FILE* logf = nullptr;
@@ -2782,8 +2848,10 @@ bool VulkanRenderer::renderPreset(uint32_t width, uint32_t height) {
                 }
 
                 if (imageView) {
-                    updateDescriptorSetTexture(pass.descriptorSet, binding,
-                        imageView, preset_.samplers[0].sampler);
+                    if (!preset_.samplers.empty()) {
+                        updateDescriptorSetTexture(pass.descriptorSet, binding,
+                            imageView, preset_.samplers[0].sampler);
+                    }
                 }
             }
         }
@@ -2817,13 +2885,13 @@ bool VulkanRenderer::renderPreset(uint32_t width, uint32_t height) {
         // OutputSize = (width, height, 1/width, 1/height)
         ubo.outputSize[0] = static_cast<float>(rtW);
         ubo.outputSize[1] = static_cast<float>(rtH);
-        ubo.outputSize[2] = 1.0f / static_cast<float>(rtW);
-        ubo.outputSize[3] = 1.0f / static_cast<float>(rtH);
+        ubo.outputSize[2] = (rtW > 0) ? 1.0f / static_cast<float>(rtW) : 0.0f;
+        ubo.outputSize[3] = (rtH > 0) ? 1.0f / static_cast<float>(rtH) : 0.0f;
         // OriginalSize = (original_width, original_height, 1/orig_w, 1/orig_h)
         ubo.originalSize[0] = static_cast<float>(width);
         ubo.originalSize[1] = static_cast<float>(height);
-        ubo.originalSize[2] = 1.0f / static_cast<float>(width);
-        ubo.originalSize[3] = 1.0f / static_cast<float>(height);
+        ubo.originalSize[2] = (width > 0) ? 1.0f / static_cast<float>(width) : 0.0f;
+        ubo.originalSize[3] = (height > 0) ? 1.0f / static_cast<float>(height) : 0.0f;
         // SourceSize = input texture dimensions
         // Pass 0: source = uploadImage_ (original UI texture)
         // Pass 1: source = pass[0].renderTarget
@@ -2840,8 +2908,8 @@ bool VulkanRenderer::renderPreset(uint32_t width, uint32_t height) {
         }
         ubo.sourceSize[0] = srcW;
         ubo.sourceSize[1] = srcH;
-        ubo.sourceSize[2] = 1.0f / srcW;
-        ubo.sourceSize[3] = 1.0f / srcH;
+        ubo.sourceSize[2] = (srcW > 0.0f) ? 1.0f / srcW : 0.0f;
+        ubo.sourceSize[3] = (srcH > 0.0f) ? 1.0f / srcH : 0.0f;
 
         // Upload UBO to GPU buffer
         uploadBuffer(pass.uniformBuffer, &ubo, sizeof(ubo));

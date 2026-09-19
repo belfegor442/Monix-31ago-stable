@@ -40,7 +40,7 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
     }
     if (spirv[0] != 0x07230203) {
         char buf[128];
-        sprintf_s(buf, "[VK] createShaderModule: BAD magic 0x%08X (expected 0x07230203), size=%zu\n",
+        snprintf(buf, sizeof(buf), "[VK] createShaderModule: BAD magic 0x%08X (expected 0x07230203), size=%zu\n",
             spirv[0], spirv.size());
         OutputDebugStringA(buf);
         return VK_NULL_HANDLE;
@@ -59,7 +59,7 @@ VkShaderModule vk_pipe::createShaderModule(VkCtx& ctx, std::span<const uint32_t>
     VkResult createResult = pfn_vkCreateShaderModule(ctx.device(), &createInfo, nullptr, &mod);
 
     char buf[128];
-    sprintf_s(buf, "[VK] createShaderModule: result=%d, mod=%p\n", createResult, (void*)mod);
+    snprintf(buf, sizeof(buf), "[VK] createShaderModule: result=%d, mod=%p\n", createResult, (void*)mod);
     OutputDebugStringA(buf);
     return mod;
 }

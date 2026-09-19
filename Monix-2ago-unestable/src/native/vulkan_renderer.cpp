@@ -524,7 +524,7 @@ bool VulkanRenderer::pickPhysicalDevice() {
     VkPhysicalDeviceProperties props{};
     vk.getPhysicalDeviceProperties(physDev_, &props);
     char buf[512];
-    sprintf_s(buf, "[VK] Using GPU: %s\n", props.deviceName);
+    snprintf(buf, sizeof(buf), "[VK] Using GPU: %s\n", props.deviceName);
     OutputDebugStringA(buf);
 
     // Find queue families
@@ -881,7 +881,7 @@ bool VulkanRenderer::createQuadBuffer() {
     quadCreated_ = true;
 
     char dbg[128];
-    sprintf_s(dbg, "[VK] createQuadBuffer: BL tex=(%.1f,%.1f) TL tex=(%.1f,%.1f)\n",
+    snprintf(dbg, sizeof(dbg), "[VK] createQuadBuffer: BL tex=(%.1f,%.1f) TL tex=(%.1f,%.1f)\n",
         quadVerts[0].texCoord[0], quadVerts[0].texCoord[1],
         quadVerts[2].texCoord[0], quadVerts[2].texCoord[1]);
     OutputDebugStringA(dbg);
@@ -899,7 +899,7 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     VkResult fenceResult = vk.waitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
     if (fenceResult != VK_SUCCESS) {
         char buf[128];
-        sprintf_s(buf, "[VK] beginFrame: waitForFences failed: VkResult=%d\n", (int)fenceResult);
+        snprintf(buf, sizeof(buf), "[VK] beginFrame: waitForFences failed: VkResult=%d\n", (int)fenceResult);
         OutputDebugStringA(buf);
         return false;
     }
@@ -1636,7 +1636,7 @@ VkShaderModule VulkanRenderer::createShaderModule(std::span<const uint32_t> spir
     }
     if (spirv[0] != 0x07230203) {
         char buf[128];
-        sprintf_s(buf, "[VK] createShaderModule: BAD magic 0x%08X (expected 0x07230203), size=%zu\n",
+        snprintf(buf, sizeof(buf), "[VK] createShaderModule: BAD magic 0x%08X (expected 0x07230203), size=%zu\n",
             spirv[0], spirv.size());
         OutputDebugStringA(buf);
         return VK_NULL_HANDLE;
@@ -1674,7 +1674,7 @@ VkShaderModule VulkanRenderer::createShaderModule(std::span<const uint32_t> spir
         auto elapsed = std::chrono::steady_clock::now() - start;
         if (std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() >= kTimeoutMs) {
             char buf[256];
-            sprintf_s(buf, "[VK] createShaderModule: TIMEOUT after %d ms (driver hang on %zu words)\n",
+            snprintf(buf, sizeof(buf), "[VK] createShaderModule: TIMEOUT after %d ms (driver hang on %zu words)\n",
                 kTimeoutMs, spirv.size());
             OutputDebugStringA(buf);
             // Detach — thread is self-contained (no `this` capture), safe to outlive renderer
@@ -1691,7 +1691,7 @@ VkShaderModule VulkanRenderer::createShaderModule(std::span<const uint32_t> spir
     VkShaderModule mod = sharedMod->load(std::memory_order_acquire);
 
     char buf[128];
-    sprintf_s(buf, "[VK] createShaderModule: result=%d, mod=%p\n", createResult, (void*)mod);
+    snprintf(buf, sizeof(buf), "[VK] createShaderModule: result=%d, mod=%p\n", createResult, (void*)mod);
     OutputDebugStringA(buf);
     return mod;
 }
@@ -2149,7 +2149,7 @@ std::string VulkanRenderer::getVersion() const {
     VkPhysicalDeviceProperties props{};
     vk.getPhysicalDeviceProperties(physDev_, &props);
     char buf[128];
-    sprintf_s(buf, "Vulkan %d.%d.%d",
+    snprintf(buf, sizeof(buf), "Vulkan %d.%d.%d",
         VK_VERSION_MAJOR(props.apiVersion),
         VK_VERSION_MINOR(props.apiVersion),
         VK_VERSION_PATCH(props.apiVersion));
@@ -2762,7 +2762,7 @@ bool VulkanRenderer::renderPreset(uint32_t width, uint32_t height) {
     if (!sourceView) { OutputDebugStringA("[VK] renderPreset FAIL: sourceView null\n"); return false; }
 
     char buf[256];
-    sprintf_s(buf, "[VK] renderPreset: %zu passes, src=%dx%d\n", preset_.passes.size(), uploadImage_.width, uploadImage_.height);
+    snprintf(buf, sizeof(buf), "[VK] renderPreset: %zu passes, src=%dx%d\n", preset_.passes.size(), uploadImage_.width, uploadImage_.height);
     OutputDebugStringA(buf);
 
     for (size_t i = 0; i < preset_.passes.size(); i++) {

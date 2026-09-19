@@ -85,11 +85,11 @@ bool MonixApp::InitializeOpenGlBootstrap() {
 
     slogf("Starting ShaderRenderer init...");
     char pbuf[512];
-    sprintf_s(pbuf, "rootDir = %s", paths_.rootDir.string().c_str());
+    snprintf(pbuf, sizeof(pbuf), "rootDir = %s", paths_.rootDir.string().c_str());
     slogf(pbuf);
-    sprintf_s(pbuf, "slangcPath = %s", (paths_.rootDir / "tools" / "slangc.exe").string().c_str());
+    snprintf(pbuf, sizeof(pbuf), "slangcPath = %s", (paths_.rootDir / "tools" / "slangc.exe").string().c_str());
     slogf(pbuf);
-    sprintf_s(pbuf, "crtShaderFile = %s", paths_.crtShaderFile.string().c_str());
+    snprintf(pbuf, sizeof(pbuf), "crtShaderFile = %s", paths_.crtShaderFile.string().c_str());
     slogf(pbuf);
 
     bool isGlslp = (paths_.crtShaderFile.extension() == ".glslp");
@@ -142,12 +142,12 @@ bool MonixApp::InitializeOpenGlBootstrap() {
       const auto* compiled = openGl_.shaderRenderer->compiledPreset();
       if (compiled) {
         openGl_.presetLoaded = true;
-        sprintf_s(pbuf, "SUCCESS: %d passes, %d images, %d parameters",
+        snprintf(pbuf, sizeof(pbuf), "SUCCESS: %d passes, %d images, %d parameters",
           (int)compiled->passes.size(), (int)compiled->graph.images.size(),
           (int)compiled->graph.samplers.size());
         slogf(pbuf);
         for (size_t i = 0; i < compiled->passes.size(); i++) {
-          sprintf_s(pbuf, "  pass[%d]: %s (vertex=%zu bytes, fragment=%zu bytes, spirv_v=%zu, spirv_f=%zu)",
+          snprintf(pbuf, sizeof(pbuf), "  pass[%d]: %s (vertex=%zu bytes, fragment=%zu bytes, spirv_v=%zu, spirv_f=%zu)",
             (int)i, compiled->passes[i].preset.shaderPath.filename().string().c_str(),
             compiled->passes[i].vertex.source.size(),
             compiled->passes[i].fragment.source.size(),
@@ -324,7 +324,7 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     monix::renderer_vk::FrameContext fc{};
     auto status = openGl_.shaderRenderer->render(fc, srcFrame.pixels ? &srcFrame : nullptr);
     char buf[256];
-    sprintf_s(buf, "[MONIX] SHADER: ShaderRenderer::render %s\n", status.ok ? "OK" : "FAILED");
+    snprintf(buf, sizeof(buf), "[MONIX] SHADER: ShaderRenderer::render %s\n", status.ok ? "OK" : "FAILED");
     OutputDebugStringA(buf);
     if (!status.ok) {
       OutputDebugStringA(status.message.c_str());

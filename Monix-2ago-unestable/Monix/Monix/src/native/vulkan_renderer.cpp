@@ -327,7 +327,7 @@ void VulkanRenderer::shutdown() {
         int remaining = pendingShaderThreads_.load(std::memory_order_acquire);
         if (remaining > 0) {
             char buf[128];
-            sprintf_s(buf, "[VK] shutdown: %d shader threads still running after %d ms, proceeding anyway\n",
+            snprintf(buf, sizeof(buf), "[VK] shutdown: %d shader threads still running after %d ms, proceeding anyway\n",
                       remaining, kThreadWaitMs);
             OutputDebugStringA(buf);
         }
@@ -364,7 +364,7 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
             OutputDebugStringA("[VK] beginFrame: fence wait timeout, skipping frame\n");
         } else {
             char buf[128];
-            sprintf_s(buf, "[VK] beginFrame: WaitForFences failed: VkResult=%d\n", (int)fenceResult);
+            snprintf(buf, sizeof(buf), "[VK] beginFrame: WaitForFences failed: VkResult=%d\n", (int)fenceResult);
             OutputDebugStringA(buf);
         }
         return false;
@@ -394,7 +394,7 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     VkResult resetResult = pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
     if (resetResult != VK_SUCCESS) {
         char buf[128];
-        sprintf_s(buf, "[VK] beginFrame: ResetFences failed: VkResult=%d\n", (int)resetResult);
+        snprintf(buf, sizeof(buf), "[VK] beginFrame: ResetFences failed: VkResult=%d\n", (int)resetResult);
         OutputDebugStringA(buf);
     }
     frameActive_ = true;
@@ -427,7 +427,7 @@ void VulkanRenderer::endFrame() {
     VkResult endResult = pfn_vkEndCommandBuffer(cmdBuffers_[currentFrame_]);
     if (endResult != VK_SUCCESS) {
         char buf[128];
-        sprintf_s(buf, "[VK] endFrame: EndCommandBuffer failed: VkResult=%d\n", (int)endResult);
+        snprintf(buf, sizeof(buf), "[VK] endFrame: EndCommandBuffer failed: VkResult=%d\n", (int)endResult);
         OutputDebugStringA(buf);
     }
     frameActive_ = false;

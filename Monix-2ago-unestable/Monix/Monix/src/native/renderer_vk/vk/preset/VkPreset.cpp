@@ -351,7 +351,7 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
     if (!sourceView) { OutputDebugStringA("[VK] renderPreset FAIL: sourceView null\n"); return false; }
 
     char buf[256];
-    sprintf_s(buf, "[VK] renderPreset: %zu passes, src=%ux%u\n", r.preset_.passes.size(), r.uploadImage_.width, r.uploadImage_.height);
+    snprintf(buf, sizeof(buf), "[VK] renderPreset: %zu passes, src=%ux%u\n", r.preset_.passes.size(), r.uploadImage_.width, r.uploadImage_.height);
     OutputDebugStringA(buf);
 
     for (size_t i = 0; i < r.preset_.passes.size(); i++) {

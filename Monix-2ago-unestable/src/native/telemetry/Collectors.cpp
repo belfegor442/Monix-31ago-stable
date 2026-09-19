@@ -26,6 +26,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -122,12 +123,11 @@ uint64_t ComputeRouteTableHash() {
 typedef long (__stdcall *NtQuerySystemInformation_t)(ULONG, PVOID, ULONG, PULONG);
 NtQuerySystemInformation_t GetNtQuerySystemInfo() {
   static NtQuerySystemInformation_t fn = nullptr;
-  static bool resolved = false;
-  if (!resolved) {
-    resolved = true;
+  static std::once_flag flag;
+  std::call_once(flag, [] {
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (ntdll) fn = reinterpret_cast<NtQuerySystemInformation_t>(GetProcAddress(ntdll, "NtQuerySystemInformation"));
-  }
+  });
   return fn;
 }
 

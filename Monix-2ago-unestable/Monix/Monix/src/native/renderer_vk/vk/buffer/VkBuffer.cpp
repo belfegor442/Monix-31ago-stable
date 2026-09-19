@@ -96,7 +96,7 @@ bool vk_buf::createQuadBuffer(VkCtx& ctx) {
     r.quadCreated_ = true;
 
     char dbg[128];
-    sprintf_s(dbg, "[VK] createQuadBuffer: BL tex=(%.1f,%.1f) TL tex=(%.1f,%.1f)\n",
+    snprintf(dbg, sizeof(dbg), "[VK] createQuadBuffer: BL tex=(%.1f,%.1f) TL tex=(%.1f,%.1f)\n",
         quadVerts[0].texCoord[0], quadVerts[0].texCoord[1],
         quadVerts[2].texCoord[0], quadVerts[2].texCoord[1]);
     OutputDebugStringA(dbg);

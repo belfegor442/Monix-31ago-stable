@@ -106,7 +106,7 @@ bool vk_inst::pickPhysicalDevice(VkCtx& ctx) {
     VkPhysicalDeviceProperties props{};
     pfn_vkGetPhysicalDeviceProperties(r.physDev_, &props);
     char buf[512];
-    sprintf_s(buf, "[VK] Using GPU: %.240s\n", props.deviceName);
+    snprintf(buf, sizeof(buf), "[VK] Using GPU: %.240s\n", props.deviceName);
     OutputDebugStringA(buf);
 
     uint32_t queueFamilyCount = 0;
@@ -195,7 +195,7 @@ std::string vk_inst::getVersion(VkCtx& ctx) {
     VkPhysicalDeviceProperties props{};
     pfn_vkGetPhysicalDeviceProperties(r.physDev_, &props);
     char buf[128];
-    sprintf_s(buf, "Vulkan %d.%d.%d",
+    snprintf(buf, sizeof(buf), "Vulkan %d.%d.%d",
         VK_VERSION_MAJOR(props.apiVersion),
         VK_VERSION_MINOR(props.apiVersion),
         VK_VERSION_PATCH(props.apiVersion));

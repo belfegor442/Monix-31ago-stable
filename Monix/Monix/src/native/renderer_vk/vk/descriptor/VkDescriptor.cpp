@@ -96,6 +96,14 @@ void vk_desc::destroyDescriptorSetLayout(VkCtx& ctx, VkDescriptorSetLayout layou
 
 VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout layout) {
     auto& r = ctx.r;
+    if (layout == VK_NULL_HANDLE) {
+        OutputDebugStringA("[VK] allocateDescriptorSet: layout is VK_NULL_HANDLE\n");
+        return VK_NULL_HANDLE;
+    }
+    if (r.descPool_ == VK_NULL_HANDLE) {
+        OutputDebugStringA("[VK] allocateDescriptorSet: descPool_ is VK_NULL_HANDLE\n");
+        return VK_NULL_HANDLE;
+    }
     VkDescriptorSetAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     allocInfo.descriptorPool = r.descPool_;

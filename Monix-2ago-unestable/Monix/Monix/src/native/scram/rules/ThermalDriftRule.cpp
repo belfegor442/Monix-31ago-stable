@@ -3,19 +3,23 @@
 #include "../../telemetry/Snapshot.hpp"
 #include "../../core/TextUtils.hpp"
 
+#include <cmath>
+
 namespace monix {
 
 void ThermalDriftRule::Evaluate(const Snapshot& current,
                                 const Snapshot* previous,
                                 std::vector<ScramFinding>& findings) {
-  const bool cpuHot = current.cpuCoreTempC >= 78.0;
-  const bool gpuHot = current.gpuTempC >= 82.0;
-  const bool storageHot = current.storageTempC >= 56.0;
+  const bool cpuHot = !std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC >= 78.0;
+  const bool gpuHot = !std::isnan(current.gpuTempC) && current.gpuTempC >= 82.0;
+  const bool storageHot = !std::isnan(current.storageTempC) && current.storageTempC >= 56.0;
   const bool anyHot = cpuHot || gpuHot || storageHot;
 
   bool wasHot = false;
   if (previous) {
-    wasHot = (previous->cpuCoreTempC >= 78.0) || (previous->gpuTempC >= 82.0) || (previous->storageTempC >= 56.0);
+    wasHot = (!std::isnan(previous->cpuCoreTempC) && previous->cpuCoreTempC >= 78.0)
+          || (!std::isnan(previous->gpuTempC) && previous->gpuTempC >= 82.0)
+          || (!std::isnan(previous->storageTempC) && previous->storageTempC >= 56.0);
   }
 
   if (anyHot && !wasHot) {

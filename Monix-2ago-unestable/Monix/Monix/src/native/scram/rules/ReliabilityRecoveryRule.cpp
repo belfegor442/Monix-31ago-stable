@@ -161,7 +161,8 @@ void ReliabilityRecoveryRule::Evaluate(const Snapshot& current,
   }
 
   // 16. Retry storm
-  if (current.sehExceptionCount > prev.sehExceptionCount + 5 && prev.sehExceptionCount >= 0) {
+  if (current.sehExceptionCount > prev.sehExceptionCount
+      && (current.sehExceptionCount - prev.sehExceptionCount) > 5 && prev.sehExceptionCount >= 0) {
     findings.push_back({
       L"Retry storm detected.",
       L"Multiple SEH exceptions in rapid succession, indicating a failure loop.",
@@ -171,7 +172,8 @@ void ReliabilityRecoveryRule::Evaluate(const Snapshot& current,
   }
 
   // 17. Backoff escalation
-  if (current.timeoutExceeded > prev.timeoutExceeded + 3 && prev.timeoutExceeded >= 0) {
+  if (current.timeoutExceeded > prev.timeoutExceeded
+      && (current.timeoutExceeded - prev.timeoutExceeded) > 3 && prev.timeoutExceeded >= 0) {
     findings.push_back({
       L"Backoff escalation detected.",
       L"Multiple timeouts in sequence, indicating escalating delays.",

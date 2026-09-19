@@ -3,6 +3,7 @@
 #include "../../telemetry/Snapshot.hpp"
 
 #include <algorithm>
+#include <unordered_set>
 
 namespace monix {
 
@@ -50,12 +51,14 @@ void ProcessTriageRule::Evaluate(const Snapshot& current,
     }
   }
 
+  std::unordered_set<int> currentPids;
+  currentPids.reserve(current.processes.size());
+  for (const auto& p : current.processes) {
+    currentPids.insert(p.pid);
+  }
+
   for (auto it = reported_.begin(); it != reported_.end(); ) {
-    bool found = false;
-    for (const auto& p : current.processes) {
-      if (p.pid == it->first) { found = true; break; }
-    }
-    if (!found) {
+    if (currentPids.find(it->first) == currentPids.end()) {
       it = reported_.erase(it);
     } else {
       ++it;

@@ -285,6 +285,7 @@ public:
 
 private:
   void DetectAlerts(const NetworkSample& sample) {
+    static constexpr size_t kMaxAlerts = 500;
     if (sample.rttMs > 200.0) {
       NetworkAlert a;
       a.timestampNs = sample.timestampNs;
@@ -314,6 +315,9 @@ private:
       a.threshold = 5.0;
       a.severity = EventSeverity::Medium;
       alerts_.push_back(std::move(a));
+    }
+    while (alerts_.size() > kMaxAlerts) {
+      alerts_.erase(alerts_.begin());
     }
   }
 

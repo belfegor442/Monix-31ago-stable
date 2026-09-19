@@ -16,6 +16,7 @@
 #include <winsvc.h>
 
 #include <algorithm>
+#include <atomic>
 #include <set>
 #include <string>
 #include <vector>
@@ -872,8 +873,8 @@ EnvironmentBaseline EnvironmentCollector::CollectFullBaseline() {
     baseline.hostname = hostBuf;
   }
 
-  static std::uint64_t s_nextId = 1;
-  baseline.baselineId = s_nextId++;
+  static std::atomic<std::uint64_t> s_nextId{1};
+  baseline.baselineId = s_nextId.fetch_add(1, std::memory_order_relaxed);
 
   CollectFirmware(baseline.firmware);
   CollectSoftwareEnvironment(baseline.software);

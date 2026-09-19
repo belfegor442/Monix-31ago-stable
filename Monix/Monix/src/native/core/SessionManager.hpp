@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -173,12 +174,18 @@ public:
 
 private:
   static uint64_t MonotonicNs() {
-    static LARGE_INTEGER freq = {};
-    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
+    static std::atomic<LARGE_INTEGER> freq{};
+    LARGE_INTEGER expected{};
+    if (freq.compare_exchange_strong(expected, {}, std::memory_order_acquire,
+                                     std::memory_order_relaxed)) {
+      LARGE_INTEGER newFreq{};
+      QueryPerformanceFrequency(&newFreq);
+      freq.store(newFreq, std::memory_order_release);
+    }
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     return static_cast<uint64_t>(now.QuadPart) * 1000000000ULL /
-      static_cast<uint64_t>(freq.QuadPart);
+      static_cast<uint64_t>(freq.load(std::memory_order_acquire).QuadPart);
   }
 
   static std::wstring GenerateSessionId() {

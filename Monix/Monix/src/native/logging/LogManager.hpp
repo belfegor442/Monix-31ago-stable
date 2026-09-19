@@ -87,8 +87,14 @@ class LogManager {
     config_.logMilliseconds = ms;
   }
 
-  TelemetryHealthManager& HealthManager() { return healthManager_; }
-  const TelemetryHealthManager& HealthManager() const { return healthManager_; }
+  TelemetryHealthManager& HealthManager() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return healthManager_;
+  }
+  const TelemetryHealthManager& HealthManager() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return healthManager_;
+  }
 
   void SetOnNotification(std::function<void(const LogEntry&)> cb) {
     std::lock_guard<std::mutex> lock(mutex_);

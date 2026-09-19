@@ -27,7 +27,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   const Snapshot& prev = *previous;
 
   // 1. CPU package temperature rise
-  if (current.cpuCoreTempC > prev.cpuCoreTempC + 10.0 && current.cpuCoreTempC > 50.0) {
+  if (!std::isnan(current.cpuCoreTempC) && !std::isnan(prev.cpuCoreTempC) && current.cpuCoreTempC > prev.cpuCoreTempC + 10.0 && current.cpuCoreTempC > 50.0) {
     findings.push_back({
       L"CPU temperature rising.",
       L"CPU package temperature increased by more than 10C above 50C.",
@@ -37,7 +37,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 2. CPU core temperature rise
-  if (current.cpuCoreTempC > prevCpuCoreTempC_ + 8.0 && current.cpuCoreTempC > 55.0) {
+  if (!std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC > prevCpuCoreTempC_ + 8.0 && current.cpuCoreTempC > 55.0) {
     findings.push_back({
       L"CPU core temperature rising.",
       L"Average CPU core temperature increased by more than 8C.",
@@ -47,7 +47,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 3. GPU temperature rise
-  if (current.gpuTempC > prev.gpuTempC + 15.0 && current.gpuTempC > 60.0 && !current.gpuTempEstimated) {
+  if (!std::isnan(current.gpuTempC) && !std::isnan(prev.gpuTempC) && current.gpuTempC > prev.gpuTempC + 15.0 && current.gpuTempC > 60.0 && !current.gpuTempEstimated) {
     findings.push_back({
       L"GPU temperature rising.",
       L"GPU temperature increased by more than 15C above 60C.",
@@ -57,7 +57,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 4. VRM temperature rise
-  if (current.vrmTempC > prevVrmTempC_ + 8.0 && current.vrmTempC > 60.0) {
+  if (!std::isnan(current.vrmTempC) && current.vrmTempC > prevVrmTempC_ + 8.0 && current.vrmTempC > 60.0) {
     findings.push_back({
       L"VRM temperature rising.",
       L"Voltage regulator module temperature increased significantly.",
@@ -67,7 +67,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 5. Motherboard temperature rise
-  if (current.motherboardTempC > prevMotherboardTempC_ + 5.0 && current.motherboardTempC > 40.0) {
+  if (!std::isnan(current.motherboardTempC) && current.motherboardTempC > prevMotherboardTempC_ + 5.0 && current.motherboardTempC > 40.0) {
     findings.push_back({
       L"Motherboard temperature rising.",
       L"Motherboard sensor temperature increased by more than 5C.",
@@ -77,7 +77,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 6. SSD temperature rise
-  if (current.storageTempC > prev.storageTempC + 8.0 && current.storageTempC > 45.0) {
+  if (!std::isnan(current.storageTempC) && !std::isnan(prev.storageTempC) && current.storageTempC > prev.storageTempC + 8.0 && current.storageTempC > 45.0) {
     findings.push_back({
       L"SSD temperature rising.",
       L"Storage drive temperature increased by more than 8C.",
@@ -152,7 +152,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 12. Cooling loop anomaly (transition-based)
-  const bool coolingLoopAnomaly = current.cpuCoreTempC > 70.0 && !current.fanSpeeds.empty() && current.fanSpeeds[0] < 500;
+  const bool coolingLoopAnomaly = !std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC > 70.0 && !current.fanSpeeds.empty() && current.fanSpeeds[0] < 500;
   if (coolingLoopAnomaly && !prevCoolingLoopAnomaly_) {
     findings.push_back({
       L"Cooling loop anomaly detected.",
@@ -194,7 +194,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 16. Thermal sensor drift (transition-based)
-  if (current.cpuCoreTempMax > 0.0 && current.cpuCoreTempC > 0.0) {
+  if (!std::isnan(current.cpuCoreTempMax) && !std::isnan(current.cpuCoreTempC) && current.cpuCoreTempMax > 0.0 && current.cpuCoreTempC > 0.0) {
     const double drift = current.cpuCoreTempMax - current.cpuCoreTempC;
     const bool sensorDrift = drift > 25.0;
     if (sensorDrift && !prevSensorDrift_) {
@@ -209,7 +209,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 17. Hotspot temperature spike
-  if (current.cpuCoreTempMax > prevCpuCoreTempMax_ + 15.0 && current.cpuCoreTempMax > 80.0) {
+  if (!std::isnan(current.cpuCoreTempMax) && current.cpuCoreTempMax > prevCpuCoreTempMax_ + 15.0 && current.cpuCoreTempMax > 80.0) {
     findings.push_back({
       L"Hotspot temperature spike.",
       L"Hottest core temperature spiked by more than 15C, indicating localized overheating.",
@@ -219,7 +219,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 18. Ambient temperature rise
-  if (current.ambientTempC > prevAmbientTempC_ + 5.0 && current.ambientTempC > 30.0) {
+  if (!std::isnan(current.ambientTempC) && current.ambientTempC > prevAmbientTempC_ + 5.0 && current.ambientTempC > 30.0) {
     findings.push_back({
       L"Ambient temperature rise.",
       L"Estimated ambient/room temperature has increased, reducing cooling efficiency.",
@@ -229,7 +229,9 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 19. Overtemperature warning (transition-based)
-  const bool overtemp = current.cpuCoreTempC >= 85.0 || current.gpuTempC >= 85.0 || current.storageTempC >= 65.0;
+  const bool overtemp = (!std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC >= 85.0)
+                     || (!std::isnan(current.gpuTempC) && current.gpuTempC >= 85.0)
+                     || (!std::isnan(current.storageTempC) && current.storageTempC >= 65.0);
   if (overtemp && !prevOvertemp_) {
     findings.push_back({
       L"Overtemperature warning.",
@@ -241,7 +243,8 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   prevOvertemp_ = overtemp;
 
   // 20. Critical temperature warning (transition-based)
-  const bool criticalTemp = current.cpuCoreTempC >= 95.0 || current.gpuTempC >= 95.0;
+  const bool criticalTemp = (!std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC >= 95.0)
+                         || (!std::isnan(current.gpuTempC) && current.gpuTempC >= 95.0);
   if (criticalTemp && !prevCriticalTemp_) {
     findings.push_back({
       L"Critical temperature warning.",
@@ -253,7 +256,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   prevCriticalTemp_ = criticalTemp;
 
   // 21. Thermal hysteresis event
-  if (current.cpuCoreTempC > prev.cpuCoreTempC + 5.0 || current.cpuCoreTempC < prev.cpuCoreTempC - 5.0) {
+  if (!std::isnan(current.cpuCoreTempC) && !std::isnan(prev.cpuCoreTempC) && (current.cpuCoreTempC > prev.cpuCoreTempC + 5.0 || current.cpuCoreTempC < prev.cpuCoreTempC - 5.0)) {
     findings.push_back({
       L"Thermal hysteresis detected.",
       L"Temperature oscillating rapidly between samples, indicating unstable thermal state.",
@@ -263,7 +266,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 22. Heat soak detection
-  if (current.cpuCoreTempC > 70.0 && current.cpuPct > 80.0) {
+  if (!std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC > 70.0 && current.cpuPct > 80.0) {
     if (heatSoakBaseline_ == 0.0) heatSoakBaseline_ = current.cpuCoreTempC;
     if (current.cpuCoreTempC > heatSoakBaseline_ + 10.0) {
       findings.push_back({
@@ -278,7 +281,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 23. Cooling curve change
-  if (current.cpuCoreTempC < prev.cpuCoreTempC - 5.0 && prev.cpuPct > 80.0 && current.cpuPct < 30.0) {
+  if (!std::isnan(current.cpuCoreTempC) && !std::isnan(prev.cpuCoreTempC) && current.cpuCoreTempC < prev.cpuCoreTempC - 5.0 && prev.cpuPct > 80.0 && current.cpuPct < 30.0) {
     findings.push_back({
       L"Cooling curve change.",
       L"CPU temperature dropped quickly after load reduction, indicating cooling system response.",
@@ -288,7 +291,7 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 24. Thermal recovery event
-  if (prev.cpuCoreTempC >= 85.0 && current.cpuCoreTempC < 70.0) {
+  if (!std::isnan(prev.cpuCoreTempC) && !std::isnan(current.cpuCoreTempC) && prev.cpuCoreTempC >= 85.0 && current.cpuCoreTempC < 70.0) {
     findings.push_back({
       L"Thermal recovery event.",
       L"System has recovered from overtemperature condition.",
@@ -298,14 +301,14 @@ void ThermalCoolingRule::Evaluate(const Snapshot& current,
   }
 
   // 25. Airflow obstruction indicator
-  if (current.cpuCoreTempC > 70.0 && current.fanSpeeds.size() == prevFanSpeeds_.size()) {
+  if (!std::isnan(current.cpuCoreTempC) && current.cpuCoreTempC > 70.0 && current.fanSpeeds.size() == prevFanSpeeds_.size()) {
     bool allFansMax = true;
     for (size_t i = 0; i < current.fanSpeeds.size(); ++i) {
       int maxFan = 0;
       if (i < prevFanSpeeds_.size()) maxFan = std::max(prevFanSpeeds_[i], current.fanSpeeds[i]);
       if (maxFan < 2000) allFansMax = false;
     }
-    if (allFansMax && current.cpuCoreTempC > prev.cpuCoreTempC) {
+    if (allFansMax && !std::isnan(current.cpuCoreTempC) && !std::isnan(prev.cpuCoreTempC) && current.cpuCoreTempC > prev.cpuCoreTempC) {
       findings.push_back({
         L"Airflow obstruction suspected.",
         L"Fans at high speed but temperature still rising, indicating possible airflow blockage.",

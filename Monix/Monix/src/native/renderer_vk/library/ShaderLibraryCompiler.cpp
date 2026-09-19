@@ -112,7 +112,8 @@ CompileEntryResult ShaderLibraryCompiler::compileEntry(size_t index) {
 
 CompileEntryResult ShaderLibraryCompiler::compileEntryByPath(const std::filesystem::path& path) {
     for (size_t i = 0; i < library_.entryCount(); ++i) {
-        if (library_.entry(i)->path == path) {
+        auto* e = library_.entry(i);
+        if (e && e->path == path) {
             return compileEntry(i);
         }
     }
@@ -346,7 +347,8 @@ void ShaderLibraryCompiler::handleFileChanged(
 
     size_t targetIndex = SIZE_MAX;
     for (size_t i = 0; i < library_.entryCount(); ++i) {
-        if (library_.entry(i)->path == path) {
+        auto* e = library_.entry(i);
+        if (e && e->path == path) {
             targetIndex = i;
             break;
         }

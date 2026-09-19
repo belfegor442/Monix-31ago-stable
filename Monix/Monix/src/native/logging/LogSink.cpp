@@ -67,22 +67,25 @@ void MonixApp::CleanupStaleLogFiles() {
   if (!std::filesystem::exists(paths_.logsDir)) {
     return;
   }
-  for (const auto& entry : std::filesystem::directory_iterator(paths_.logsDir)) {
-    if (!entry.is_regular_file()) continue;
-    const auto stem = entry.path().stem().wstring();
-    const auto ext = entry.path().extension().wstring();
-    if (ext != L".log" && ext != L".jsonl") continue;
-    if (stem.length() <= 16) continue;
-    if (stem.substr(0, 6) != L"monix-") continue;
-    if (stem[16] != L'-') continue;
-    bool allDigits = true;
-    for (size_t k = 17; k < stem.length(); ++k) {
-      if (stem[k] < L'0' || stem[k] > L'9') { allDigits = false; break; }
+  try {
+    for (const auto& entry : std::filesystem::directory_iterator(paths_.logsDir)) {
+      if (!entry.is_regular_file()) continue;
+      const auto stem = entry.path().stem().wstring();
+      const auto ext = entry.path().extension().wstring();
+      if (ext != L".log" && ext != L".jsonl") continue;
+      if (stem.length() <= 16) continue;
+      if (stem.substr(0, 6) != L"monix-") continue;
+      if (stem[16] != L'-') continue;
+      bool allDigits = true;
+      for (size_t k = 17; k < stem.length(); ++k) {
+        if (stem[k] < L'0' || stem[k] > L'9') { allDigits = false; break; }
+      }
+      if (allDigits) {
+        std::error_code ec;
+        std::filesystem::remove(entry.path(), ec);
+      }
     }
-    if (allDigits) {
-      std::error_code ec;
-      std::filesystem::remove(entry.path(), ec);
-    }
+  } catch (const std::exception&) {
   }
 }
 

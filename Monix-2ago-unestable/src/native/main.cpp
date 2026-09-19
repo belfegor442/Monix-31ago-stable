@@ -130,12 +130,7 @@ std::string ReadTextFile(const std::filesystem::path& path);
 
 
 
-static std::string TrimQuoted(const std::string& s) {
-  size_t start = s.find_first_not_of(" \t\r\n\"");
-  size_t end = s.find_last_not_of(" \t\r\n\"");
-  if (start == std::string::npos) return "";
-  return s.substr(start, end - start + 1);
-}
+
 
 
 
@@ -6123,7 +6118,6 @@ void MonixApp::UpdateScramSummary(const Snapshot& snapshot) {
 
     // 8. System file modification
     if (snapshot.fsSystem32SystemCount != prev.fsSystem32SystemCount && prev.fsSystem32SystemCount > 0) {
-      const int sysDelta = snapshot.fsSystem32SystemCount - prev.fsSystem32SystemCount;
       headline = L"System file modification detected.";
       insight = L"System file count in System32 has changed.";
       diagnostics.push_back(L"System files: " + std::to_wstring(prev.fsSystem32SystemCount) + L" -> " + std::to_wstring(snapshot.fsSystem32SystemCount) + L".");
@@ -7023,11 +7017,6 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     state_.processGoneCount.clear();
     state_.processEventsInitialized = true;
   }
-
-  const double ramPct = snapshot.ramTotalBytes == 0 ? 0.0 :
-    (static_cast<double>(snapshot.ramUsedBytes) / static_cast<double>(snapshot.ramTotalBytes)) * 100.0;
-  const double previousRamPct = previous.ramTotalBytes == 0 ? 0.0 :
-    (static_cast<double>(previous.ramUsedBytes) / static_cast<double>(previous.ramTotalBytes)) * 100.0;
 
   if ((!hadPrevious || previous.cpuPct < 78.0) && snapshot.cpuPct >= 78.0 && !snapshot.processes.empty()) {
     const auto topIt = std::max_element(snapshot.processes.begin(), snapshot.processes.end(),
@@ -7951,6 +7940,7 @@ bool MonixApp::HandleSettingsClick(const RECT& clientRect, POINT point) {
         y += rowH + 2;
 
         for (const size_t libIdx : cat.entryIndices) {
+          (void)libIdx;
           if (globalRow >= state_.shaderBrowser.scrollOffset) {
             if (y + rowH > listPanel.bottom - 50) break;
             RECT rowRect { listPanel.left + innerPad + 12, y, listPanel.right - innerPad, y + rowH };
@@ -8297,7 +8287,6 @@ POINT MonixApp::MapToViewport(POINT windowPt) const {
   if (vw <= 0 || vh <= 0) return windowPt;
   const double scale = 4.0 * vh / (3.0 * vw);
   const double centerX = vp.left + vw * 0.5;
-  const double centerY = vp.top + vh * 0.5;
   POINT out;
   out.x = static_cast<long>(centerX + (windowPt.x - centerX) / scale);
   out.y = windowPt.y;
@@ -9588,8 +9577,6 @@ int MonixApp::CountFilteredLogs() const {
 
 void MonixApp::DrawLogToolbar(HDC dc, const RECT& clientRect) {
   auto r = LogToolbarRects(clientRect);
-  const int btnH = 30;
-
   auto drawBtn = [&](RECT btn, const std::wstring& label, ColorRole accent) {
     FillSolid(dc, btn, RGB(8, 12, 8));
     DrawRectOutline(dc, btn, ResolveColor(accent));
@@ -9646,8 +9633,6 @@ void MonixApp::DrawLogColumnHeaders(HDC dc, const RECT& logArea) {
   const int timeW = static_cast<int>(totalW * 0.12);
   const int catW = static_cast<int>(totalW * 0.18);
   const int subcatW = static_cast<int>(totalW * 0.12);
-  const int contentW = totalW - timeW - catW - subcatW;
-
   int x = header.left + 10;
   DrawTextRect(dc, { x, header.top, x + timeW, header.bottom }, L"TIME", ColorRole::Primary, smallFont_.get(), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
   x += timeW;
@@ -10302,7 +10287,6 @@ void MonixApp::DrawSettingsView(HDC dc, const RECT& clientRect) {
     DrawTextRect(dc, RECT { rightPanel.left + 18, rightPanel.top + 56, rightPanel.right - 18, rightPanel.bottom - 18 }, logInfo, ColorRole::Primary, smallFont_.get(), DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
   } else if (showShaders) {
     const int listW = static_cast<int>((contentArea.right - contentArea.left) * 0.50);
-    const int detailW = contentArea.right - contentArea.left - listW - 14;
 
     RECT filterBar = contentArea;
     filterBar.bottom = filterBar.top + 34;
@@ -10434,7 +10418,6 @@ void MonixApp::DrawSettingsView(HDC dc, const RECT& clientRect) {
     drawActionBtn(L"REFRESH");
     drawActionBtn(L"OPEN");
 
-    const int totalFiltered = shaderBrowserPanel_ ? shaderBrowserPanel_->filteredShaderCount() : 0;
     const auto summary = shaderBrowserPanel_ ? shaderBrowserPanel_->statusSummary() : std::string();
 
     RECT summaryBar { listPanel.left + innerPad, actionBar.top - 20, listPanel.right - innerPad, actionBar.top - 2 };

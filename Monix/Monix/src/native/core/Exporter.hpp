@@ -128,12 +128,39 @@ private:
     return count;
   }
 
+  static std::wstring EscapeHtml(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size() + 16);
+    for (wchar_t c : s) {
+      switch (c) {
+        case L'&':  out += L"&amp;"; break;
+        case L'<':  out += L"&lt;"; break;
+        case L'>':  out += L"&gt;"; break;
+        case L'"':  out += L"&quot;"; break;
+        case L'\'': out += L"&#39;"; break;
+        default:    out += c;
+      }
+    }
+    return out;
+  }
+
+  static std::wstring EscapeCsvField(const std::wstring& s) {
+    if (s.find_first_of(L",\"\n\r") == std::wstring::npos) return s;
+    std::wstring out = L"\"";
+    for (wchar_t c : s) {
+      if (c == L'"') out += L"\"\"";
+      else out += c;
+    }
+    out += L"\"";
+    return out;
+  }
+
   std::wstring ToJson(const SystemSnapshot& snap, const ExportOptions& opts) {
     std::wstringstream ss;
     ss << L"{\n";
     ss << L"  \"id\": " << snap.id << L",\n";
     ss << L"  \"timestampNs\": " << snap.timestampNs << L",\n";
-    ss << L"  \"host\": \"" << snap.host << L"\",\n";
+    ss << L"  \"host\": \"" << EscapeJson(snap.host) << L"\",\n";
     ss << L"  \"uptimeSeconds\": " << snap.uptimeSeconds;
     if (opts.includeCpu) {
       ss << L",\n  \"cpu\": {\n";
@@ -228,7 +255,7 @@ private:
     if (opts.includeSecurity) ss << L",secUnsignedDrivers,secSuspiciousScripts,secLsassAccess";
     ss << L"\n";
 
-    ss << snap.id << L"," << snap.timestampNs << L"," << snap.host << L"," << snap.uptimeSeconds;
+    ss << snap.id << L"," << snap.timestampNs << L"," << EscapeCsvField(snap.host) << L"," << snap.uptimeSeconds;
     if (opts.includeCpu) {
       ss << L"," << snap.cpu.pct << L"," << snap.cpu.cores << L"," << snap.cpu.logicalCpus
          << L"," << snap.cpu.kernelTimePct << L"," << snap.cpu.userTimePct;
@@ -339,7 +366,7 @@ private:
     ss << L"th{background:#222;}";
     ss << L"</style></head><body>";
     ss << L"<h1>MONIX SNAPSHOT #" << snap.id << L"</h1>";
-    ss << L"<p>Host: " << snap.host << L" | Uptime: " << snap.uptimeSeconds << L"s</p>";
+    ss << L"<p>Host: " << EscapeHtml(snap.host) << L" | Uptime: " << snap.uptimeSeconds << L"s</p>";
 
     if (opts.includeCpu) {
       ss << L"<h2>CPU</h2>";
@@ -388,7 +415,7 @@ private:
     std::wstringstream ss;
     ss << L"pid,name,peakCpu,avgCpu,peakRam,crashCount\n";
     for (const auto& r : records) {
-      ss << r.pid << L"," << r.name << L"," << r.peakCpu << L"," << r.avgCpu
+      ss << r.pid << L"," << EscapeCsvField(r.name) << L"," << r.peakCpu << L"," << r.avgCpu
          << L"," << r.peakRam << L"," << r.crashCount << L"\n";
     }
     return ss.str();

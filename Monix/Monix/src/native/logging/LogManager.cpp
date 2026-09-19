@@ -35,6 +35,7 @@ bool LogManager::Push(std::wstring domain,
   LogEntry entry;
   bool isNewEntry = false;
   std::function<void(const LogEntry&)> savedOnNotification;
+  std::function<void()> savedOnSound;
   {
     std::lock_guard<std::mutex> lock(mutex_);
 

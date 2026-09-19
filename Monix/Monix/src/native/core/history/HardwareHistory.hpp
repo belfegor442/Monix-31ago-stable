@@ -271,6 +271,7 @@ public:
 
 private:
   void DetectAlerts(const SystemSnapshot& snap) {
+    static constexpr size_t kMaxAlerts = 500;
     if (snap.thermal.cpuCoreTempC > 85.0) {
       HardwareAlert a;
       a.timestampNs = snap.timestampNs;
@@ -329,6 +330,9 @@ private:
       a.threshold = 70.0;
       a.severity = EventSeverity::High;
       alerts_.push_back(std::move(a));
+    }
+    while (alerts_.size() > kMaxAlerts) {
+      alerts_.erase(alerts_.begin());
     }
   }
 

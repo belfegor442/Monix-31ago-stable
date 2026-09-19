@@ -5,6 +5,7 @@
 #include <psapi.h>
 
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 #include "SchedulerCollector.hpp"
@@ -14,12 +15,11 @@ namespace monix {
 typedef long (__stdcall *NtQuerySystemInformation_t)(ULONG, PVOID, ULONG, PULONG);
 static NtQuerySystemInformation_t GetNtQuerySystemInfo() {
   static NtQuerySystemInformation_t fn = nullptr;
-  static bool resolved = false;
-  if (!resolved) {
-    resolved = true;
+  static std::once_flag flag;
+  std::call_once(flag, [] {
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (ntdll) fn = reinterpret_cast<NtQuerySystemInformation_t>(GetProcAddress(ntdll, "NtQuerySystemInformation"));
-  }
+  });
   return fn;
 }
 
@@ -104,9 +104,11 @@ void CollectSchedulerData(Snapshot& snapshot) {
   auto ntQuery = GetNtQuerySystemInfo();
   if (!ntQuery) return;
 
-  ULONG procInfoSize = sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION) * 64;
-  std::vector<BYTE> procBuf(procInfoSize);
+  ULONG procInfoSize = 0;
   ULONG retLen = 0;
+  ntQuery(8, nullptr, 0, &procInfoSize);
+  if (procInfoSize == 0) procInfoSize = sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION) * 128;
+  std::vector<BYTE> procBuf(procInfoSize);
   long status = ntQuery(8, procBuf.data(), procInfoSize, &retLen);
   if (status >= 0) {
     auto* infos = reinterpret_cast<SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION*>(procBuf.data());

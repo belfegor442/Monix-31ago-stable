@@ -1796,6 +1796,7 @@ public:
     Fill(dc, panelBg, kWin98Gray);
 
     auto DrawSettingRow = [&](int x, int y, int w, const std::wstring& label, const std::wstring& value, int settingIdx) {
+      (void)settingIdx;
       RECT labelBg = R(c, x, y, w / 2, 20);
       Text(dc, labelBg, label, c.fonts->menuFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
@@ -2088,7 +2089,6 @@ public:
 
     int cy = dlg.top + S(c, 34);
     int innerX = dlg.left + S(c, 16);
-    int innerW = dlgSW - S(c, 32);
     int innerRight = dlg.right - S(c, 16);
 
     auto dlgLine = [&](const std::wstring& text, HFONT font, COLORREF color, int spacing) {

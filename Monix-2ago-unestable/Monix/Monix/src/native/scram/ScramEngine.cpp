@@ -12,10 +12,8 @@ void ScramEngine::AddRule(std::unique_ptr<RiskRule> rule) {
   rules_.push_back(std::move(rule));
 }
 
-static std::size_t HashFindingKey(const std::wstring& headline, int riskDelta) {
-  std::size_t h = std::hash<std::wstring>{}(headline);
-  h ^= std::hash<int>{}(riskDelta) << 1;
-  return h;
+static std::wstring MakeFindingKey(const std::wstring& headline, int riskDelta) {
+  return headline + L'|' + std::to_wstring(riskDelta);
 }
 
 ScramResult ScramEngine::Evaluate(const Snapshot& current,
@@ -52,6 +50,10 @@ ScramResult ScramEngine::Evaluate(const Snapshot& current,
   for (auto& [key, state] : findingState_) {
     if (state.cooldownRemaining > 0) {
       --state.cooldownRemaining;
+      if (state.cooldownRemaining == 0) {
+        state.wasEmitted = false;
+        state.lastEmittedKey.clear();
+      }
     }
   }
 
@@ -67,7 +69,7 @@ ScramResult ScramEngine::Evaluate(const Snapshot& current,
 
   std::vector<ScramFinding> filteredFindings;
   for (const auto& f : allFindings) {
-    std::size_t key = HashFindingKey(f.headline, f.riskDelta);
+    std::wstring key = MakeFindingKey(f.headline, f.riskDelta);
     auto& state = findingState_[key];
 
     state.lastRiskDelta = f.riskDelta;
@@ -98,7 +100,7 @@ ScramResult ScramEngine::Evaluate(const Snapshot& current,
     }
     if (!state.presentInLastTick && state.wasEmitted) {
       state.wasEmitted = false;
-      state.lastEmittedKey = 0;
+      state.lastEmittedKey.clear();
     }
     state.presentInLastTick = false;
   }

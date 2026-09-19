@@ -31,6 +31,26 @@
 
 namespace monix {
 
+namespace {
+using CloseFn = BOOL(WINAPI*)(HANDLE);
+struct HandleGuard {
+  HANDLE h = INVALID_HANDLE_VALUE;
+  CloseFn closeFn = CloseHandle;
+  HandleGuard() = default;
+  explicit HandleGuard(HANDLE handle, CloseFn fn = CloseHandle) : h(handle), closeFn(fn) {}
+  ~HandleGuard() { if (h != nullptr && h != INVALID_HANDLE_VALUE) closeFn(h); }
+  HandleGuard(const HandleGuard&) = delete;
+  HandleGuard& operator=(const HandleGuard&) = delete;
+  HandleGuard(HandleGuard&& o) noexcept : h(o.h), closeFn(o.closeFn) { o.h = INVALID_HANDLE_VALUE; }
+  HandleGuard& operator=(HandleGuard&& o) noexcept {
+    if (this != &o) { if (h != nullptr && h != INVALID_HANDLE_VALUE) closeFn(h); h = o.h; closeFn = o.closeFn; o.h = INVALID_HANDLE_VALUE; }
+    return *this;
+  }
+  explicit operator bool() const { return h != nullptr && h != INVALID_HANDLE_VALUE; }
+  HANDLE get() const { return h; }
+};
+} // anonymous namespace
+
 EnvironmentCollector::EnvironmentCollector() {
   InitializeCom();
   initialized_ = true;
@@ -193,8 +213,9 @@ void EnvironmentCollector::CollectSoftwareEnvironment(SoftwareEnvironmentEvidenc
 
   out.systemUptimeMs = GetTickCount64();
   DWORD sessionId = 0;
-  ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
-  out.currentSessionId = static_cast<int>(sessionId);
+  if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId)) {
+    out.currentSessionId = static_cast<int>(sessionId);
+  }
 }
 
 void EnvironmentCollector::CollectSecurityState(SecurityStateEvidence& out) {
@@ -314,12 +335,12 @@ void EnvironmentCollector::CollectSecurityState(SecurityStateEvidence& out) {
 
 void EnvironmentCollector::CollectDrivers(std::vector<DriverEvidence>& out) {
   out.clear();
-  HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, 0);
-  if (hSnap == INVALID_HANDLE_VALUE) return;
+  HandleGuard hSnap(CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, 0));
+  if (!hSnap) return;
 
   MODULEENTRY32W me{};
   me.dwSize = sizeof(me);
-  if (Module32FirstW(hSnap, &me)) {
+  if (Module32FirstW(hSnap.get(), &me)) {
     do {
       DriverEvidence drv;
       drv.name = me.szModule;
@@ -327,9 +348,8 @@ void EnvironmentCollector::CollectDrivers(std::vector<DriverEvidence>& out) {
       drv.fileSize = me.modBaseSize;
       drv.state = DataState::Valid;
       out.push_back(std::move(drv));
-    } while (Module32NextW(hSnap, &me));
+    } while (Module32NextW(hSnap.get(), &me));
   }
-  CloseHandle(hSnap);
 
   std::set<std::wstring> seenNames;
   std::vector<DriverEvidence> unique;
@@ -346,12 +366,12 @@ void EnvironmentCollector::CollectDrivers(std::vector<DriverEvidence>& out) {
 
 void EnvironmentCollector::CollectProcesses(std::vector<ProcessEvidence>& out) {
   out.clear();
-  HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  if (hSnap == INVALID_HANDLE_VALUE) return;
+  HandleGuard hSnap(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
+  if (!hSnap) return;
 
   PROCESSENTRY32W pe{};
   pe.dwSize = sizeof(pe);
-  if (Process32FirstW(hSnap, &pe)) {
+  if (Process32FirstW(hSnap.get(), &pe)) {
     do {
       ProcessEvidence proc;
       proc.name = pe.szExeFile;
@@ -359,23 +379,23 @@ void EnvironmentCollector::CollectProcesses(std::vector<ProcessEvidence>& out) {
       proc.parentPid = static_cast<int>(pe.th32ParentProcessID);
       proc.state = DataState::Valid;
 
-      HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
-                                  FALSE, pe.th32ProcessID);
+      HandleGuard hProc(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
+                                  FALSE, pe.th32ProcessID));
       if (hProc) {
         wchar_t pathBuf[MAX_PATH]{};
         DWORD pathSize = MAX_PATH;
-        if (QueryFullProcessImageNameW(hProc, 0, pathBuf, &pathSize)) {
+        if (QueryFullProcessImageNameW(hProc.get(), 0, pathBuf, &pathSize)) {
           proc.executablePath = pathBuf;
         }
 
         PROCESS_MEMORY_COUNTERS pmc{};
         pmc.cb = sizeof(pmc);
-        if (GetProcessMemoryInfo(hProc, &pmc, sizeof(pmc))) {
+        if (GetProcessMemoryInfo(hProc.get(), &pmc, sizeof(pmc))) {
           proc.ramBytes = pmc.WorkingSetSize;
         }
 
         FILETIME createTime{}, exitTime{}, kernelTime{}, userTime{};
-        if (GetProcessTimes(hProc, &createTime, &exitTime, &kernelTime, &userTime)) {
+        if (GetProcessTimes(hProc.get(), &createTime, &exitTime, &kernelTime, &userTime)) {
           ULARGE_INTEGER ct{};
           ct.LowPart = createTime.dwLowDateTime;
           ct.HighPart = createTime.dwHighDateTime;
@@ -383,13 +403,14 @@ void EnvironmentCollector::CollectProcesses(std::vector<ProcessEvidence>& out) {
         }
 
         DWORD integrityLevel = 0;
-        HANDLE hToken = nullptr;
-        if (OpenProcessToken(hProc, TOKEN_QUERY, &hToken)) {
+        HANDLE rawToken = nullptr;
+        if (OpenProcessToken(hProc.get(), TOKEN_QUERY, &rawToken)) {
+          HandleGuard hToken(rawToken);
           DWORD tokenInfoLen = 0;
-          GetTokenInformation(hToken, TokenIntegrityLevel, nullptr, 0, &tokenInfoLen);
+          GetTokenInformation(hToken.get(), TokenIntegrityLevel, nullptr, 0, &tokenInfoLen);
           if (tokenInfoLen > 0) {
             std::vector<BYTE> tokenInfo(tokenInfoLen);
-            if (GetTokenInformation(hToken, TokenIntegrityLevel, tokenInfo.data(),
+            if (GetTokenInformation(hToken.get(), TokenIntegrityLevel, tokenInfo.data(),
                 tokenInfoLen, &tokenInfoLen)) {
               auto* sidAttr = reinterpret_cast<PTOKEN_MANDATORY_LABEL>(tokenInfo.data());
               DWORD subAuthCount = *GetSidSubAuthorityCount(sidAttr->Label.Sid);
@@ -398,7 +419,6 @@ void EnvironmentCollector::CollectProcesses(std::vector<ProcessEvidence>& out) {
               }
             }
           }
-          CloseHandle(hToken);
         }
         proc.integrityLevel = integrityLevel;
         if (integrityLevel >= 0x3000) proc.integrityLevelName = L"SYSTEM";
@@ -410,14 +430,11 @@ void EnvironmentCollector::CollectProcesses(std::vector<ProcessEvidence>& out) {
         if (ProcessIdToSessionId(pe.th32ProcessID, &sessionId)) {
           proc.sessionId = static_cast<int>(sessionId);
         }
-
-        CloseHandle(hProc);
       }
 
       out.push_back(std::move(proc));
-    } while (Process32NextW(hSnap, &pe));
+    } while (Process32NextW(hSnap.get(), &pe));
   }
-  CloseHandle(hSnap);
 }
 
 void EnvironmentCollector::CollectServices(std::vector<ServiceEvidence>& out) {
@@ -522,8 +539,8 @@ void EnvironmentCollector::CollectStartupItems(std::vector<StartupItemEvidence>&
   if (SHGetFolderPathW(nullptr, CSIDL_STARTUP, nullptr, 0, startupPath) == S_OK) {
     WIN32_FIND_DATAW fd{};
     std::wstring searchPath = std::wstring(startupPath) + L"\\*.*";
-    HANDLE hFind = FindFirstFileW(searchPath.c_str(), &fd);
-    if (hFind != INVALID_HANDLE_VALUE) {
+    HandleGuard hFind(FindFirstFileW(searchPath.c_str(), &fd), FindClose);
+    if (hFind) {
       do {
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
           StartupItemEvidence item;
@@ -534,8 +551,7 @@ void EnvironmentCollector::CollectStartupItems(std::vector<StartupItemEvidence>&
           item.state = DataState::Valid;
           out.push_back(std::move(item));
         }
-      } while (FindNextFileW(hFind, &fd));
-      FindClose(hFind);
+      } while (FindNextFileW(hFind.get(), &fd));
     }
   }
 }
@@ -556,8 +572,8 @@ void EnvironmentCollector::CollectScheduledTasks(std::vector<ScheduledTaskEviden
 
     WIN32_FIND_DATAW fd{};
     std::wstring searchPath = currentDir + L"\\*";
-    HANDLE hFind = FindFirstFileW(searchPath.c_str(), &fd);
-    if (hFind == INVALID_HANDLE_VALUE) continue;
+    HandleGuard hFind(FindFirstFileW(searchPath.c_str(), &fd), FindClose);
+    if (!hFind) continue;
 
     do {
       std::wstring fullPath = currentDir + L"\\" + fd.cFileName;
@@ -578,8 +594,7 @@ void EnvironmentCollector::CollectScheduledTasks(std::vector<ScheduledTaskEviden
         task.state = DataState::Valid;
         out.push_back(std::move(task));
       }
-    } while (FindNextFileW(hFind, &fd));
-    FindClose(hFind);
+    } while (FindNextFileW(hFind.get(), &fd));
   }
 }
 

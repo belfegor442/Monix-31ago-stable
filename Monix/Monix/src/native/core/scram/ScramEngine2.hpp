@@ -80,25 +80,34 @@ public:
       return findings;
     }
 
+    std::vector<std::pair<ScramRule2*, bool>> evalResults;
+    evalResults.reserve(rules_.size());
     for (auto& rule : rules_) {
       bool present = rule->evaluate(current, previous, cluster);
-      auto& state = findingState_[rule->id];
+      evalResults.emplace_back(rule.get(), present);
+    }
+
+    for (auto& [rulePtr, present] : evalResults) {
+      auto& state = findingState_[rulePtr->id];
 
       if (present) {
         state.debounceCount++;
-        if (state.debounceCount >= rule->debounceRequired) {
+        if (state.wasEmitted && timestampNs >= state.cooldownUntilNs) {
+          state.wasEmitted = false;
+        }
+        if (state.debounceCount >= rulePtr->debounceRequired) {
           if (!state.wasEmitted &&
               (timestampNs >= state.cooldownUntilNs)) {
             ScramFinding2 f;
             f.id = nextFindingId_++;
             f.timestampNs = timestampNs;
-            f.ruleId = rule->id;
-            f.headline = rule->name;
-            f.insight = rule->message(current, previous);
-            f.riskScore = rule->defaultRiskScore;
-            f.cooldownMinutes = rule->cooldownMinutes;
+            f.ruleId = rulePtr->id;
+            f.headline = rulePtr->name;
+            f.insight = rulePtr->message(current, previous);
+            f.riskScore = rulePtr->defaultRiskScore;
+            f.cooldownMinutes = rulePtr->cooldownMinutes;
             f.cooldownUntilNs = timestampNs +
-              static_cast<uint64_t>(rule->cooldownMinutes) * 60000000000ULL;
+              static_cast<uint64_t>(rulePtr->cooldownMinutes) * 60000000000ULL;
             f.correlationId = L"SCRAM-" + std::to_wstring(f.id);
             f.processId = current.processes.topCpuPid;
             f.processName = current.processes.topCpuName;

@@ -36,7 +36,7 @@ struct ScramFindingState {
   bool wasEmitted = false;
   int lastRiskDelta = 0;
   bool presentInLastTick = false;
-  std::size_t lastEmittedKey = 0;
+  std::wstring lastEmittedKey;
 };
 
 struct ScramResult {
@@ -51,14 +51,14 @@ class ScramEngine {
   ScramEngine();
 
   void AddRule(std::unique_ptr<RiskRule> rule);
-  std::size_t RuleCount() const { return rules_.size(); }
+  std::size_t RuleCount() const { std::lock_guard<std::mutex> lock(mutex_); return rules_.size(); }
 
   ScramResult Evaluate(const Snapshot& current,
                        const Snapshot* previous,
                        const std::wstring& previousHeadline = {});
 
-  ScramPhase phase() const { return phase_; }
-  int calibrationSamples() const { return calibrationSamples_; }
+  ScramPhase phase() const { std::lock_guard<std::mutex> lock(mutex_); return phase_; }
+  int calibrationSamples() const { std::lock_guard<std::mutex> lock(mutex_); return calibrationSamples_; }
 
   static constexpr int kDebounceRequired = 2;
   static constexpr int kCooldownSamples = 5;
@@ -70,7 +70,7 @@ class ScramEngine {
   int calibrationSamples_ = 0;
   int totalEvaluations_ = 0;
   static constexpr int kCalibrationRequired = 5;
-  std::unordered_map<std::size_t, ScramFindingState> findingState_;
+  std::unordered_map<std::wstring, ScramFindingState> findingState_;
 };
 
 } // namespace monix

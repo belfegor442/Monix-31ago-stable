@@ -109,7 +109,10 @@ void CollectOsKernelData(Snapshot& snapshot) {
   }
 
   typedef NTSTATUS (NTAPI *NtQuerySystemInformation_t)(ULONG, PVOID, ULONG, PULONG);
-  auto pNtQSI = reinterpret_cast<NtQuerySystemInformation_t>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation"));
+  HMODULE ntdllMod = GetModuleHandleW(L"ntdll.dll");
+  auto pNtQSI = ntdllMod
+    ? reinterpret_cast<NtQuerySystemInformation_t>(GetProcAddress(ntdllMod, "NtQuerySystemInformation"))
+    : nullptr;
   if (pNtQSI) {
     ULONG retLen = 0;
     SYSTEM_HANDLE_INFORMATION_EX handleInfo {};
@@ -134,14 +137,14 @@ void CollectOsKernelData(Snapshot& snapshot) {
       st = pNtQSI(3, perfBuf.data(), perfLen, &perfLen);
       if (st == 0) {
         auto pPerf = reinterpret_cast<SYSTEM_PERFORMANCE_INFORMATION*>(perfBuf.data());
-        static ULONG prevPageFaultCount = 0;
+        static thread_local ULONG prevPageFaultCount = 0;
         if (prevPageFaultCount > 0 && pPerf->PageFaultCount >= prevPageFaultCount) {
           snapshot.pageFaultsDelta = pPerf->PageFaultCount - prevPageFaultCount;
         } else {
           snapshot.pageFaultsDelta = 0;
         }
         prevPageFaultCount = pPerf->PageFaultCount;
-        static LARGE_INTEGER prevIoReadBytes = {};
+        static thread_local LARGE_INTEGER prevIoReadBytes = {};
         if (prevIoReadBytes.QuadPart > 0 && pPerf->IosReadTransferCount.QuadPart >= prevIoReadBytes.QuadPart) {
           snapshot.ioReadBytesDelta = pPerf->IosReadTransferCount.QuadPart - prevIoReadBytes.QuadPart;
         } else {
@@ -149,7 +152,7 @@ void CollectOsKernelData(Snapshot& snapshot) {
         }
         prevIoReadBytes = pPerf->IosReadTransferCount;
 
-        static LARGE_INTEGER prevIoWriteBytes = {};
+        static thread_local LARGE_INTEGER prevIoWriteBytes = {};
         if (prevIoWriteBytes.QuadPart > 0 && pPerf->IosWriteTransferCount.QuadPart >= prevIoWriteBytes.QuadPart) {
           snapshot.ioWriteBytesDelta = pPerf->IosWriteTransferCount.QuadPart - prevIoWriteBytes.QuadPart;
         } else {

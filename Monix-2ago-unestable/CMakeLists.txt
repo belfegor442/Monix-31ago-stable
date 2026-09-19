@@ -150,7 +150,12 @@ target_compile_definitions(monix_core PRIVATE
 # --- Main executable sources ---
 set(MAIN_SOURCES
     "${MONIX_NATIVE}/main_new.cpp"
-    "${MONIX_NATIVE}/monixapp_impl.cpp"
+    "${MONIX_NATIVE}/monixapp_settings.cpp"
+    "${MONIX_NATIVE}/monixapp_telemetry_impl.cpp"
+    "${MONIX_NATIVE}/monixapp_scram.cpp"
+    "${MONIX_NATIVE}/monixapp_snapshot_new.cpp"
+    "${MONIX_NATIVE}/monixapp_window.cpp"
+    "${MONIX_NATIVE}/monixapp_render.cpp"
     "${MONIX_NATIVE}/monixapp_helpers_impl.cpp"
     "${MONIX_LEAF}/src/native/vulkan_renderer.cpp"
     "${MONIX_LEAF}/src/native/renderer_vk_unity.cpp"

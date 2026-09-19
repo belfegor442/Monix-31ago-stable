@@ -15,6 +15,7 @@ void MonixApp::ExportLogsJson() const {
   const auto path = paths_.exportsDir / (state_.session.id + L"-logs.json");
   std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   std::wofstream output(path);
+  if (!output.is_open()) return;
   output << L"[\n";
   for (std::size_t i = 0; i < state_.logState.entries.size(); ++i) {
     const auto& entry = state_.logState.entries[i];
@@ -41,6 +42,7 @@ void MonixApp::ExportLogsCsv() const {
   const auto path = paths_.exportsDir / (state_.session.id + L"-logs.csv");
   std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   std::wofstream output(path);
+  if (!output.is_open()) return;
   output << L"timestamp,level,domain,module,service,event_id,process_id,thread_id,repeat_count,message,metadata\n";
   for (const auto& entry : state_.logState.entries) {
     auto csvEscape = [](std::wstring s) -> std::wstring {

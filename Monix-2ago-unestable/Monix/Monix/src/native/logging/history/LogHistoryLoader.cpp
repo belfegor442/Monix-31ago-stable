@@ -18,10 +18,14 @@ void MonixApp::LoadRecentLogHistory() {
   }
 
   std::vector<std::filesystem::directory_entry> logFiles;
-  for (const auto& entry : std::filesystem::directory_iterator(paths_.logsDir)) {
-    if (entry.is_regular_file() && entry.path().extension() == L".log") {
-      logFiles.push_back(entry);
+  try {
+    for (const auto& entry : std::filesystem::directory_iterator(paths_.logsDir)) {
+      if (entry.is_regular_file() && entry.path().extension() == L".log") {
+        logFiles.push_back(entry);
+      }
     }
+  } catch (const std::exception&) {
+    return;
   }
   if (logFiles.empty()) {
     return;

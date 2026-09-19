@@ -41,6 +41,7 @@ void MonixApp::PlayAlertSound(LogLevel level) {
 }
 
 void MonixApp::PlayLogSound() {
+  std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   if (!config_.soundEnabled || !state_.loggedIn) {
     return;
   }

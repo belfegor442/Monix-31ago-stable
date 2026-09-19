@@ -72,7 +72,8 @@ void vk_buf::destroyBuffer(VkCtx& ctx, VkBufferResource& buf) {
 
 void vk_buf::uploadBuffer(VkCtx& ctx, VkBufferResource& dst, const void* data, VkDeviceSize size) {
     if (!dst.mapped) return;
-    memcpy(dst.mapped, data, static_cast<size_t>(size));
+    VkDeviceSize copySize = (size < dst.size) ? size : dst.size;
+    memcpy(dst.mapped, data, static_cast<size_t>(copySize));
 }
 
 bool vk_buf::createQuadBuffer(VkCtx& ctx) {

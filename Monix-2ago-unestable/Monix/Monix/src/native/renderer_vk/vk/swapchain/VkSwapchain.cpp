@@ -25,7 +25,11 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     auto& r = ctx.r;
 
     VkSurfaceCapabilitiesKHR caps{};
-    pfn_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r.physDev_, r.surface_, &caps);
+    VkResult capsResult = pfn_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r.physDev_, r.surface_, &caps);
+    if (capsResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to get surface capabilities\n");
+        return false;
+    }
 
     uint32_t formatCount = 0;
     if (pfn_vkGetPhysicalDeviceSurfaceFormatsKHR(r.physDev_, r.surface_, &formatCount, nullptr) != VK_SUCCESS || formatCount == 0) {
@@ -132,9 +136,18 @@ bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     }
 
     uint32_t swapImageCount = 0;
-    pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, nullptr);
+    VkResult siResult = pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, nullptr);
+    if (siResult != VK_SUCCESS || swapImageCount == 0) {
+        OutputDebugStringA("[VK] Failed to get swapchain image count\n");
+        return false;
+    }
     r.swapchainImages_.resize(swapImageCount);
-    pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, r.swapchainImages_.data());
+    siResult = pfn_vkGetSwapchainImagesKHR(r.device_, r.swapchain_, &swapImageCount, r.swapchainImages_.data());
+    if (siResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to get swapchain images\n");
+        r.swapchainImages_.clear();
+        return false;
+    }
 
     r.swapchainImageViews_.resize(swapImageCount);
     for (uint32_t i = 0; i < swapImageCount; i++) {

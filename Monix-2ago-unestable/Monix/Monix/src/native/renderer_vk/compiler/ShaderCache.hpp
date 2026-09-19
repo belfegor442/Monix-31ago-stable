@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -88,6 +89,7 @@ public:
 private:
     std::filesystem::path directory_;
     uint64_t max_size_bytes_;
+    mutable std::mutex mutex_;
     mutable uint64_t hits_ = 0;
     mutable uint64_t misses_ = 0;
     mutable uint64_t evictions_ = 0;

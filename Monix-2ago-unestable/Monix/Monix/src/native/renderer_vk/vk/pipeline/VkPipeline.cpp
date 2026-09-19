@@ -21,7 +21,11 @@ VkPipelineLayout vk_pipe::createPipelineLayout(VkCtx& ctx,
     layoutInfo.pPushConstantRanges = pushRanges.data();
 
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    pfn_vkCreatePipelineLayout(ctx.device(), &layoutInfo, nullptr, &layout);
+    VkResult result = pfn_vkCreatePipelineLayout(ctx.device(), &layoutInfo, nullptr, &layout);
+    if (result != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to create pipeline layout\n");
+        return VK_NULL_HANDLE;
+    }
     return layout;
 }
 

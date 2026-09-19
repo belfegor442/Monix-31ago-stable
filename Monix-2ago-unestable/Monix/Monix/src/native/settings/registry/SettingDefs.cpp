@@ -525,6 +525,55 @@ const std::array<SettingDef, kSettingCount>& BuildRegistry() {
         SettingType::Enum,
         0.0, 2.0, 1.0, 0, nullptr, 3, kProcessPriorityNames
       },
+      {
+        SettingId::TransitionEnabled,
+        L"Transition",
+        "transition_enabled",
+        SettingType::Bool,
+        0, 0, 0, 0, nullptr, 0, nullptr
+      },
+      {
+        SettingId::TransitionDurationMs,
+        L"Transition Duration",
+        "transition_duration_ms",
+        SettingType::Double,
+        50.0, 1000.0, 10.0, 1, nullptr, 0, nullptr
+      },
+      {
+        SettingId::TransitionScanlineWidth,
+        L"Transition Scanline",
+        "transition_scanline_width",
+        SettingType::Double,
+        0.001, 0.1, 0.002, 3, nullptr, 0, nullptr
+      },
+      {
+        SettingId::TransitionIntensity,
+        L"Transition Intensity",
+        "transition_intensity",
+        SettingType::Double,
+        0.0, 1.0, 0.05, 3, nullptr, 0, nullptr
+      },
+      {
+        SettingId::TransitionDistortion,
+        L"Transition Distortion",
+        "transition_distortion",
+        SettingType::Double,
+        0.0, 0.05, 0.001, 3, nullptr, 0, nullptr
+      },
+      {
+        SettingId::TransitionNoise,
+        L"Transition Noise",
+        "transition_noise",
+        SettingType::Double,
+        0.0, 0.1, 0.002, 3, nullptr, 0, nullptr
+      },
+      {
+        SettingId::TransitionFlicker,
+        L"Transition Flicker",
+        "transition_flicker",
+        SettingType::Double,
+        0.0, 0.1, 0.002, 3, nullptr, 0, nullptr
+      },
   }};
   return s_registry;
 }

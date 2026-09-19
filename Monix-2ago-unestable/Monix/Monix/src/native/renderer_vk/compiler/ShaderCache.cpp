@@ -151,6 +151,7 @@ ShaderCacheKey ShaderCache::makeKey(const CacheKeyComponents& components) const 
 }
 
 ShaderCacheEntry ShaderCache::entryFor(const ShaderCacheKey& key) const {
+    std::lock_guard lock(mutex_);
     auto base = directory_ / key.digest;
     ShaderCacheEntry entry;
     entry.spirvPath = base;
@@ -308,6 +309,7 @@ Status ShaderCache::invalidateAll() {
 }
 
 Status ShaderCache::evict() {
+    std::lock_guard lock(mutex_);
     struct CacheEntryInfo {
         std::filesystem::path path;
         uint64_t timestamp = 0;
@@ -361,6 +363,7 @@ Status ShaderCache::evict() {
 }
 
 CacheStats ShaderCache::stats() const {
+    std::lock_guard lock(mutex_);
     CacheStats s;
     s.hits = hits_;
     s.misses = misses_;
@@ -383,7 +386,7 @@ CacheStats ShaderCache::stats() const {
     return s;
 }
 
-void ShaderCache::recordHit() const { hits_++; }
-void ShaderCache::recordMiss() const { misses_++; }
+void ShaderCache::recordHit() const { std::lock_guard lock(mutex_); hits_++; }
+void ShaderCache::recordMiss() const { std::lock_guard lock(mutex_); misses_++; }
 
 }  // namespace monix::renderer_vk

@@ -56,16 +56,16 @@ std::wstring RegistrySettingValueText(SettingId id, const Config& config) {
         case LogLevel::Warn:     return L"WARN";
         case LogLevel::Error:    return L"ERROR";
         case LogLevel::Critical: return L"CRITICAL";
+        default:                 return L"DEBUG";
       }
-      return L"DEBUG";
     }
     case SettingId::LogViewMode: {
       switch (config.logViewMode) {
         case LogViewMode::Timeline:    return L"Timeline";
         case LogViewMode::Structured:  return L"Structured";
         case LogViewMode::Compact:     return L"Compact";
+        default:                       return L"Structured";
       }
-      return L"Structured";
     }
     case SettingId::LogMilliseconds: {
       return config.logMilliseconds ? L"YES" : L"NO";
@@ -264,6 +264,27 @@ std::wstring RegistrySettingValueText(SettingId id, const Config& config) {
       if (static_cast<int>(config.processPriority) >= 0 && static_cast<int>(config.processPriority) < 3)
         return names[static_cast<int>(config.processPriority)];
       return L"UNKNOWN";
+    }
+    case SettingId::TransitionEnabled: {
+      return config.transitionEnabled ? L"YES" : L"NO";
+    }
+    case SettingId::TransitionDurationMs: {
+      { wchar_t buf[64]; swprintf_s(buf, L"%.1f", static_cast<double>(config.transitionDurationMs)); return buf; }
+    }
+    case SettingId::TransitionScanlineWidth: {
+      { wchar_t buf[64]; swprintf_s(buf, L"%.3f", static_cast<double>(config.transitionScanlineWidth)); return buf; }
+    }
+    case SettingId::TransitionIntensity: {
+      { wchar_t buf[64]; swprintf_s(buf, L"%.3f", static_cast<double>(config.transitionIntensity)); return buf; }
+    }
+    case SettingId::TransitionDistortion: {
+      { wchar_t buf[64]; swprintf_s(buf, L"%.3f", static_cast<double>(config.transitionDistortion)); return buf; }
+    }
+    case SettingId::TransitionNoise: {
+      { wchar_t buf[64]; swprintf_s(buf, L"%.3f", static_cast<double>(config.transitionNoise)); return buf; }
+    }
+    case SettingId::TransitionFlicker: {
+      { wchar_t buf[64]; swprintf_s(buf, L"%.3f", static_cast<double>(config.transitionFlicker)); return buf; }
     }
     default: break;
   }
@@ -556,6 +577,34 @@ bool RegistrySaveSetting(SettingId id, const Config& config, std::ostream& outpu
     }
     case SettingId::ProcessPriority: {
       output << "process_priority=" << static_cast<int>(config.processPriority) << "\n";
+      return true;
+    }
+    case SettingId::TransitionEnabled: {
+      output << "transition_enabled=" << (config.transitionEnabled ? "true" : "false") << "\n";
+      return true;
+    }
+    case SettingId::TransitionDurationMs: {
+      output << "transition_duration_ms=" << config.transitionDurationMs << "\n";
+      return true;
+    }
+    case SettingId::TransitionScanlineWidth: {
+      output << "transition_scanline_width=" << config.transitionScanlineWidth << "\n";
+      return true;
+    }
+    case SettingId::TransitionIntensity: {
+      output << "transition_intensity=" << config.transitionIntensity << "\n";
+      return true;
+    }
+    case SettingId::TransitionDistortion: {
+      output << "transition_distortion=" << config.transitionDistortion << "\n";
+      return true;
+    }
+    case SettingId::TransitionNoise: {
+      output << "transition_noise=" << config.transitionNoise << "\n";
+      return true;
+    }
+    case SettingId::TransitionFlicker: {
+      output << "transition_flicker=" << config.transitionFlicker << "\n";
       return true;
     }
     default: break;
@@ -921,6 +970,41 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         case SettingId::ProcessPriority: {
           int v;
           if (TryParseInt(value, v)) { config.processPriority = std::clamp(v, 0, 2); return true; }
+          return false;
+        }
+        case SettingId::TransitionEnabled: {
+          bool b;
+          if (TryParseBool(value, b)) { config.transitionEnabled = b; return true; }
+          return false;
+        }
+        case SettingId::TransitionDurationMs: {
+          double d;
+          if (TryParseDouble(value, d)) { config.transitionDurationMs = d; return true; }
+          return false;
+        }
+        case SettingId::TransitionScanlineWidth: {
+          double d;
+          if (TryParseDouble(value, d)) { config.transitionScanlineWidth = d; return true; }
+          return false;
+        }
+        case SettingId::TransitionIntensity: {
+          double d;
+          if (TryParseDouble(value, d)) { config.transitionIntensity = d; return true; }
+          return false;
+        }
+        case SettingId::TransitionDistortion: {
+          double d;
+          if (TryParseDouble(value, d)) { config.transitionDistortion = d; return true; }
+          return false;
+        }
+        case SettingId::TransitionNoise: {
+          double d;
+          if (TryParseDouble(value, d)) { config.transitionNoise = d; return true; }
+          return false;
+        }
+        case SettingId::TransitionFlicker: {
+          double d;
+          if (TryParseDouble(value, d)) { config.transitionFlicker = d; return true; }
           return false;
         }
         default: break;

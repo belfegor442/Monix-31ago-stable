@@ -19,10 +19,10 @@ void LogSehToCrashLog(const char* phase, unsigned int code, const char* exName) 
       phase, code, exName, (unsigned long)GetCurrentThreadId());
     if (len > 0 && static_cast<size_t>(len) < sizeof(buf)) {
       DWORD written = 0;
-      WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
-    }
-    FlushFileBuffers(h);
-    CloseHandle(h);
+        WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
+      }
+      FlushFileBuffers(h);
+      CloseHandle(h);
   }
 }
 
@@ -52,6 +52,7 @@ void SehTranslator(unsigned int code, _EXCEPTION_POINTERS* /*ep*/) {
         DWORD written = 0;
         WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
       }
+      FlushFileBuffers(h);
       CloseHandle(h);
     }
     TerminateProcess(GetCurrentProcess(), 0xC00000FD);
@@ -73,6 +74,7 @@ bool HeapOk(const char* tag) {
         DWORD written = 0;
         WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
       }
+      FlushFileBuffers(h);
       CloseHandle(h);
     }
   }
@@ -99,6 +101,7 @@ void CheckStackCanaries() {
         DWORD written = 0;
         WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
       }
+      FlushFileBuffers(h);
       CloseHandle(h);
     }
   }

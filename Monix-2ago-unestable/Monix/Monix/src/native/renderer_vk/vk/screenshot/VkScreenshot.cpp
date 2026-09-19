@@ -12,7 +12,7 @@ void vk_ss::requestScreenshot(VkCtx& ctx, uint32_t w, uint32_t h) {
     r.screenshot_.pending = true;
     r.screenshot_.width = w;
     r.screenshot_.height = h;
-    r.screenshot_.pixels.resize(w * h * 4);
+    r.screenshot_.pixels.resize(static_cast<size_t>(w) * h * 4);
     r.screenshotCopied_ = false;
 }
 

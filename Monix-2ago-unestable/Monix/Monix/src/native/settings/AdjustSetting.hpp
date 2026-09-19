@@ -364,12 +364,15 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
     }
     case SettingId::FrameTargetFps: {
       int index = std::clamp(cfg.frameTargetFps, 0, 120);
+      int prev = index;
       if (index == 0) index = 30;
       else if (index == 30) index = 60;
       else if (index == 60) index = 120;
       else index = 0;
       cfg.frameTargetFps = index;
-      mutation.changed = true;
+      if (index != prev) {
+        mutation.changed = true;
+      }
       break;
     }
     case SettingId::VSyncEnabled:
@@ -387,6 +390,27 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
       }
       break;
     }
+    case SettingId::TransitionEnabled:
+      changeBool(cfg.transitionEnabled);
+      break;
+    case SettingId::TransitionDurationMs:
+      changeDouble(cfg.transitionDurationMs, 10.0, 50.0, 1000.0);
+      break;
+    case SettingId::TransitionScanlineWidth:
+      changeDouble(cfg.transitionScanlineWidth, 0.002, 0.001, 0.1);
+      break;
+    case SettingId::TransitionIntensity:
+      changeDouble(cfg.transitionIntensity, 0.05, 0.0, 1.0);
+      break;
+    case SettingId::TransitionDistortion:
+      changeDouble(cfg.transitionDistortion, 0.001, 0.0, 0.05);
+      break;
+    case SettingId::TransitionNoise:
+      changeDouble(cfg.transitionNoise, 0.002, 0.0, 0.1);
+      break;
+    case SettingId::TransitionFlicker:
+      changeDouble(cfg.transitionFlicker, 0.002, 0.0, 0.1);
+      break;
   }
 
   return mutation;

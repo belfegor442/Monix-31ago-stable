@@ -78,14 +78,18 @@ bool vk_inst::pickPhysicalDevice(VkCtx& ctx) {
     auto& r = ctx.r;
 
     uint32_t deviceCount = 0;
-    pfn_vkEnumeratePhysicalDevices(r.instance_, &deviceCount, nullptr);
-    if (deviceCount == 0) {
+    VkResult enumResult = pfn_vkEnumeratePhysicalDevices(r.instance_, &deviceCount, nullptr);
+    if (enumResult != VK_SUCCESS || deviceCount == 0) {
         OutputDebugStringA("[VK] No Vulkan physical devices found\n");
         return false;
     }
 
     std::vector<VkPhysicalDevice> devices(deviceCount);
-    pfn_vkEnumeratePhysicalDevices(r.instance_, &deviceCount, devices.data());
+    enumResult = pfn_vkEnumeratePhysicalDevices(r.instance_, &deviceCount, devices.data());
+    if (enumResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to enumerate physical devices\n");
+        return false;
+    }
 
     for (auto& dev : devices) {
         VkPhysicalDeviceProperties props{};
@@ -101,8 +105,8 @@ bool vk_inst::pickPhysicalDevice(VkCtx& ctx) {
 
     VkPhysicalDeviceProperties props{};
     pfn_vkGetPhysicalDeviceProperties(r.physDev_, &props);
-    char buf[256];
-    sprintf_s(buf, "[VK] Using GPU: %s\n", props.deviceName);
+    char buf[512];
+    sprintf_s(buf, "[VK] Using GPU: %.240s\n", props.deviceName);
     OutputDebugStringA(buf);
 
     uint32_t queueFamilyCount = 0;

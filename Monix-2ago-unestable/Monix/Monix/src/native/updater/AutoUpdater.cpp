@@ -18,6 +18,9 @@ AutoUpdater::AutoUpdater() {
     WINHTTP_NO_PROXY_BYPASS,
     0
   );
+  if (hSession_) {
+    WinHttpSetTimeouts(hSession_, 10000, 10000, 30000, 30000);
+  }
 }
 
 AutoUpdater::~AutoUpdater() {
@@ -29,10 +32,10 @@ AutoUpdater::~AutoUpdater() {
 }
 
 void AutoUpdater::CancelPendingCheck() {
-  if (worker_.joinable()) {
-    worker_.detach();
-  }
   checking_.store(false);
+  if (worker_.joinable()) {
+    worker_.join();
+  }
 }
 
 bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {

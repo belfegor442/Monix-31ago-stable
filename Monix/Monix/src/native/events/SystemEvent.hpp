@@ -28,8 +28,8 @@ inline const wchar_t* EventSeverityName(EventSeverity s) {
     case EventSeverity::Medium:   return L"MEDIUM";
     case EventSeverity::High:     return L"HIGH";
     case EventSeverity::Critical: return L"CRITICAL";
+    default:                      return L"UNKNOWN";
   }
-  return L"UNKNOWN";
 }
 
 inline const wchar_t* EventCategoryName(EventCategory c) {
@@ -52,8 +52,8 @@ inline const wchar_t* EventCategoryName(EventCategory c) {
     case EventCategory::Display:       return L"DISPLAY";
     case EventCategory::Driver:        return L"DRIVER";
     case EventCategory::Renderer:      return L"RENDERER";
+    default:                           return L"UNKNOWN";
   }
-  return L"UNKNOWN";
 }
 
 struct SystemEvent {

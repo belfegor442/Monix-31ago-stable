@@ -466,6 +466,19 @@ class CoreMonitorTheme {
     return static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0);
   }
 
+  static std::wstring FormatBytes(std::uint64_t bytes) {
+    if (bytes >= 1073741824ull) {
+      return Fixed(static_cast<double>(bytes) / 1073741824.0, 1) + L"GB";
+    }
+    if (bytes >= 1048576ull) {
+      return Fixed(static_cast<double>(bytes) / 1048576.0, 0) + L"MB";
+    }
+    if (bytes >= 1024ull) {
+      return Fixed(static_cast<double>(bytes) / 1024.0, 0) + L"KB";
+    }
+    return std::to_wstring(bytes) + L"B";
+  }
+
   static std::wstring RateText(std::uint64_t bytesPerSec, double fallbackMb) {
     double mb = bytesPerSec > 0 ? static_cast<double>(bytesPerSec) / (1024.0 * 1024.0) : fallbackMb;
     return Fixed(mb, 1) + L" MB/s";
@@ -488,7 +501,7 @@ class CoreMonitorTheme {
 
   static void Text(HDC dc, RECT rect, const std::wstring& text, HFONT font, COLORREF color, UINT format, bool glow = true) {
     SetBkMode(dc, TRANSPARENT);
-    HGDIOBJ oldFont = SelectObject(dc, font);
+    HGDIOBJ oldFont = font ? SelectObject(dc, font) : nullptr;
     if (glow) {
       RECT g1 = rect;
       OffsetRect(&g1, 1, 0);
@@ -505,7 +518,7 @@ class CoreMonitorTheme {
     }
     SetTextColor(dc, color);
     DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rect, format);
-    SelectObject(dc, oldFont);
+    if (oldFont) SelectObject(dc, oldFont);
   }
 
   static void TextLine(HDC dc, const Canvas& c, int x, int y, int w, const std::wstring& text, HFONT font, int lineHeight, COLORREF color) {
@@ -1100,7 +1113,7 @@ class CoreMonitorTheme {
       { L"CPU",     cpuPct,  Fixed(cpuPct, 0) + L"%  " + Fixed(s.cpuCoreTempC > 0.0 ? s.cpuCoreTempC : 0.0, 0) + L"C" },
       { L"MEMORY",  ramPct,  Fixed(ramPct, 0) + L"%  " + (s.ramTotalBytes ? Fixed(BytesToGb(s.ramUsedBytes), 1) + L"/" + Fixed(BytesToGb(s.ramTotalBytes), 0) + L"GB" : L"") },
       { L"GPU",     gpuPct,  Fixed(gpuPct, 0) + L"%  " + Fixed(gpuTemp, 0) + L"C" },
-      { L"STORAGE", diskPct, Fixed(diskPct, 0) + L"%  " + (s.diskTotalBytes ? Fixed(BytesToGb(s.diskTotalBytes - s.diskFreeBytes), 0) + L"/" + Fixed(BytesToGb(s.diskTotalBytes), 0) + L"GB" : L"") },
+      { L"STORAGE", diskPct, Fixed(diskPct, 0) + L"%  " + (s.diskTotalBytes && s.diskFreeBytes <= s.diskTotalBytes ? Fixed(BytesToGb(s.diskTotalBytes - s.diskFreeBytes), 0) + L"/" + Fixed(BytesToGb(s.diskTotalBytes), 0) + L"GB" : L"") },
       { L"NETWORK", netPct,  L"DN " + RateTextShort(s.netDownBytesPerSec, 0.0) + L" UP " + RateTextShort(s.netUpBytesPerSec, 0.0) },
       { L"SECURITY", s.selfSignatureValid == 0 ? 90.0 : s.selfSignatureValid < 0 ? 50.0 : 5.0, s.selfSignatureValid == 0 ? L"SIGN FAIL" : s.selfSignatureValid < 0 ? L"UNKNOWN" : L"VERIFIED" }
     }};
@@ -1126,7 +1139,7 @@ class CoreMonitorTheme {
       L"DISK USAGE", ctx.fonts.smallText, s_pal->green, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     const Snapshot& s = SnapshotOrDefault(ctx);
     const double diskPct = s.diskPctUsed > 0.0 ? s.diskPctUsed : 48.0;
-    const double diskUsedGB = s.diskTotalBytes ? BytesToGb(s.diskTotalBytes - s.diskFreeBytes) : 231.0;
+    const double diskUsedGB = (s.diskTotalBytes && s.diskFreeBytes <= s.diskTotalBytes) ? BytesToGb(s.diskTotalBytes - s.diskFreeBytes) : 231.0;
     const double diskTotalGB = s.diskTotalBytes ? BytesToGb(s.diskTotalBytes) : 476.0;
     const std::array<std::wstring, 3> labels {
       L"C:\\  " + Fixed(diskUsedGB, 0) + L" / " + Fixed(diskTotalGB, 0) + L" GB [" + Fixed(diskPct, 0) + L"%]",

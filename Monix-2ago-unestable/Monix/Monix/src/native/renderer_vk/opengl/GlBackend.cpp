@@ -535,7 +535,7 @@ GlReadbackResult GlBackend::execute(const void* sourcePixels, uint32_t srcW, uin
     fn_glBindFramebuffer(GL_FRAMEBUFFER, last.fbo);
     result.width = last.width;
     result.height = last.height;
-    result.pixels.resize(result.width * result.height * 4);
+    result.pixels.resize(static_cast<size_t>(result.width) * result.height * 4);
     glReadPixels(0, 0, result.width, result.height, GL_RGBA, GL_UNSIGNED_BYTE, result.pixels.data());
 
     fn_glBindFramebuffer(GL_FRAMEBUFFER, 0);

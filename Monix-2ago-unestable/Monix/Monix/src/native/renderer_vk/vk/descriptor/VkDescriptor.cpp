@@ -31,7 +31,11 @@ VkDescriptorSetLayout vk_desc::createDescriptorSetLayout(VkCtx& ctx,
     layoutInfo.pBindings = bindings.data();
 
     VkDescriptorSetLayout layout = VK_NULL_HANDLE;
-    pfn_vkCreateDescriptorSetLayout(r.device_, &layoutInfo, nullptr, &layout);
+    VkResult result = pfn_vkCreateDescriptorSetLayout(r.device_, &layoutInfo, nullptr, &layout);
+    if (result != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to create descriptor set layout\n");
+        return VK_NULL_HANDLE;
+    }
     return layout;
 }
 
@@ -49,7 +53,11 @@ VkDescriptorSet vk_desc::allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout
     allocInfo.pSetLayouts = &layout;
 
     VkDescriptorSet set = VK_NULL_HANDLE;
-    pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
+    VkResult result = pfn_vkAllocateDescriptorSets(r.device_, &allocInfo, &set);
+    if (result != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to allocate descriptor set\n");
+        return VK_NULL_HANDLE;
+    }
     return set;
 }
 

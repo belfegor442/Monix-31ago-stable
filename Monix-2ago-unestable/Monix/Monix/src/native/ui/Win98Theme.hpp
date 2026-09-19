@@ -147,10 +147,10 @@ public:
 
   static void Text(HDC dc, RECT rect, const std::wstring& text, HFONT font, COLORREF color, UINT format) {
     SetBkMode(dc, TRANSPARENT);
-    HGDIOBJ oldFont = SelectObject(dc, font);
+    HGDIOBJ oldFont = font ? SelectObject(dc, font) : nullptr;
     SetTextColor(dc, color);
     DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &rect, format);
-    SelectObject(dc, oldFont);
+    if (oldFont) SelectObject(dc, oldFont);
   }
 
   static void TextLine(HDC dc, const Canvas& c, int x, int y, int w, const std::wstring& text, HFONT font, int lineHeight, COLORREF color) {
@@ -499,7 +499,7 @@ public:
   static void DrawTitleBar(HDC dc, const Canvas& c, const CoreMonitorThemeContext& ctx) {
     RECT titleBar = R(c, 0, 0, 1536, 28);
     for (int x = titleBar.left; x < titleBar.right; ++x) {
-      float t = static_cast<float>(x - titleBar.left) / static_cast<float>(titleBar.right - titleBar.left);
+      float t = (titleBar.right != titleBar.left) ? static_cast<float>(x - titleBar.left) / static_cast<float>(titleBar.right - titleBar.left) : 0.0f;
       int r = static_cast<int>(10 + t * 6.0);
       int g = static_cast<int>(36 + t * 16.0);
       int b = static_cast<int>(106 + t * 60.0);
@@ -512,7 +512,6 @@ public:
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     int btnSize = S(c, 18);
     int btnY = Y(c, 4);
-    int btnW = S(c, 18);
     RECT btnMin = { titleBar.right - S(c, 66), btnY, titleBar.right - S(c, 48), btnY + btnSize };
     RECT btnMax = { titleBar.right - S(c, 44), btnY, titleBar.right - S(c, 26), btnY + btnSize };
     RECT btnClose = { titleBar.right - S(c, 22), btnY, titleBar.right - S(c, 4), btnY + btnSize };
@@ -604,8 +603,9 @@ public:
       RECT iconRect = R(c, tabX + 8, ty + 8, 10, 10);
       HBRUSH iconBrush = CreateSolidBrush(tabs[i].iconColor);
       HGDIOBJ oldBrush = SelectObject(dc, iconBrush);
-      SelectObject(dc, GetStockObject(NULL_PEN));
+      HGDIOBJ oldIconPen = SelectObject(dc, GetStockObject(NULL_PEN));
       Rectangle(dc, iconRect.left, iconRect.top, iconRect.right, iconRect.bottom);
+      SelectObject(dc, oldIconPen);
       SelectObject(dc, oldBrush);
       DeleteObject(iconBrush);
 
@@ -621,7 +621,6 @@ public:
       tabX += tabW + 4;
     }
 
-    RECT logoArea = R(c, tabX + 20, 52, 1536 - tabX - 20, 40);
     Text(dc, R(c, tabX + 20, 52, 1536 - tabX - 20, 20), L"MONIX", c.fonts->titleBar, kWin98Navy,
          DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     Text(dc, R(c, tabX + 20, 68, 1536 - tabX - 20, 14), L"SYSTEM MONITOR", c.fonts->menuFont, kWin98DarkGray,
@@ -1517,21 +1516,26 @@ public:
     const int menuH = (std::max)(11, static_cast<int>(15 * scale));
     const int smallH = (std::max)(10, static_cast<int>(13 * scale));
     const int logH = (std::max)(10, static_cast<int>(13 * scale));
-    fonts.msSansSerif = CreateFontW(-msH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    { HFONT f = CreateFontW(-msH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
       FIXED_PITCH | FF_MODERN, uiFace.c_str());
-    fonts.titleBar = CreateFontW(-titleH, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+      if (f) fonts.msSansSerif = f; }
+    { HFONT f = CreateFontW(-titleH, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
       FIXED_PITCH | FF_MODERN, uiFace.c_str());
-    fonts.menuFont = CreateFontW(-menuH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+      if (f) fonts.titleBar = f; }
+    { HFONT f = CreateFontW(-menuH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
       FIXED_PITCH | FF_MODERN, uiFace.c_str());
-    fonts.smallFont = CreateFontW(-smallH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+      if (f) fonts.menuFont = f; }
+    { HFONT f = CreateFontW(-smallH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
       FIXED_PITCH | FF_MODERN, uiFace.c_str());
-    fonts.logFont = CreateFontW(-logH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+      if (f) fonts.smallFont = f; }
+    { HFONT f = CreateFontW(-logH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
       DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
       FIXED_PITCH | FF_MODERN, logFace.c_str());
+      if (f) fonts.logFont = f; }
     fonts.lineHeight = (std::max)(16, static_cast<int>(18 * scale));
     fonts.smallLineHeight = (std::max)(12, static_cast<int>(14 * scale));
     fonts.logLineHeight = (std::max)(12, static_cast<int>(14 * scale));
@@ -1644,9 +1648,7 @@ public:
   static int HitTestLogFilters(const RECT& clientRect, POINT point, int contentY, void* /*logs*/) {
     Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
     if (!PtInRect(&c.rect, point)) return -1;
-    const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
-    const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
-    (void)dx; (void)dy; (void)contentY;
+    (void)contentY;
     return -1;
   }
 
@@ -2021,7 +2023,7 @@ public:
 
       RECT logoBg = R(c, sx, sy, sw, 80);
       for (int lx = logoBg.left; lx < logoBg.right; ++lx) {
-        float t = static_cast<float>(lx - logoBg.left) / static_cast<float>(logoBg.right - logoBg.left);
+        float t = (logoBg.right != logoBg.left) ? static_cast<float>(lx - logoBg.left) / static_cast<float>(logoBg.right - logoBg.left) : 0.0f;
         int lr = static_cast<int>(0 + t * 20.0);
         int lg = static_cast<int>(0 + t * 20.0);
         int lb = static_cast<int>(128 + t * 40.0);

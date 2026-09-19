@@ -345,7 +345,7 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
     if (!sourceView) { OutputDebugStringA("[VK] renderPreset FAIL: sourceView null\n"); return false; }
 
     char buf[256];
-    sprintf_s(buf, "[VK] renderPreset: %zu passes, src=%dx%d\n", r.preset_.passes.size(), r.uploadImage_.width, r.uploadImage_.height);
+    sprintf_s(buf, "[VK] renderPreset: %zu passes, src=%ux%u\n", r.preset_.passes.size(), r.uploadImage_.width, r.uploadImage_.height);
     OutputDebugStringA(buf);
 
     for (size_t i = 0; i < r.preset_.passes.size(); i++) {
@@ -405,9 +405,13 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
                 }
 
                 if (imageView) {
-                    vk_desc::updateDescriptorSetTexture(ctx, pass.descriptorSet, binding,
-                        imageView, r.preset_.samplers[0].sampler,
-                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    VkSampler fallbackSampler = r.preset_.samplers.empty()
+                        ? VK_NULL_HANDLE : r.preset_.samplers[0].sampler;
+                    if (fallbackSampler) {
+                        vk_desc::updateDescriptorSetTexture(ctx, pass.descriptorSet, binding,
+                            imageView, fallbackSampler,
+                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+                    }
                 }
             }
         }

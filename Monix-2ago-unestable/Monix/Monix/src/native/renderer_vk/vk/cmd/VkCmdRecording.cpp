@@ -281,6 +281,7 @@ void vk_rec::cmdTransitionImage(VkCtx& ctx, VkImage img, VkImageLayout oldLayout
 
 void vk_rec::drawFullScreenQuad(VkCtx& ctx) {
     auto& r = ctx.r;
+    if (r.quadVbo_.buffer == VK_NULL_HANDLE) return;
     VkBuffer buffers[] = { r.quadVbo_.buffer };
     VkDeviceSize offsets[] = { 0 };
     pfn_vkCmdBindVertexBuffers(r.cmdBuffers_[r.currentFrame_], 0, 1, buffers, offsets);

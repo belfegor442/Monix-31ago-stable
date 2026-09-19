@@ -37,12 +37,21 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
     allocInfo.commandBufferCount = 1;
 
     VkCommandBuffer cmd;
-    pfn_vkAllocateCommandBuffers(r.device_, &allocInfo, &cmd);
+    VkResult allocResult = pfn_vkAllocateCommandBuffers(r.device_, &allocInfo, &cmd);
+    if (allocResult != VK_SUCCESS || cmd == VK_NULL_HANDLE) {
+        OutputDebugStringA("[VK] Failed to allocate command buffer for immediate transition\n");
+        return false;
+    }
 
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    pfn_vkBeginCommandBuffer(cmd, &beginInfo);
+    VkResult beginResult = pfn_vkBeginCommandBuffer(cmd, &beginInfo);
+    if (beginResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to begin command buffer for immediate transition\n");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
+    }
 
     VkImageMemoryBarrier barrier{};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -94,14 +103,24 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
     pfn_vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0,
         0, nullptr, 0, nullptr, 1, &barrier);
 
-    pfn_vkEndCommandBuffer(cmd);
+    VkResult endResult = pfn_vkEndCommandBuffer(cmd);
+    if (endResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to end command buffer for immediate transition\n");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
+    }
 
     VkSubmitInfo submitInfo{};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &cmd;
 
-    pfn_vkQueueSubmit(r.graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    VkResult submitResult = pfn_vkQueueSubmit(r.graphicsQueue_, 1, &submitInfo, VK_NULL_HANDLE);
+    if (submitResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed to submit queue for immediate transition\n");
+        pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
+        return false;
+    }
     pfn_vkQueueWaitIdle(r.graphicsQueue_);
 
     pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);

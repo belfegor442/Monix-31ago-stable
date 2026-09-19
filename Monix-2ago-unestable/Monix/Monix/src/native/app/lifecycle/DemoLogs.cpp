@@ -8,7 +8,12 @@
 using namespace monix;
 
 void MonixApp::SpawnDemoLogs() {
-  if (!state_.loggedIn) {
+  bool loggedIn = false;
+  {
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+    loggedIn = state_.loggedIn;
+  }
+  if (!loggedIn) {
     SetToast(L"Access denied — authentication required");
     return;
   }

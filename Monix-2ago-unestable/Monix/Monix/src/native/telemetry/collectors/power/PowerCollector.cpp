@@ -62,6 +62,7 @@ void CollectPowerData(Snapshot& snapshot) {
 
   HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   bool coInited = SUCCEEDED(hr);
+  bool comOwned = (hr == S_OK);
   if (coInited) {
     IWbemLocator* pLoc = nullptr;
     hr = CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (void**)&pLoc);
@@ -136,7 +137,7 @@ void CollectPowerData(Snapshot& snapshot) {
       }
       pLoc->Release();
     }
-    CoUninitialize();
+    if (comOwned) CoUninitialize();
   }
 
   snapshot.idlePowerDrawHigh = 0;

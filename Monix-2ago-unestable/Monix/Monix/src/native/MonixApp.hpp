@@ -85,24 +85,26 @@ using monix::PerformanceSettings;
 
 inline void FillSolid(HDC dc, const RECT& rect, COLORREF color) {
   HBRUSH br = CreateSolidBrush(color);
+  if (!br) return;
   FillRect(dc, &rect, br);
   DeleteObject(br);
 }
 
 inline void DrawRectOutline(HDC dc, const RECT& rect, COLORREF color) {
   HPEN pen = CreatePen(PS_SOLID, 1, color);
+  if (!pen) return;
   HBRUSH oldBr = (HBRUSH)SelectObject(dc, GetStockObject(NULL_BRUSH));
   HPEN oldPen = (HPEN)SelectObject(dc, pen);
   Rectangle(dc, rect.left, rect.top, rect.right, rect.bottom);
-  SelectObject(dc, oldPen);
-  SelectObject(dc, oldBr);
+  if (oldPen) SelectObject(dc, oldPen);
+  if (oldBr) SelectObject(dc, oldBr);
   DeleteObject(pen);
 }
 
 class MonixApp {
  public:
   MonixApp();
-  ~MonixApp();
+  virtual ~MonixApp();
 
   int Run(HINSTANCE instance, int showCommand);
   void SetTestMode() { testMode_ = true; }

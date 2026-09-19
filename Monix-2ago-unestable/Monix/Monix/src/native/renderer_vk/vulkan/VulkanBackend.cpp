@@ -134,8 +134,9 @@ void VulkanBackend::setRenderer(VulkanRenderer* renderer) {
 std::vector<uint32_t> VulkanBackend::spirvToWords(const std::vector<unsigned char>& bytes) {
     if (bytes.empty()) return {};
     const size_t wordCount = bytes.size() / 4;
+    const size_t validBytes = wordCount * 4;
     std::vector<uint32_t> words(wordCount);
-    std::memcpy(words.data(), bytes.data(), wordCount * 4);
+    std::memcpy(words.data(), bytes.data(), validBytes);
     return words;
 }
 
@@ -179,9 +180,11 @@ std::vector<float> VulkanBackend::buildPushDefaults(const CompiledPass& pass) co
             value = param->defaultValue;
         }
 
-        uint32_t floatIndex = member.offset / sizeof(float);
-        if (floatIndex < defaults.size()) {
-            defaults[floatIndex] = value;
+        if (member.offset + sizeof(float) <= pc.size) {
+            uint32_t floatIndex = member.offset / sizeof(float);
+            if (floatIndex < defaults.size()) {
+                defaults[floatIndex] = value;
+            }
         }
     }
 
@@ -317,6 +320,11 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
         return Status::failure("beginFrame failed");
     }
 
+    if (width == 0 || height == 0) {
+        renderer_->endFrame();
+        return Status::failure("Invalid dimensions");
+    }
+
     const auto& preset = renderer_->currentPreset();
     if (!preset.valid()) {
         renderer_->endFrame();
@@ -340,10 +348,15 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
             rtW = width;
             rtH = height;
         } else {
+            if (!pass.renderTarget.view || !pass.renderTarget.image) {
+                continue;
+            }
             rtView = pass.renderTarget.view;
             rtW = pass.width;
             rtH = pass.height;
         }
+
+        if (rtW == 0 || rtH == 0) continue;
 
         if (isLastPass) {
             renderer_->cmdTransitionImage(renderer_->currentSwapchainImage(),

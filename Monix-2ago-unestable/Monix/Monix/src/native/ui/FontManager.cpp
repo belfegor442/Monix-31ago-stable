@@ -10,6 +10,16 @@
 using namespace monix;
 
 void MonixApp::LoadRuntimeAssets() {
+  if (privateFontLoaded_) {
+    const auto& old = paths_.fontList[state_.currentFontIndex];
+    if (!old.filePath.empty()) {
+      RemoveFontResourceExW(old.filePath.c_str(), FR_PRIVATE, nullptr);
+    } else if (std::filesystem::exists(paths_.fontFile)) {
+      RemoveFontResourceExW(paths_.fontFile.c_str(), FR_PRIVATE, nullptr);
+    }
+    privateFontLoaded_ = false;
+  }
+
   if (IsCoreMonitorThemeActive() && !paths_.fontList.empty()) {
     for (size_t i = 0; i < paths_.fontList.size(); ++i) {
       const auto& candidate = paths_.fontList[i];
@@ -28,7 +38,7 @@ void MonixApp::LoadRuntimeAssets() {
     }
   }
 
-  if (!paths_.fontList.empty() && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
+  if (!paths_.fontList.empty() && state_.currentFontIndex >= 0 && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
     const auto& font = paths_.fontList[state_.currentFontIndex];
     if (!font.filePath.empty() && std::filesystem::exists(font.filePath)) {
       if (AddFontResourceExW(font.filePath.c_str(), FR_PRIVATE, nullptr) > 0) {
@@ -48,16 +58,9 @@ void MonixApp::LoadRuntimeAssets() {
 
 void MonixApp::SwitchFont(int direction) {
   if (paths_.fontList.size() <= 1) return;
-  state_.currentFontIndex = state_.currentFontIndex % static_cast<int>(paths_.fontList.size());
-  if (state_.currentFontIndex < 0) state_.currentFontIndex = 0;
-  if (privateFontLoaded_) {
-    const auto& old = paths_.fontList[state_.currentFontIndex];
-    if (!old.filePath.empty()) {
-      RemoveFontResourceExW(old.filePath.c_str(), FR_PRIVATE, nullptr);
-    }
-    privateFontLoaded_ = false;
-  }
-  state_.currentFontIndex = (state_.currentFontIndex + direction + static_cast<int>(paths_.fontList.size())) % static_cast<int>(paths_.fontList.size());
+  const int size = static_cast<int>(paths_.fontList.size());
+  state_.currentFontIndex = ((state_.currentFontIndex % size) + size) % size;
+  state_.currentFontIndex = (state_.currentFontIndex + direction + size) % size;
   LoadRuntimeAssets();
   CreateUiFonts();
 }
@@ -96,9 +99,7 @@ void MonixApp::MeasureFontMetrics() {
 }
 
 void MonixApp::CreateUiFonts() {
-  if (IsCoreMonitorThemeActive()) {
-    LoadRuntimeAssets();
-  }
+  LoadRuntimeAssets();
   DestroyUiFonts();
 
   const auto scale = [&](int base) {

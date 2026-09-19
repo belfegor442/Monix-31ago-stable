@@ -53,6 +53,10 @@ bool MonixApp::InitializeOpenGlBootstrap() {
   if (!openGl_.dc) {
     openGl_.dc = GetDC(hwnd_);
   }
+  if (!openGl_.dc) {
+    openGl_.status = L"Failed to obtain device context";
+    return false;
+  }
 
   std::string vendor = openGl_.vk.getVendor();
   std::string rendererName = openGl_.vk.getRenderer();
@@ -344,8 +348,8 @@ void MonixApp::ShutdownOpenGlBootstrap() {
     openGl_.vk.shutdown();
     openGl_.vkAvailable = false;
   }
-  if (openGl_.dc && hwnd_) {
-    ReleaseDC(hwnd_, openGl_.dc);
+  if (openGl_.dc && openGl_.hwnd) {
+    ReleaseDC(openGl_.hwnd, openGl_.dc);
     openGl_.dc = nullptr;
   }
   if (gdiplusToken_ != 0) {

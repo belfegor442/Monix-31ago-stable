@@ -135,6 +135,7 @@ void CollectSecurityData(Snapshot& snapshot) {
   }
 
   snapshot.suspiciousScriptHosts = 0;
+  snapshot.uacConsentProcesses = 0;
   snapshot.suspiciousModules.clear();
   snapshot.lsassAccessCount = 0;
   snapshot.debugPortActive = IsDebuggerPresent() ? 1 : 0;

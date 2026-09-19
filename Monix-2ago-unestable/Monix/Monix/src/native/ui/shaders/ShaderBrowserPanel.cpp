@@ -52,7 +52,7 @@ ShaderLanguage ShaderBrowserPanel::languageFromFilter() const {
     switch (state_.filter) {
     case ShaderLanguageFilter::GLSL:       return ShaderLanguage::GLSL;
     case ShaderLanguageFilter::Slang:      return ShaderLanguage::Slang;
-    case ShaderLanguageFilter::Preset:     return ShaderLanguage::Slang;
+    case ShaderLanguageFilter::Preset:     return ShaderLanguage::Unknown;
     case ShaderLanguageFilter::All:        return ShaderLanguage::Unknown;
     }
     return ShaderLanguage::Unknown;
@@ -435,6 +435,7 @@ bool ShaderBrowserPanel::matchesSearch(const ShaderLibraryEntry& entry) const {
 // FASE 16.6 — Favorites
 // ============================================================================
 void ShaderBrowserPanel::setFavorite(size_t libraryIndex, bool favorite) {
+    if (libraryIndex >= library_.entryCount()) return;
     auto* e = library_.entryMutable(libraryIndex);
     if (e) {
         e->isFavorite = favorite;
@@ -442,6 +443,7 @@ void ShaderBrowserPanel::setFavorite(size_t libraryIndex, bool favorite) {
 }
 
 bool ShaderBrowserPanel::isFavorite(size_t libraryIndex) const {
+    if (libraryIndex >= library_.entryCount()) return false;
     const auto* e = library_.entry(libraryIndex);
     return e && e->isFavorite;
 }

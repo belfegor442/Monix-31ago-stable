@@ -19,6 +19,7 @@ namespace monix {
 void CollectGpuDisplayInfo(Snapshot& snapshot) {
   {
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    bool comOwned = (hr == S_OK);
     if (SUCCEEDED(hr)) {
       IWbemLocator* pLoc = nullptr;
       hr = CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (void**)&pLoc);
@@ -57,7 +58,7 @@ void CollectGpuDisplayInfo(Snapshot& snapshot) {
         }
         pLoc->Release();
       }
-      CoUninitialize();
+      if (comOwned) CoUninitialize();
     }
   }
 

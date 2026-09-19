@@ -121,8 +121,12 @@ bool vk_cmd::transitionImageLayoutImmediate(VkCtx& ctx, VkImage image, VkImageLa
         pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
         return false;
     }
-    pfn_vkQueueWaitIdle(r.graphicsQueue_);
+
+    VkResult waitResult = pfn_vkQueueWaitIdle(r.graphicsQueue_);
+    if (waitResult != VK_SUCCESS) {
+        OutputDebugStringA("[VK] Failed waiting for queue idle after immediate transition\n");
+    }
 
     pfn_vkFreeCommandBuffers(r.device_, r.cmdPool_, 1, &cmd);
-    return true;
+    return waitResult == VK_SUCCESS;
 }

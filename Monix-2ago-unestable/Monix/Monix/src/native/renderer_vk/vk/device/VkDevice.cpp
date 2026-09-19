@@ -10,6 +10,11 @@ bool vk_dev::createLogicalDevice(VkCtx& ctx) {
     auto& r = ctx.r;
     float queuePriority = 1.0f;
 
+    if (r.graphicsFamily_ == UINT32_MAX || r.presentFamily_ == UINT32_MAX) {
+        OutputDebugStringA("[VK] Invalid queue family indices\n");
+        return false;
+    }
+
     std::vector<VkDeviceQueueCreateInfo> queueInfos;
     std::vector<uint32_t> uniqueFamilies;
     if (r.graphicsFamily_ == r.presentFamily_) {

@@ -72,7 +72,10 @@ bool GlBackend::createHiddenWindow(HWND parentHwnd) {
     wc.lpfnWndProc = GlOffscreenWndProc;
     wc.hInstance = hInst;
     wc.lpszClassName = kGlWndClass;
-    RegisterClassExW(&wc);
+    if (!RegisterClassExW(&wc)) {
+        DWORD err = GetLastError();
+        if (err != ERROR_CLASS_ALREADY_EXISTS) return false;
+    }
 
     hiddenHwnd_ = CreateWindowExW(0, kGlWndClass, L"",
         WS_POPUP, 0, 0, 2, 2, parentHwnd, nullptr, hInst, nullptr);
@@ -81,6 +84,7 @@ bool GlBackend::createHiddenWindow(HWND parentHwnd) {
 
 bool GlBackend::createGlContext() {
     glDc_ = GetDC(hiddenHwnd_);
+    if (!glDc_) return false;
 
     PIXELFORMATDESCRIPTOR pfd{};
     pfd.nSize = sizeof(pfd);
@@ -93,7 +97,7 @@ bool GlBackend::createGlContext() {
 
     int pf = ChoosePixelFormat(glDc_, &pfd);
     if (!pf) return false;
-    SetPixelFormat(glDc_, pf, &pfd);
+    if (!SetPixelFormat(glDc_, pf, &pfd)) return false;
 
     HGLRC tempRc = wglCreateContext(glDc_);
     if (!tempRc) return false;

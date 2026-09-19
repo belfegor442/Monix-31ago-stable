@@ -2358,7 +2358,7 @@ bool MonixApp::InitializeOpenGlBootstrap() {
         }
 
         wchar_t wbuf[256];
-        swprintf_s(wbuf, L"Loaded preset: %d passes, %d images",
+        swprintf(wbuf, 256, L"Loaded preset: %d passes, %d images",
           (int)compiled->passes.size(), (int)compiled->graph.images.size());
         openGl_.status = wbuf;
         PushLog(L"SHADER", L"INFO", wbuf,
@@ -2508,7 +2508,7 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     monix::renderer_vk::FrameContext fc{};
     auto status = openGl_.shaderRenderer->render(fc, srcFrame.pixels ? &srcFrame : nullptr);
     char buf[256];
-    sprintf_s(buf, "[MONIX] SHADER: ShaderRenderer::render %s\n", status.ok ? "OK" : "FAILED");
+    snprintf(buf, sizeof(buf), "[MONIX] SHADER: ShaderRenderer::render %s\n", status.ok ? "OK" : "FAILED");
     OutputDebugStringA(buf);
     if (!status.ok) {
       OutputDebugStringA(status.message.c_str());
@@ -9273,14 +9273,14 @@ void MonixApp::DrawClickDebug(HDC dc, const RECT& clientRect) {
   SetTextColor(dc, RGB(255, 255, 255));
 
   wchar_t line1[160];
-  swprintf_s(line1, L"CURSOR WND(%ld,%ld) -> BMP(%ld,%ld) | visX=%d visW=%d cw=%d ch=%d",
+  swprintf(line1, 160, L"CURSOR WND(%ld,%ld) -> BMP(%ld,%ld) | visX=%d visW=%d cw=%d ch=%d",
     cursorPt.x, cursorPt.y, cursorBmp.x, cursorBmp.y, visX, visW, cw, ch);
   RECT textR1 { clientRect.left + 4, clientRect.bottom - 50, clientRect.right - 4, clientRect.bottom - 30 };
   DrawText(dc, line1, -1, &textR1, DT_LEFT | DT_SINGLELINE);
 
   wchar_t line2[160];
   if (state_.clickDebugMs > 0 && GetTickCount64() - state_.clickDebugMs < 5000) {
-    swprintf_s(line2, L"CLICK WND(%ld,%ld) -> BMP(%ld,%ld)",
+    swprintf(line2, 160, L"CLICK WND(%ld,%ld) -> BMP(%ld,%ld)",
       state_.clickDebugWnd.x, state_.clickDebugWnd.y, state_.clickDebugBmp.x, state_.clickDebugBmp.y);
   } else {
     wcscpy_s(line2, L"Click anywhere to debug mapping");

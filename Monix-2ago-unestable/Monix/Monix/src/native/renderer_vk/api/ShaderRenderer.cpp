@@ -582,7 +582,10 @@ void ShaderRenderer::restorePreviousState() {
         rebuildStatistics();
 
         if (outputExtent_.width > 0 && outputExtent_.height > 0) {
-            backend_.loadCompiledPreset(*compiled_, outputExtent_.width, outputExtent_.height);
+            auto restoreStatus = backend_.loadCompiledPreset(*compiled_, outputExtent_.width, outputExtent_.height);
+            if (!restoreStatus) {
+                compiled_ = std::nullopt;
+            }
         }
     } else {
         compiled_ = std::nullopt;
@@ -622,6 +625,12 @@ GpuTestDiagnostic ShaderRenderer::runGpuValidationTest(const CompiledPreset& pre
     auto* renderer = backend_.renderer();
     uint32_t tw = gpuValidator_.profile().testWidth;
     uint32_t th = gpuValidator_.profile().testHeight;
+
+    if (tw == 0 || th == 0) {
+        diag.result = GpuTestResult::FailRenderFailed;
+        diag.detail = "Invalid test dimensions (zero)";
+        return diag;
+    }
 
     std::vector<uint8_t> testInput(static_cast<size_t>(tw) * th * 4);
     for (uint32_t y = 0; y < th; ++y) {

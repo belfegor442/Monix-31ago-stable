@@ -57,7 +57,8 @@ Result<CompiledGraph> RenderGraphBuilder::build(const PresetIr& preset,
                 resolution.kind == AliasKind::PassOutput) {
                 if (auto it = imageByName.find(sampler.name); it != imageByName.end()) {
                     resource = it->second;
-                } else if (resolution.kind == AliasKind::PassOutput && resolution.passIndex >= 0) {
+                } else if (resolution.kind == AliasKind::PassOutput && resolution.passIndex >= 0 &&
+                           static_cast<size_t>(resolution.passIndex) < preset.passes.size()) {
                     const auto& producerPass = preset.passes[resolution.passIndex];
                     const auto producerName = producerPass.alias.empty()
                         ? ("Pass" + std::to_string(producerPass.index))

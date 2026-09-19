@@ -149,7 +149,9 @@ target_compile_definitions(monix_core PRIVATE
 
 # --- Main executable sources ---
 set(MAIN_SOURCES
-    "${MONIX_NATIVE}/main.cpp"
+    "${MONIX_NATIVE}/main_new.cpp"
+    "${MONIX_NATIVE}/monixapp_impl.cpp"
+    "${MONIX_NATIVE}/monixapp_helpers_impl.cpp"
     "${MONIX_LEAF}/src/native/vulkan_renderer.cpp"
     "${MONIX_LEAF}/src/native/renderer_vk_unity.cpp"
     "${MONIX_NATIVE}/settings/SettingsRegistry.cpp"

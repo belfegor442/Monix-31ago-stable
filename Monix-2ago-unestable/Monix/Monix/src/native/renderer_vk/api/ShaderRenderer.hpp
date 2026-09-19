@@ -18,6 +18,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <stdexcept>
 
 namespace monix::renderer_vk {
 
@@ -43,7 +44,7 @@ public:
     Status pollHotReload();
 
     static void runCompilationTests();
-    const CompiledPreset* compiledPreset() const;
+    const CompiledPreset* compiledPreset() const { return compiled_.has_value() ? &*compiled_ : nullptr; }
     const RuntimeStatistics& statistics() const { return statistics_; }
     const VulkanBackendCapabilities& vulkanCapabilities() const { return backend_.capabilities(); }
     RuntimeBuildInfo buildInfo() const { return backend_.buildInfo(); }
@@ -54,7 +55,7 @@ public:
     ShaderCache* shaderCache() const { return shaderCache_.get(); }
 
     ShaderDependencyGraph& dependencyGraph() { return depGraph_; }
-    ShaderHotReload& hotReload() { return *hotReload_; }
+    ShaderHotReload& hotReload() { return hotReload_ ? *hotReload_ : throw std::runtime_error("Hot reload not initialized"); }
 
 private:
     Result<CompiledPreset> compilePreset(const std::filesystem::path& slangpPath);

@@ -10,11 +10,12 @@ struct VkCtx;
 
 namespace vk_desc {
 bool createDescriptorPool(VkCtx& ctx);
-VkDescriptorSetLayout createDescriptorSetLayout(VkCtx& ctx, std::span<const VkDescriptorSetLayoutBinding> bindings);
+void destroyDescriptorPool(VkCtx& ctx);
+[[nodiscard]] VkDescriptorSetLayout createDescriptorSetLayout(VkCtx& ctx, std::span<const VkDescriptorSetLayoutBinding> bindings);
 void destroyDescriptorSetLayout(VkCtx& ctx, VkDescriptorSetLayout layout);
-VkDescriptorSet allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout layout);
+[[nodiscard]] VkDescriptorSet allocateDescriptorSet(VkCtx& ctx, VkDescriptorSetLayout layout);
 void updateDescriptorSetTexture(VkCtx& ctx, VkDescriptorSet set, uint32_t binding,
-                                 VkImageView view, VkSampler sampler, VkImageLayout layout);
+                                  VkImageView view, VkSampler sampler, VkImageLayout layout);
 void updateDescriptorSetUniform(VkCtx& ctx, VkDescriptorSet set, uint32_t binding,
-                                 VkBuffer buffer, VkDeviceSize range);
+                                  VkBuffer buffer, VkDeviceSize range);
 }

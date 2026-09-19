@@ -42,33 +42,33 @@ public:
 
   void OnSnapshot(uint64_t tsNs, uint64_t snapshotId) {
     std::wstring label = L"Snapshot #" + std::to_wstring(snapshotId);
-    timeline_.AddSnapshot(tsNs, snapshotId, label);
+    uint64_t entryId = timeline_.AddSnapshot(tsNs, snapshotId, label);
     if (sessions_.HasActiveSession()) {
-      sessions_.RecordTimeline(Timeline::Entry(timeline_.TotalEntries() - 1));
+      sessions_.RecordTimeline(timeline_.Entry(entryId));
     }
   }
 
   void OnFinding(uint64_t findingId, const std::wstring& headline,
                   int riskScore, uint64_t tsNs) {
-    timeline_.AddFinding(findingId, headline, riskScore, tsNs);
+    uint64_t entryId = timeline_.AddFinding(findingId, headline, riskScore, tsNs);
     if (sessions_.HasActiveSession()) {
-      sessions_.RecordTimeline(Timeline::Entry(timeline_.TotalEntries() - 1));
+      sessions_.RecordTimeline(timeline_.Entry(entryId));
     }
   }
 
   void OnUserAction(const std::wstring& action, uint64_t tsNs) {
-    timeline_.AddUserAction(action, tsNs);
+    uint64_t entryId = timeline_.AddUserAction(action, tsNs);
     if (sessions_.HasActiveSession()) {
-      sessions_.RecordTimeline(Timeline::Entry(timeline_.TotalEntries() - 1));
+      sessions_.RecordTimeline(timeline_.Entry(entryId));
     }
   }
 
   void OnDiagnostic(const std::wstring& category,
                      const std::wstring& summary,
                      int severity, uint64_t tsNs) {
-    timeline_.AddDiagnostic(category, summary, severity, tsNs);
+    uint64_t entryId = timeline_.AddDiagnostic(category, summary, severity, tsNs);
     if (sessions_.HasActiveSession()) {
-      sessions_.RecordTimeline(Timeline::Entry(timeline_.TotalEntries() - 1));
+      sessions_.RecordTimeline(timeline_.Entry(entryId));
     }
   }
 
@@ -102,14 +102,11 @@ private:
     bus_.SubscribeAll([this](const SystemEvent& e) {
       if (!recording_) return;
 
-      timeline_.AddEvent(e);
+      uint64_t entryId = timeline_.AddEvent(e);
 
       if (sessions_.HasActiveSession()) {
         sessions_.RecordEvent(e);
-
-        SystemEvent eCopy = e;
-        eCopy.sessionEventIndex = sessions_.CurrentSession()->metadata.totalEvents;
-        sessions_.RecordTimeline(Timeline::Entry(timeline_.TotalEntries() - 1));
+        sessions_.RecordTimeline(timeline_.Entry(entryId));
       }
     });
   }

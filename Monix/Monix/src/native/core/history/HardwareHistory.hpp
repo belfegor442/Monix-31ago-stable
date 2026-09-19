@@ -332,7 +332,7 @@ private:
       alerts_.push_back(std::move(a));
     }
     while (alerts_.size() > kMaxAlerts) {
-      alerts_.erase(alerts_.begin());
+      alerts_.erase(alerts_.begin(), alerts_.begin() + (alerts_.size() - kMaxAlerts));
     }
   }
 

@@ -11,6 +11,7 @@
 #include "../core/history/HardwareHistory.hpp"
 #include "../core/Timeline.hpp"
 #include "../core/SessionManager.hpp"
+#include "../TextUtils.hpp"
 
 namespace monix {
 
@@ -486,7 +487,7 @@ private:
     std::wstringstream ss;
     ss << L"timestampNs,label,detail,severity\n";
     for (const auto& e : entries) {
-      ss << e.timestampNs << L"," << e.label << L"," << e.detail
+      ss << e.timestampNs << L"," << EscapeCsvField(e.label) << L"," << EscapeCsvField(e.detail)
          << L"," << static_cast<int>(e.severity) << L"\n";
     }
     return ss.str();

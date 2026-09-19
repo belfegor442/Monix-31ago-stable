@@ -10,6 +10,8 @@ struct VkImageResource;
 
 namespace vk_cmd {
 bool createCommandPool(VkCtx& ctx);
+void destroyCommandPool(VkCtx& ctx);
 bool allocateCommandBuffers(VkCtx& ctx);
-bool transitionImageLayoutImmediate(VkCtx& ctx, VkImage img, VkImageLayout oldLayout, VkImageLayout newLayout);
+void freeCommandBuffers(VkCtx& ctx);
+bool transitionImageLayoutImmediate(VkCtx& ctx, VkImage img, VkImageLayout oldlayout, VkImageLayout newLayout);
 }

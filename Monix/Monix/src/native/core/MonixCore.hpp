@@ -90,7 +90,7 @@ public:
 
     if (prev) {
       SystemSnapshot prevSys = SnapshotAdapter::FromLegacy(*prev);
-      prevSys.timestampNs = (prev->timestampNs > 0 && prev->timestampNs < tsNs) ? prev->timestampNs : tsNs - 1000000000ULL;
+      prevSys.timestampNs = (prev->timestampNs > 0 && prev->timestampNs < tsNs) ? prev->timestampNs : (tsNs > 1000000000ULL ? tsNs - 1000000000ULL : 1);
 
       SnapshotDiff diff = snapshotDiffer_.Compute(prevSys, sysSnap);
       if (diff.HasChanges()) {

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -65,6 +66,7 @@ private:
     uint32_t outputHeight_ = 0;
     bool presetLoaded_ = false;
     uint32_t frameCount_ = 0;
+    mutable std::mutex mutex_;
 
     struct Impl;
     std::unique_ptr<Impl> impl_;

@@ -318,10 +318,6 @@ Status ShaderRenderer::render(const FrameContext& frame, const FrameImage* sourc
     return status;
 }
 
-const CompiledPreset* ShaderRenderer::compiledPreset() const {
-    return compiled_ ? &*compiled_ : nullptr;
-}
-
 void ShaderRenderer::runCompilationTests() {
     extern void runCompilationPipelineTests();
     runCompilationPipelineTests();

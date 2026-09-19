@@ -46,7 +46,10 @@ public:
     }
   }
 
-  void SetWindowNs(uint64_t windowNs) { windowNs_ = windowNs; }
+  void SetWindowNs(uint64_t windowNs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    windowNs_ = windowNs;
+  }
 
   std::vector<CorrelatedSignal> RecentSignals(int count = 50) const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -129,6 +132,7 @@ public:
     std::vector<CorrelationCluster> clusters;
 
     if (signals_.empty()) return clusters;
+    if (windowNs_ < 2) return clusters;
 
     uint64_t startNs = signals_.front().timestampNs;
     uint64_t endNs = nowNs;

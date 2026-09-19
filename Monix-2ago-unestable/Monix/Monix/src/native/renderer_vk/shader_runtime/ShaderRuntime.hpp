@@ -61,8 +61,8 @@ public:
 
     const ShaderRuntimeConfig& config() const { return config_; }
 
-    void setCache(ShaderCache* cache) { cache_ = cache; }
-    const ShaderCache* cache() const { return cache_; }
+    void setCache(ShaderCache* cache) { std::lock_guard lock(cacheMutex_); cache_ = cache; }
+    const ShaderCache* cache() const { std::lock_guard lock(cacheMutex_); return cache_; }
 
     // 15 — cache status from last compile
     const std::string lastCacheStatus() const { std::lock_guard lock(cacheStatusMutex_); return lastCacheStatus_; }
@@ -71,6 +71,7 @@ public:
 private:
     ShaderRuntimeConfig config_;
     std::vector<std::unique_ptr<IShaderLanguageAdapter>> adapters_;
+    mutable std::mutex cacheMutex_;
     ShaderCache* cache_ = nullptr;
     mutable std::mutex cacheStatusMutex_;
     mutable std::string lastCacheStatus_ = "NONE";

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -36,7 +38,7 @@ struct TimelineEntry {
 
 class Timeline {
 public:
-  void AddSnapshot(uint64_t tsNs, uint64_t snapshotId, const std::wstring& label) {
+  uint64_t AddSnapshot(uint64_t tsNs, uint64_t snapshotId, const std::wstring& label) {
     std::lock_guard<std::mutex> lock(mutex_);
     TimelineEntry e;
     e.id = nextId_++;
@@ -48,9 +50,10 @@ public:
     e.category = EventCategory::System;
     entries_.push_back(std::move(e));
     TrimLocked();
+    return entries_.back().id;
   }
 
-  void AddEvent(const SystemEvent& event) {
+  uint64_t AddEvent(const SystemEvent& event) {
     std::lock_guard<std::mutex> lock(mutex_);
     TimelineEntry e;
     e.id = nextId_++;
@@ -66,9 +69,10 @@ public:
     e.processName = event.processName;
     entries_.push_back(std::move(e));
     TrimLocked();
+    return entries_.back().id;
   }
 
-  void AddFinding(uint64_t findingId, const std::wstring& headline,
+  uint64_t AddFinding(uint64_t findingId, const std::wstring& headline,
                    int riskScore, uint64_t tsNs) {
     std::lock_guard<std::mutex> lock(mutex_);
     TimelineEntry e;
@@ -82,9 +86,10 @@ public:
     e.category = EventCategory::Scram;
     entries_.push_back(std::move(e));
     TrimLocked();
+    return entries_.back().id;
   }
 
-  void AddUserAction(const std::wstring& action, uint64_t tsNs) {
+  uint64_t AddUserAction(const std::wstring& action, uint64_t tsNs) {
     std::lock_guard<std::mutex> lock(mutex_);
     TimelineEntry e;
     e.id = nextId_++;
@@ -95,11 +100,12 @@ public:
     e.category = EventCategory::User;
     entries_.push_back(std::move(e));
     TrimLocked();
+    return entries_.back().id;
   }
 
-  void AddDiagnostic(const std::wstring& category,
-                      const std::wstring& summary,
-                      int severity, uint64_t tsNs) {
+  uint64_t AddDiagnostic(const std::wstring& category,
+                       const std::wstring& summary,
+                       int severity, uint64_t tsNs) {
     std::lock_guard<std::mutex> lock(mutex_);
     TimelineEntry e;
     e.id = nextId_++;
@@ -110,6 +116,7 @@ public:
     e.category = EventCategory::Diagnostic;
     entries_.push_back(std::move(e));
     TrimLocked();
+    return entries_.back().id;
   }
 
   std::vector<TimelineEntry> EntriesInRange(uint64_t startNs, uint64_t endNs) const {

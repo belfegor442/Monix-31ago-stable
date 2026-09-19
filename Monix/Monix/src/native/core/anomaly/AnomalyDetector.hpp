@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -46,6 +47,7 @@ public:
   };
 
   void RecordBaseline(const std::wstring& metric, double value) {
+    if (std::isnan(value) || std::isinf(value)) return;
     std::lock_guard<std::mutex> lock(mutex_);
     auto& b = baselines_[metric];
     b.sum += value;

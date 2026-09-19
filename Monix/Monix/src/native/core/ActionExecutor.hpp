@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -52,6 +53,7 @@ struct ActionResult {
   uint64_t requestId = 0;
   uint64_t timestampNs = 0;
   ActionStatus status = ActionStatus::Pending;
+  ActionType requestType = ActionType::Custom;
   std::wstring message;
   std::wstring detail;
   int exitCode = 0;
@@ -78,10 +80,12 @@ public:
   }
 
   void RegisterAction(ActionType type, ActionHandler handler) {
+    std::lock_guard<std::mutex> lock(mutex_);
     handlers_[type] = std::move(handler);
   }
 
   ActionResult Execute(const ActionRequest& request) {
+    std::lock_guard<std::mutex> lock(mutex_);
     if (rateLimiter_[request.type] >= GetDef(request.type).maxPerMinute) {
       ActionResult result;
       result.requestId = request.id;
@@ -109,6 +113,7 @@ public:
   }
 
   std::vector<ActionDefinition> AvailableActions() const {
+    std::lock_guard<std::mutex> lock(mutex_);
     std::vector<ActionDefinition> defs;
     for (const auto& [type, def] : definitions_) {
       defs.push_back(def);
@@ -116,9 +121,13 @@ public:
     return defs;
   }
 
-  std::vector<ActionResult> History() const { return history_; }
+  std::vector<ActionResult> History() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return history_;
+  }
 
   std::vector<ActionResult> HistoryByType(ActionType type) const {
+    std::lock_guard<std::mutex> lock(mutex_);
     std::vector<ActionResult> filtered;
     for (const auto& r : history_) {
       if (r.requestType == type) filtered.push_back(r);
@@ -126,11 +135,18 @@ public:
     return filtered;
   }
 
-  void ResetRateLimiters() { rateLimiter_.clear(); }
+  void ResetRateLimiters() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    rateLimiter_.clear();
+  }
 
-  int ExecutedCount() const { return static_cast<int>(history_.size()); }
+  int ExecutedCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return static_cast<int>(history_.size());
+  }
 
   int SuccessCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
     int count = 0;
     for (const auto& r : history_) {
       if (r.status == ActionStatus::Completed) count++;
@@ -139,6 +155,7 @@ public:
   }
 
   int FailedCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
     int count = 0;
     for (const auto& r : history_) {
       if (r.status == ActionStatus::Failed) count++;
@@ -208,6 +225,7 @@ private:
   std::unordered_map<ActionType, ActionDefinition> definitions_;
   std::unordered_map<ActionType, int> rateLimiter_;
   std::vector<ActionResult> history_;
+  mutable std::mutex mutex_;
 };
 
 }

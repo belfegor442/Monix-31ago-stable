@@ -5,6 +5,7 @@
 #include "ShaderReflection.hpp"
 
 #include <filesystem>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -43,10 +44,11 @@ public:
     static std::string stageName(ShaderStage stage);
     static std::string compilerVersion(const std::filesystem::path& slangcPath);
 
-    void setCache(ShaderCache* cache) { cache_ = cache; }
-    ShaderCache* cache() const { return cache_; }
+    void setCache(ShaderCache* cache) { std::lock_guard lock(cacheMutex_); cache_ = cache; }
+    ShaderCache* cache() const { std::lock_guard lock(cacheMutex_); return cache_; }
 
 private:
+    mutable std::mutex cacheMutex_;
     ShaderCache* cache_ = nullptr;
 };
 

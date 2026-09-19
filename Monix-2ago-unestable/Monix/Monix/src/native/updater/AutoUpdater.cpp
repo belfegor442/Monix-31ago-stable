@@ -32,9 +32,16 @@ AutoUpdater::~AutoUpdater() {
 }
 
 void AutoUpdater::CancelPendingCheck() {
-  checking_.store(false);
-  if (worker_.joinable()) {
-    worker_.join();
+  std::thread joinTarget;
+  {
+    std::lock_guard<std::mutex> lock(workerMutex_);
+    checking_.store(false);
+    if (worker_.joinable()) {
+      joinTarget = std::move(worker_);
+    }
+  }
+  if (joinTarget.joinable()) {
+    joinTarget.join();
   }
 }
 
@@ -138,9 +145,23 @@ bool AutoUpdater::ParseJsonString(const std::string& json, const std::string& ke
   if (valueStart == std::string::npos) return false;
 
   if (json[valueStart] == '"') {
-    auto valueEnd = json.find('"', valueStart + 1);
-    if (valueEnd == std::string::npos) return false;
-    value = json.substr(valueStart + 1, valueEnd - valueStart - 1);
+    auto scanPos = valueStart + 1;
+    while (scanPos < json.size()) {
+      auto nextQuote = json.find('"', scanPos);
+      if (nextQuote == std::string::npos) return false;
+      size_t backslashCount = 0;
+      auto check = nextQuote;
+      while (check > valueStart && json[check - 1] == '\\') {
+        ++backslashCount;
+        --check;
+      }
+      if (backslashCount % 2 == 0) {
+        value = json.substr(valueStart + 1, nextQuote - valueStart - 1);
+        return true;
+      }
+      scanPos = nextQuote + 1;
+    }
+    return false;
   } else {
     auto valueEnd = json.find_first_of(",}\n", valueStart);
     if (valueEnd == std::string::npos) valueEnd = json.size();
@@ -173,10 +194,14 @@ bool AutoUpdater::CompareVersions(const std::wstring& remote, const std::wstring
 }
 
 void AutoUpdater::CheckForUpdateAsync(Callback callback) {
-  if (checking_.load()) return;
+  if (checking_.exchange(true)) return;
 
-  CancelPendingCheck();
-  checking_.store(true);
+  {
+    std::lock_guard<std::mutex> lock(workerMutex_);
+    if (worker_.joinable()) {
+      worker_.join();
+    }
+  }
 
   worker_ = std::thread([this, cb = std::move(callback)]() {
     UpdateInfo info{};
@@ -237,7 +262,10 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
       info.htmlUrl = MONIX_GITHUB_RELEASES_URL_W;
     }
 
-    checking_.store(false);
+    {
+      std::lock_guard<std::mutex> lock(workerMutex_);
+      checking_.store(false);
+    }
     if (cb) cb(info);
   });
 }

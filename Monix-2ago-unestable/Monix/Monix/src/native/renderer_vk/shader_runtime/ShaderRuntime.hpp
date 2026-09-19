@@ -61,7 +61,13 @@ public:
 
     const ShaderRuntimeConfig& config() const { return config_; }
 
-    void setCache(ShaderCache* cache) { std::lock_guard lock(cacheMutex_); cache_ = cache; }
+    void setCache(ShaderCache* cache) {
+        std::lock_guard lock(cacheMutex_);
+        cache_ = cache;
+        for (const auto& a : adapters_) {
+            a->setCache(cache);
+        }
+    }
     const ShaderCache* cache() const { std::lock_guard lock(cacheMutex_); return cache_; }
 
     // 15 — cache status from last compile

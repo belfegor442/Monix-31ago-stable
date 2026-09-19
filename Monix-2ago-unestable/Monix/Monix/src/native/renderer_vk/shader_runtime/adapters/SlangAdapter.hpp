@@ -20,7 +20,7 @@ public:
     bool isAvailable() const override;
     std::string unavailabilityReason() const override;
 
-    void setCache(ShaderCache* cache) { cache_ = cache; }
+    void setCache(ShaderCache* cache) override { cache_ = cache; }
     ShaderCache* cache() const { return cache_; }
 
 private:

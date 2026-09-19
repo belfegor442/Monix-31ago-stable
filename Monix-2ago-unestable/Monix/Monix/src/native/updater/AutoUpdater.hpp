@@ -47,6 +47,7 @@ private:
   void StripQuotes(std::string& s);
 
   std::atomic<bool> checking_{false};
+  mutable std::mutex workerMutex_;
   std::thread worker_;
   HINTERNET hSession_ = nullptr;
 };

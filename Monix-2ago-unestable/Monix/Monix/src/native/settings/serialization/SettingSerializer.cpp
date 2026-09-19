@@ -619,17 +619,17 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
       switch (def.id) {
         case SettingId::TelemetryIntervalMs: {
           unsigned int v;
-          if (TryParseUInt(value, v)) { config.telemetryIntervalMs = v; return true; }
+          if (TryParseUInt(value, v)) { config.telemetryIntervalMs = static_cast<UINT>(std::clamp<int>(static_cast<int>(v), 50, 5000)); return true; }
           return false;
         }
         case SettingId::FrameIntervalMs: {
           unsigned int v;
-          if (TryParseUInt(value, v)) { config.frameIntervalMs = v; return true; }
+          if (TryParseUInt(value, v)) { config.frameIntervalMs = static_cast<UINT>(std::clamp<int>(static_cast<int>(v), 16, 100)); return true; }
           return false;
         }
         case SettingId::FontScale: {
           double d;
-          if (TryParseDouble(value, d)) { config.fontScale = d; return true; }
+          if (TryParseDouble(value, d)) { config.fontScale = std::clamp(d, 0.85, 1.8); return true; }
           return false;
         }
         case SettingId::IntroEnabled: {
@@ -649,12 +649,12 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::NotificationDurationMs: {
           unsigned int v;
-          if (TryParseUInt(value, v)) { config.notificationDurationMs = v; return true; }
+          if (TryParseUInt(value, v)) { config.notificationDurationMs = static_cast<UINT>(std::clamp<int>(static_cast<int>(v), 1000, 12000)); return true; }
           return false;
         }
         case SettingId::NotificationMaxStack: {
           int v;
-          if (TryParseInt(value, v)) { config.notificationMaxStack = v; return true; }
+          if (TryParseInt(value, v)) { config.notificationMaxStack = std::clamp(v, 1, 8); return true; }
           return false;
         }
         case SettingId::AnalyticsHistoryEnabled: {
@@ -664,12 +664,12 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::HistoryCapacity: {
           int v;
-          if (TryParseInt(value, v)) { config.historyCapacity = v; return true; }
+          if (TryParseInt(value, v)) { config.historyCapacity = std::clamp(v, 24, 720); return true; }
           return false;
         }
         case SettingId::LogVisibleLines: {
           int v;
-          if (TryParseInt(value, v)) { config.logVisibleLines = v; return true; }
+          if (TryParseInt(value, v)) { config.logVisibleLines = std::clamp(v, 8, 48); return true; }
           return false;
         }
         case SettingId::LogLevel: {
@@ -699,12 +699,12 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::LogFlushIntervalMs: {
           unsigned int v;
-          if (TryParseUInt(value, v)) { config.logFlushIntervalMs = v; return true; }
+          if (TryParseUInt(value, v)) { config.logFlushIntervalMs = static_cast<UINT>(std::clamp<int>(static_cast<int>(v), 250, 10000)); return true; }
           return false;
         }
         case SettingId::LogRetentionDays: {
           unsigned int v;
-          if (TryParseUInt(value, v)) { config.logRetentionDays = v; return true; }
+          if (TryParseUInt(value, v)) { config.logRetentionDays = static_cast<UINT>(std::clamp<int>(static_cast<int>(v), 1, 90)); return true; }
           return false;
         }
         case SettingId::LogDeduplicate: {
@@ -724,12 +724,12 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::CrtCurvatureStrength: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtCurvatureStrength = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtCurvatureStrength = std::clamp(d, 0.0, 0.6); return true; }
           return false;
         }
         case SettingId::CrtScanlineIntensity: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtScanlineIntensity = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtScanlineIntensity = std::clamp(d, 0.0, 0.6); return true; }
           return false;
         }
         case SettingId::CrtScanlineSpacing: {
@@ -739,32 +739,32 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::CrtChromaticAberration: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtChromaticAberration = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtChromaticAberration = std::clamp(d, 0.0, 0.16); return true; }
           return false;
         }
         case SettingId::CrtPhosphorGlow: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtPhosphorGlow = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtPhosphorGlow = std::clamp(d, 0.0, 0.5); return true; }
           return false;
         }
         case SettingId::CrtFlickerAmount: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtFlickerAmount = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtFlickerAmount = std::clamp(d, 0.0, 0.08); return true; }
           return false;
         }
         case SettingId::CrtNoiseAmount: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtNoiseAmount = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtNoiseAmount = std::clamp(d, 0.0, 0.08); return true; }
           return false;
         }
         case SettingId::CrtVignetteStrength: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtVignetteStrength = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtVignetteStrength = std::clamp(d, 0.0, 0.6); return true; }
           return false;
         }
         case SettingId::CrtSharpness: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtSharpness = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtSharpness = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::CrtGhostOffset: {
@@ -794,47 +794,47 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::BorderChromaKeyR: {
           double d;
-          if (TryParseDouble(value, d)) { config.borderChromaKeyR = d; return true; }
+          if (TryParseDouble(value, d)) { config.borderChromaKeyR = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::BorderChromaKeyG: {
           double d;
-          if (TryParseDouble(value, d)) { config.borderChromaKeyG = d; return true; }
+          if (TryParseDouble(value, d)) { config.borderChromaKeyG = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::BorderChromaKeyB: {
           double d;
-          if (TryParseDouble(value, d)) { config.borderChromaKeyB = d; return true; }
+          if (TryParseDouble(value, d)) { config.borderChromaKeyB = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::BorderChromaKeyTolerance: {
           double d;
-          if (TryParseDouble(value, d)) { config.borderChromaKeyTolerance = d; return true; }
+          if (TryParseDouble(value, d)) { config.borderChromaKeyTolerance = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::CrtRgbShift: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtRgbShift = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtRgbShift = std::clamp(d, 0.0, 0.1); return true; }
           return false;
         }
         case SettingId::CrtGrain: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtGrain = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtGrain = std::clamp(d, 0.0, 0.1); return true; }
           return false;
         }
         case SettingId::CrtJitter: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtJitter = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtJitter = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::CrtSubpixelMode: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtSubpixelMode = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtSubpixelMode = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::CrtBloom: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtBloom = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtBloom = std::clamp(d, 0.0, 0.5); return true; }
           return false;
         }
         case SettingId::CrtBurnInEnabled: {
@@ -844,12 +844,12 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::CrtBurnInIntensity: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtBurnInIntensity = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtBurnInIntensity = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::CrtBurnInDecayRate: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtBurnInDecayRate = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtBurnInDecayRate = std::clamp(d, 0.01, 10.0); return true; }
           return false;
         }
         case SettingId::AccentColorPreset: {
@@ -884,32 +884,32 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::HotkeyToggleCrt: {
           int v;
-          if (TryParseInt(value, v)) { config.hotkeyToggleCrt = v; return true; }
+          if (TryParseInt(value, v)) { config.hotkeyToggleCrt = std::clamp(v, 0, 0xFF); return true; }
           return false;
         }
         case SettingId::HotkeyReloadConfig: {
           int v;
-          if (TryParseInt(value, v)) { config.hotkeyReloadConfig = v; return true; }
+          if (TryParseInt(value, v)) { config.hotkeyReloadConfig = std::clamp(v, 0, 0xFF); return true; }
           return false;
         }
         case SettingId::CrtBrightness: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtBrightness = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtBrightness = std::clamp(d, 0.1, 2.0); return true; }
           return false;
         }
         case SettingId::CrtContrast: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtContrast = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtContrast = std::clamp(d, 0.1, 2.0); return true; }
           return false;
         }
         case SettingId::CrtSaturation: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtSaturation = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtSaturation = std::clamp(d, 0.0, 3.0); return true; }
           return false;
         }
         case SettingId::CrtGamma: {
           double d;
-          if (TryParseDouble(value, d)) { config.crtGamma = d; return true; }
+          if (TryParseDouble(value, d)) { config.crtGamma = std::clamp(d, 0.1, 3.0); return true; }
           return false;
         }
         case SettingId::CrtScanlineMode: {
@@ -939,7 +939,7 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::WindowOpacity: {
           double d;
-          if (TryParseDouble(value, d)) { config.windowOpacity = d; return true; }
+          if (TryParseDouble(value, d)) { config.windowOpacity = std::clamp(d, 0.3, 1.0); return true; }
           return false;
         }
         case SettingId::AlwaysOnTop: {
@@ -979,32 +979,32 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         }
         case SettingId::TransitionDurationMs: {
           double d;
-          if (TryParseDouble(value, d)) { config.transitionDurationMs = d; return true; }
+          if (TryParseDouble(value, d)) { config.transitionDurationMs = std::clamp(d, 50.0, 1000.0); return true; }
           return false;
         }
         case SettingId::TransitionScanlineWidth: {
           double d;
-          if (TryParseDouble(value, d)) { config.transitionScanlineWidth = d; return true; }
+          if (TryParseDouble(value, d)) { config.transitionScanlineWidth = std::clamp(d, 0.001, 0.1); return true; }
           return false;
         }
         case SettingId::TransitionIntensity: {
           double d;
-          if (TryParseDouble(value, d)) { config.transitionIntensity = d; return true; }
+          if (TryParseDouble(value, d)) { config.transitionIntensity = std::clamp(d, 0.0, 1.0); return true; }
           return false;
         }
         case SettingId::TransitionDistortion: {
           double d;
-          if (TryParseDouble(value, d)) { config.transitionDistortion = d; return true; }
+          if (TryParseDouble(value, d)) { config.transitionDistortion = std::clamp(d, 0.0, 0.05); return true; }
           return false;
         }
         case SettingId::TransitionNoise: {
           double d;
-          if (TryParseDouble(value, d)) { config.transitionNoise = d; return true; }
+          if (TryParseDouble(value, d)) { config.transitionNoise = std::clamp(d, 0.0, 0.1); return true; }
           return false;
         }
         case SettingId::TransitionFlicker: {
           double d;
-          if (TryParseDouble(value, d)) { config.transitionFlicker = d; return true; }
+          if (TryParseDouble(value, d)) { config.transitionFlicker = std::clamp(d, 0.0, 0.1); return true; }
           return false;
         }
         default: break;

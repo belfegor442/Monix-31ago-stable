@@ -24,7 +24,8 @@ std::wstring MonixApp::SettingValueText(SettingId id) const {
     case SettingId::LogLevel: return LogLevelText(config_.logLevel);
     case SettingId::LogViewMode: return LogViewModeText(config_.logViewMode);
     case SettingId::FontFaceIndex: {
-      if (!paths_.fontList.empty()) {
+      if (!paths_.fontList.empty() && state_.currentFontIndex >= 0 &&
+          static_cast<size_t>(state_.currentFontIndex) < paths_.fontList.size()) {
         const auto& font = paths_.fontList[state_.currentFontIndex % paths_.fontList.size()];
         return font.displayName;
       }
@@ -47,8 +48,11 @@ SettingMutation MonixApp::AdjustSetting(SettingId id, int direction) {
 
   if (id == SettingId::FontFaceIndex && mutation.changed) {
     SwitchFont(direction < 0 ? -1 : 1);
-    const auto& font = paths_.fontList[state_.currentFontIndex];
-    PushLog(L"ENGINE", L"INFO", L"Font switched to " + font.displayName + L" (" + font.faceName + L").", ColorRole::UserInput, L"engine", L"font", L"name=" + font.displayName);
+    if (!paths_.fontList.empty() && state_.currentFontIndex >= 0 &&
+        static_cast<size_t>(state_.currentFontIndex) < paths_.fontList.size()) {
+      const auto& font = paths_.fontList[state_.currentFontIndex];
+      PushLog(L"ENGINE", L"INFO", L"Font switched to " + font.displayName + L" (" + font.faceName + L").", ColorRole::UserInput, L"engine", L"font", L"name=" + font.displayName);
+    }
   }
 
   return mutation;
@@ -59,13 +63,16 @@ void MonixApp::CommitSettingMutation(const SettingMutation& mutation) {
     return;
   }
 
-  if (mutation.clearNotifications || config_.notificationMaxStack > 0) {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    if (mutation.clearNotifications) {
-      state_.notifState.items.clear();
-    }
-    if (config_.notificationMaxStack > 0 && static_cast<int>(state_.notifState.items.size()) > config_.notificationMaxStack) {
-      state_.notifState.items.resize(config_.notificationMaxStack);
+  {
+    std::shared_lock<std::shared_mutex> configLock(configMutex_);
+    if (mutation.clearNotifications || config_.notificationMaxStack > 0) {
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+      if (mutation.clearNotifications) {
+        state_.notifState.items.clear();
+      }
+      if (config_.notificationMaxStack > 0 && static_cast<int>(state_.notifState.items.size()) > config_.notificationMaxStack) {
+        state_.notifState.items.resize(config_.notificationMaxStack);
+      }
     }
   }
   if (mutation.trimHistory) {
@@ -73,12 +80,15 @@ void MonixApp::CommitSettingMutation(const SettingMutation& mutation) {
   }
 
   if (mutation.id == SettingId::LogLevel && logManager_) {
+    std::shared_lock<std::shared_mutex> configLock(configMutex_);
     logManager_->SetMinLevel(config_.logLevel);
   }
   if (mutation.id == SettingId::LogDeduplicate && logManager_) {
+    std::shared_lock<std::shared_mutex> configLock(configMutex_);
     logManager_->SetDeduplicate(config_.logDeduplicate);
   }
   if (mutation.id == SettingId::LogMilliseconds && logManager_) {
+    std::shared_lock<std::shared_mutex> configLock(configMutex_);
     logManager_->SetLogMilliseconds(config_.logMilliseconds);
   }
 

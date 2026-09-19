@@ -79,6 +79,11 @@ void VulkanBackend::Impl::resolvePassBindings(
             continue;
         }
 
+        if (!renderer) {
+            out.samplers.push_back(rs);
+            continue;
+        }
+
         if (imageNode->external) {
             rs.imageView = renderer->sourceImageView();
             rs.image = renderer->sourceImageResource().image;
@@ -310,6 +315,10 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
     outputWidth_ = width;
     outputHeight_ = height;
 
+    if (width == 0 || height == 0) {
+        return Status::failure("Invalid dimensions");
+    }
+
     if (sourceFrame && sourceFrame->pixels && sourceFrame->bytes > 0) {
         if (!renderer_->uploadTexture(sourceFrame->pixels, sourceFrame->extent.width, sourceFrame->extent.height)) {
             return Status::failure("uploadTexture for sourceFrame failed");
@@ -318,11 +327,6 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
 
     if (!renderer_->beginFrame(width, height)) {
         return Status::failure("beginFrame failed");
-    }
-
-    if (width == 0 || height == 0) {
-        renderer_->endFrame();
-        return Status::failure("Invalid dimensions");
     }
 
     const auto& preset = renderer_->currentPreset();
@@ -411,6 +415,11 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
         ubo.sourceSize[2] = 1.0f / srcW;
         ubo.sourceSize[3] = 1.0f / srcH;
 
+        if (!pass.uniformBuffer.buffer) {
+            renderer_->cmdEndRendering();
+            renderer_->endFrame();
+            return Status::failure("Null uniform buffer for pass");
+        }
         renderer_->uploadBuffer(pass.uniformBuffer, &ubo, sizeof(ubo));
 
         if (pass.pushConstantSize > 0) {

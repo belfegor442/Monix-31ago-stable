@@ -167,8 +167,8 @@ inline const std::array<SettingId, 3>& PerformanceSettings() {
   return settings;
 }
 
-inline const std::array<SettingId, 71>& EditableSettings() {
-  static const std::array<SettingId, 71> settings {
+inline const std::array<SettingId, 78>& EditableSettings() {
+  static const std::array<SettingId, 78> settings {
     SettingId::TelemetryIntervalMs,
     SettingId::FrameIntervalMs,
     SettingId::FontScale,
@@ -239,7 +239,14 @@ inline const std::array<SettingId, 71>& EditableSettings() {
     SettingId::WindowOpacity,
     SettingId::FrameTargetFps,
     SettingId::VSyncEnabled,
-    SettingId::ProcessPriority
+    SettingId::ProcessPriority,
+    SettingId::TransitionEnabled,
+    SettingId::TransitionDurationMs,
+    SettingId::TransitionScanlineWidth,
+    SettingId::TransitionIntensity,
+    SettingId::TransitionDistortion,
+    SettingId::TransitionNoise,
+    SettingId::TransitionFlicker
   };
   return settings;
 }

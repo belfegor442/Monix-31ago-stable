@@ -37,6 +37,9 @@ bool vk_preset::loadPreset(VkCtx& ctx, uint32_t width, uint32_t height,
     r.preset_.outputHeight = height;
 
     size_t passCount = vertSpvs.size();
+    if (fragSpvs.size() < passCount) passCount = fragSpvs.size();
+    if (samplerCounts.size() < passCount) passCount = samplerCounts.size();
+    if (pushSizes.size() < passCount) passCount = pushSizes.size();
     r.preset_.passes.resize(passCount);
 
     FILE* logf = nullptr;
@@ -187,6 +190,8 @@ bool vk_preset::loadPresetReflection(VkCtx& ctx, uint32_t width, uint32_t height
     r.preset_.outputHeight = height;
 
     size_t passCount = vertSpvs.size();
+    if (fragSpvs.size() < passCount) passCount = fragSpvs.size();
+    if (pushSizes.size() < passCount) passCount = pushSizes.size();
     r.preset_.passes.resize(passCount);
 
     FILE* logf = nullptr;
@@ -340,6 +345,7 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
     auto& r = ctx.r;
     if (!r.preset_.valid()) { OutputDebugStringA("[VK] renderPreset FAIL: preset not valid\n"); return false; }
     if (!r.frameActive_) { OutputDebugStringA("[VK] renderPreset FAIL: frame not active\n"); return false; }
+    if (width == 0 || height == 0) { OutputDebugStringA("[VK] renderPreset FAIL: zero dimensions\n"); return false; }
 
     VkImageView sourceView = r.uploadImage_.view;
     if (!sourceView) { OutputDebugStringA("[VK] renderPreset FAIL: sourceView null\n"); return false; }
@@ -451,6 +457,8 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
             srcW = static_cast<float>(rtW);
             srcH = static_cast<float>(rtH);
         }
+        if (srcW == 0.0f) srcW = 1.0f;
+        if (srcH == 0.0f) srcH = 1.0f;
         ubo.sourceSize[0] = srcW;
         ubo.sourceSize[1] = srcH;
         ubo.sourceSize[2] = 1.0f / srcW;

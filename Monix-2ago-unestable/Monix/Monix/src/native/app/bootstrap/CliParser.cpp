@@ -2,12 +2,15 @@
 
 #include <cwchar>
 #include <cstdlib>
+#include <cerrno>
 
 namespace monix {
 
 CliArgs ParseCliArgs(int argc, wchar_t** argv) {
   CliArgs args;
+  if (argc <= 0 || !argv) return args;
   for (int i = 1; i < argc; i++) {
+    if (!argv[i]) continue;
     if (wcscmp(argv[i], L"--test") == 0 || wcscmp(argv[i], L"-test") == 0) args.testMode = true;
     if (wcscmp(argv[i], L"--test-vulkan") == 0 || wcscmp(argv[i], L"-test-vulkan") == 0) args.testVulkanMode = true;
     if (wcscmp(argv[i], L"--capture") == 0 || wcscmp(argv[i], L"-capture") == 0) args.captureMode = true;
@@ -24,7 +27,12 @@ CliArgs ParseCliArgs(int argc, wchar_t** argv) {
       args.presetsDir = argv[++i];
     }
     if ((wcscmp(argv[i], L"--frames") == 0 || wcscmp(argv[i], L"-frames") == 0) && i + 1 < argc) {
-      args.frames = _wtoi(argv[++i]);
+      errno = 0;
+      wchar_t* end = nullptr;
+      long val = wcstol(argv[++i], &end, 10);
+      if (errno == 0 && end != argv[i] && val > 0 && val <= 10000) {
+        args.frames = static_cast<int>(val);
+      }
     }
   }
   return args;

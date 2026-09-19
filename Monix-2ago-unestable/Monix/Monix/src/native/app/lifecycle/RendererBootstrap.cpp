@@ -8,10 +8,16 @@
 #include <cstdio>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
 using namespace monix;
+
+struct FILEDeleter {
+  void operator()(FILE* f) const { if (f) fclose(f); }
+};
+using ScopedFILE = std::unique_ptr<FILE, FILEDeleter>;
 
 bool MonixApp::InitializeOpenGlBootstrap() {
   if (openGl_.available || openGl_.vkAvailable) {
@@ -72,9 +78,10 @@ bool MonixApp::InitializeOpenGlBootstrap() {
     ColorRole::Primary, L"vulkan", L"init", L"action=init");
 
   if (!paths_.crtShaderFile.empty() && std::filesystem::exists(paths_.crtShaderFile)) {
-    FILE* slog = nullptr;
-    fopen_s(&slog, (paths_.rootDir / "build" / "preset_load.log").string().c_str(), "w");
-    auto slogf = [&](const char* msg) { if (slog) { fprintf(slog, "%s\n", msg); fflush(slog); } };
+    FILE* rawSlog = nullptr;
+    fopen_s(&rawSlog, (paths_.rootDir / "build" / "preset_load.log").string().c_str(), "w");
+    ScopedFILE slog(rawSlog);
+    auto slogf = [&](const char* msg) { if (slog) { fprintf(slog.get(), "%s\n", msg); fflush(slog.get()); } };
 
     slogf("Starting ShaderRenderer init...");
     char pbuf[512];
@@ -90,7 +97,6 @@ bool MonixApp::InitializeOpenGlBootstrap() {
       slogf("Detected .glslp preset — using OpenGL backend");
       if (!openGl_.glBackend.initialize(hwnd_)) {
         slogf("ERROR: GL backend init failed");
-        if (slog) fclose(slog);
         return false;
       }
       auto glConfig = parseGlslpPreset(paths_.crtShaderFile, paths_.rootDir);
@@ -106,7 +112,6 @@ bool MonixApp::InitializeOpenGlBootstrap() {
         slogf("ERROR: GL backend loadPreset failed");
         openGl_.glPresetActive = false;
       }
-      if (slog) fclose(slog);
       return true;
     }
 
@@ -169,7 +174,6 @@ bool MonixApp::InitializeOpenGlBootstrap() {
         L"Preset load failed: " + werr,
         ColorRole::Error, L"shader", L"load", L"action=load_fail");
     }
-    if (slog) fclose(slog);
   }
 
   return true;

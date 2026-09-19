@@ -39,12 +39,15 @@ inline std::wstring ReadTtfFaceName(const std::filesystem::path& path) {
     if (tableTag == 0x6E616D65) {
       std::streampos saved = f.tellg();
       f.seekg(tableOff);
+      constexpr uint32_t kMaxTableLen = 4 * 1024 * 1024;
+      if (tableLen > kMaxTableLen || tableLen < 6) { f.seekg(saved); continue; }
       std::vector<char> buf(tableLen);
       f.read(buf.data(), tableLen);
       f.seekg(saved);
-      if (tableLen < 6) return L"";
+      if (f.gcount() != static_cast<std::streamsize>(tableLen)) return L"";
       uint16_t count = _byteswap_ushort(reinterpret_cast<uint16_t*>(buf.data())[1]);
       uint16_t strOff = _byteswap_ushort(reinterpret_cast<uint16_t*>(buf.data())[2]);
+      if (strOff >= tableLen) return L"";
       for (uint16_t j = 0; j < count; ++j) {
         uint16_t rec[6];
         size_t off = 6 + j * 12;
@@ -88,11 +91,15 @@ inline std::wstring ReadTtfFaceName(const std::filesystem::path& path) {
 
 inline std::vector<FontEntry> ScanFontDirectory(const std::filesystem::path& fontsDir) {
   std::vector<FontEntry> result;
-  if (!std::filesystem::exists(fontsDir)) return result;
-  for (const auto& entry : std::filesystem::directory_iterator(fontsDir)) {
+  std::error_code ec;
+  if (!std::filesystem::exists(fontsDir, ec) || ec) return result;
+  for (const auto& entry : std::filesystem::directory_iterator(fontsDir, std::filesystem::directory_options::skip_permission_denied, ec)) {
+    if (ec) break;
     if (!entry.is_directory()) continue;
     std::wstring dirName = entry.path().filename().wstring();
-    for (const auto& file : std::filesystem::directory_iterator(entry.path())) {
+    std::error_code innerEc;
+    for (const auto& file : std::filesystem::directory_iterator(entry.path(), std::filesystem::directory_options::skip_permission_denied, innerEc)) {
+      if (innerEc) break;
       if (!file.is_regular_file()) continue;
       auto ext = file.path().extension().wstring();
       for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
@@ -204,7 +211,9 @@ inline AppPaths ResolveAppPaths() {
   paths.shaderFiles.clear();
   auto shadersDir = paths.rootDir / "Shaders";
   if (std::filesystem::exists(shadersDir)) {
-    for (auto& entry : std::filesystem::recursive_directory_iterator(shadersDir, std::filesystem::directory_options::skip_permission_denied)) {
+    std::error_code ec;
+    for (auto& entry : std::filesystem::recursive_directory_iterator(shadersDir, std::filesystem::directory_options::skip_permission_denied, ec)) {
+      if (ec) break;
       if (!entry.is_regular_file()) continue;
       auto ext = entry.path().extension().string();
       for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -237,7 +246,9 @@ inline AppPaths ResolveAppPaths() {
   paths.exportsDir = paths.rootDir / "exports";
   const auto bordersDir = paths.rootDir / "borders";
   if (std::filesystem::exists(bordersDir) && std::filesystem::is_directory(bordersDir)) {
-    for (const auto& entry : std::filesystem::directory_iterator(bordersDir)) {
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(bordersDir, std::filesystem::directory_options::skip_permission_denied, ec)) {
+      if (ec) break;
       if (entry.is_regular_file()) {
         auto ext = entry.path().extension().wstring();
         for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
@@ -365,7 +376,15 @@ inline void WriteDefaultConfigIfMissing(const std::filesystem::path& configFile)
     return;
   }
 
+  auto parentDir = configFile.parent_path();
+  if (!parentDir.empty() && !std::filesystem::exists(parentDir)) {
+    std::error_code ec;
+    std::filesystem::create_directories(parentDir, ec);
+    if (ec) return;
+  }
+
   std::ofstream output(configFile);
+  if (!output) return;
   output << "; Monix runtime configuration\n";
   output << "; Settings can be edited live from the Settings tab or reloaded with F5.\n";
   output << "delay_ms=75\n";

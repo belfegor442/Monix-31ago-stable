@@ -17,6 +17,8 @@ public:
 
     bool isAvailable() const override;
     std::string unavailabilityReason() const override;
+
+    void setCache(ShaderCache*) override {}
 };
 
 }  // namespace monix::renderer_vk

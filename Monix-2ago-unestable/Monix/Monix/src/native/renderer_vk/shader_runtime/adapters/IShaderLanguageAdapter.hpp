@@ -13,6 +13,8 @@
 
 namespace monix::renderer_vk {
 
+class ShaderCache;
+
 struct ShaderRuntimeCompileRequest {
     ShaderLanguage language = ShaderLanguage::Unknown;
     std::string source;
@@ -37,6 +39,8 @@ public:
 
     virtual bool isAvailable() const = 0;
     virtual std::string unavailabilityReason() const = 0;
+
+    virtual void setCache(ShaderCache* cache) = 0;
 };
 
 }  // namespace monix::renderer_vk

@@ -179,6 +179,11 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
         return false;
     }
 
+    if (!pfn_vkGetDeviceProcAddr) {
+        OutputDebugStringA("[VK] vkGetDeviceProcAddr not found\n");
+        return false;
+    }
+
     // Load global-level function pointers
     pfn_vkCreateInstance = reinterpret_cast<PFN_vkCreateInstance>(
         GetProcAddress(g_vkModule, "vkCreateInstance"));
@@ -253,12 +258,14 @@ bool VulkanRenderer::initialize(HWND hwnd, uint32_t width, uint32_t height) {
 // shutdown
 // ============================================================================
 void VulkanRenderer::shutdown() {
-    if (!initialized_) return;
-
     VkCtx ctx{*this};
 
     if (device_) {
         pfn_vkDeviceWaitIdle(device_);
+    }
+
+    if (preset_.valid()) {
+        vk_preset::destroyPreset(ctx);
     }
 
     if (quadCreated_) {
@@ -296,7 +303,9 @@ void VulkanRenderer::shutdown() {
         syncCreated_ = false;
     }
 
-    vk_swap::destroySwapchain(ctx);
+    if (swapchain_) {
+        vk_swap::destroySwapchain(ctx);
+    }
 
     if (debugMessenger_) {
         pfn_vkDestroyDebugUtilsMessengerEXT(instance_, debugMessenger_, nullptr);
@@ -350,8 +359,14 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     if (!initialized_ || frameActive_) return false;
 
     VkResult fenceResult = pfn_vkWaitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
-    if (fenceResult == VK_TIMEOUT) {
-        OutputDebugStringA("[VK] beginFrame: fence wait timeout, skipping frame\n");
+    if (fenceResult != VK_SUCCESS) {
+        if (fenceResult == VK_TIMEOUT) {
+            OutputDebugStringA("[VK] beginFrame: fence wait timeout, skipping frame\n");
+        } else {
+            char buf[128];
+            sprintf_s(buf, "[VK] beginFrame: WaitForFences failed: VkResult=%d\n", (int)fenceResult);
+            OutputDebugStringA(buf);
+        }
         return false;
     }
     VkResult result = pfn_vkAcquireNextImageKHR(
@@ -373,9 +388,15 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 
     if (pfn_vkBeginCommandBuffer(cmdBuffers_[currentFrame_], &beginInfo) != VK_SUCCESS) {
+        OutputDebugStringA("[VK] beginFrame: BeginCommandBuffer failed\n");
         return false;
     }
-    pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
+    VkResult resetResult = pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
+    if (resetResult != VK_SUCCESS) {
+        char buf[128];
+        sprintf_s(buf, "[VK] beginFrame: ResetFences failed: VkResult=%d\n", (int)resetResult);
+        OutputDebugStringA(buf);
+    }
     frameActive_ = true;
     return true;
 }
@@ -391,7 +412,7 @@ void VulkanRenderer::endFrame() {
     if (screenshot_.pending && screenshot_.width > 0 && screenshot_.height > 0 && !screenshotCopied_) {
         vk_ss::ensureScreenshotStaging(ctx, screenshot_.width, screenshot_.height);
         VkImage swapImg = currentSwapchainImage();
-        if (swapImg) {
+        if (swapImg && screenshotStagingCreated_ && screenshotStaging_.buffer) {
             vk_rec::cmdTransitionImage(ctx, swapImg,
                 VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
             VkImageResource swapchainRes{};
@@ -403,7 +424,12 @@ void VulkanRenderer::endFrame() {
         }
     }
 
-    pfn_vkEndCommandBuffer(cmdBuffers_[currentFrame_]);
+    VkResult endResult = pfn_vkEndCommandBuffer(cmdBuffers_[currentFrame_]);
+    if (endResult != VK_SUCCESS) {
+        char buf[128];
+        sprintf_s(buf, "[VK] endFrame: EndCommandBuffer failed: VkResult=%d\n", (int)endResult);
+        OutputDebugStringA(buf);
+    }
     frameActive_ = false;
 }
 
@@ -428,6 +454,12 @@ void VulkanRenderer::present() {
         FILE* ef = nullptr;
         fopen_s(&ef, "build\\vk_pipeline_fail.log", "a");
         if (ef) { fprintf(ef, "vkQueueSubmit FAILED: VkResult=%d\n", (int)submitResult); fclose(ef); }
+        pfn_vkDestroyFence(device_, inFlightFences_[currentFrame_], nullptr);
+        VkFenceCreateInfo fi{};
+        fi.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        fi.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+        pfn_vkCreateFence(device_, &fi, nullptr, &inFlightFences_[currentFrame_]);
+        currentFrame_ = (currentFrame_ + 1) % kMaxFramesInFlight;
         return;
     }
 

@@ -2079,8 +2079,10 @@ static LONG CALLBACK CrashVehHandler(EXCEPTION_POINTERS* ep) {
         (unsigned long long)(ep->ExceptionRecord->ExceptionCode == 0xC0000005
           ? ep->ExceptionRecord->ExceptionInformation[1] : addr),
         (unsigned long)crashTid, (unsigned long)telTid);
+      if (len < 0) len = 0;
+      if (len >= static_cast<int>(sizeof(buf))) len = static_cast<int>(sizeof(buf)) - 1;
       DWORD written = 0;
-      WriteFile(h, buf, len, &written, nullptr);
+      WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
       FlushFileBuffers(h);
       CloseHandle(h);
     }
@@ -2146,8 +2148,8 @@ static monix::renderer_vk::GlPresetConfig parseGlslpPreset(
 
     try {
       if (key == "shaders") {
-        shaderCount = std::stoi(val);
-        config.passes.resize(shaderCount);
+        shaderCount = std::max(0, std::stoi(val));
+        config.passes.resize(static_cast<size_t>(shaderCount));
       } else if (key == "textures") {
         std::istringstream ss(val);
         std::string tok;
@@ -2237,9 +2239,12 @@ bool MonixApp::InitializeOpenGlBootstrap() {
   // access violations from broken Vulkan drivers (MSVC disallows __try in
   // functions with C++ destructors).
   RECT rc;
-  GetClientRect(hwnd_, &rc);
-  uint32_t width = static_cast<uint32_t>(rc.right - rc.left);
-  uint32_t height = static_cast<uint32_t>(rc.bottom - rc.top);
+  if (!GetClientRect(hwnd_, &rc)) {
+    openGl_.status = L"Unable to query window client rect";
+    return false;
+  }
+  uint32_t width = static_cast<uint32_t>(std::max(1L, rc.right - rc.left));
+  uint32_t height = static_cast<uint32_t>(std::max(1L, rc.bottom - rc.top));
 
   if (!TryInitVulkanSafe(openGl_.vk, hwnd_, width, height)) {
     openGl_.status = L"Vulkan initialization failed — running in GDI-only mode";
@@ -2279,11 +2284,11 @@ bool MonixApp::InitializeOpenGlBootstrap() {
 
     slogf("Starting ShaderRenderer init...");
     char pbuf[512];
-    sprintf_s(pbuf, "rootDir = %s", paths_.rootDir.string().c_str());
+    snprintf(pbuf, sizeof(pbuf), "rootDir = %s", paths_.rootDir.string().c_str());
     slogf(pbuf);
-    sprintf_s(pbuf, "slangcPath = %s", (paths_.rootDir / "tools" / "slangc.exe").string().c_str());
+    snprintf(pbuf, sizeof(pbuf), "slangcPath = %s", (paths_.rootDir / "tools" / "slangc.exe").string().c_str());
     slogf(pbuf);
-    sprintf_s(pbuf, "crtShaderFile = %s", paths_.crtShaderFile.string().c_str());
+    snprintf(pbuf, sizeof(pbuf), "crtShaderFile = %s", paths_.crtShaderFile.string().c_str());
     slogf(pbuf);
 
     bool isGlslp = (paths_.crtShaderFile.extension() == ".glslp");
@@ -2338,12 +2343,12 @@ bool MonixApp::InitializeOpenGlBootstrap() {
       const auto* compiled = openGl_.shaderRenderer->compiledPreset();
       if (compiled) {
         openGl_.presetLoaded = true;
-        sprintf_s(pbuf, "SUCCESS: %d passes, %d images, %d parameters",
+        snprintf(pbuf, sizeof(pbuf), "SUCCESS: %d passes, %d images, %d parameters",
           (int)compiled->passes.size(), (int)compiled->graph.images.size(),
           (int)compiled->graph.samplers.size());
         slogf(pbuf);
         for (size_t i = 0; i < compiled->passes.size(); i++) {
-          sprintf_s(pbuf, "  pass[%d]: %s (vertex=%zu bytes, fragment=%zu bytes, spirv_v=%zu, spirv_f=%zu)",
+          snprintf(pbuf, sizeof(pbuf), "  pass[%d]: %s (vertex=%zu bytes, fragment=%zu bytes, spirv_v=%zu, spirv_f=%zu)",
             (int)i, compiled->passes[i].preset.shaderPath.filename().string().c_str(),
             compiled->passes[i].vertex.source.size(),
             compiled->passes[i].fragment.source.size(),
@@ -2495,7 +2500,11 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     monix::renderer_vk::FrameImage srcFrame{};
     srcFrame.pixels = openGl_.uiPixels;
     srcFrame.extent = {static_cast<uint32_t>(openGl_.uiWidth), static_cast<uint32_t>(openGl_.uiHeight)};
-    srcFrame.bytes = openGl_.uiWidth * openGl_.uiHeight * 4;
+    const uint64_t frameBytes = static_cast<uint64_t>(openGl_.uiWidth) * static_cast<uint64_t>(openGl_.uiHeight) * 4;
+    if (frameBytes > 256ull * 1024ull * 1024ull || frameBytes > 0x7FFFFFFFULL) {
+      return false;
+    }
+    srcFrame.bytes = static_cast<int>(frameBytes);
     monix::renderer_vk::FrameContext fc{};
     auto status = openGl_.shaderRenderer->render(fc, srcFrame.pixels ? &srcFrame : nullptr);
     char buf[256];
@@ -2633,7 +2642,9 @@ void MonixApp::TelemetryLoop() {
     GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h != INVALID_HANDLE_VALUE) {
       char buf[128]; int len = snprintf(buf, sizeof(buf), "TEL_TID=%lu\n", (unsigned long)GetCurrentThreadId());
-      DWORD written = 0; WriteFile(h, buf, len, &written, nullptr); CloseHandle(h);
+      if (len < 0) len = 0;
+      if (len >= static_cast<int>(sizeof(buf))) len = static_cast<int>(sizeof(buf)) - 1;
+      DWORD written = 0; WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr); CloseHandle(h);
     }
   }
   while (running_) {
@@ -2657,7 +2668,7 @@ void MonixApp::TelemetryLoop() {
         Snapshot coreSnap = snapshot;
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
-        auto coreResult = core_.ProcessSnapshot(coreSnap, nullptr, scram_, now.QuadPart / (qpcFrequency_.QuadPart / 1000));
+        auto coreResult = core_.ProcessSnapshot(coreSnap, nullptr, scram_, qpcFrequency_.QuadPart > 0 ? (now.QuadPart * 1000) / qpcFrequency_.QuadPart : 0);
         std::lock_guard<std::mutex> lock(stateMutex_);
         if (hwnd_) {
           screenDashboard_.SetSnapshot(&state_.snapshot);
@@ -2762,8 +2773,10 @@ static bool HeapOk(const char* tag) {
       SetFilePointer(h, 0, nullptr, FILE_END);
       char buf[256];
       int len = snprintf(buf, sizeof(buf), "HEAP CORRUPTED at: %s\n", tag);
+      if (len < 0) len = 0;
+      if (len >= static_cast<int>(sizeof(buf))) len = static_cast<int>(sizeof(buf)) - 1;
       DWORD written = 0;
-      WriteFile(h, buf, len, &written, nullptr);
+      WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
       CloseHandle(h);
     }
   }
@@ -2913,8 +2926,9 @@ Snapshot MonixApp::PollSnapshotWithState(std::unique_ptr<Snapshot> prevSnap, int
   }
 
   if (cpuTimes.userTime > 0) {
-    const uint64_t kernelOnly = cpuTimes.kernelTime - cpuTimes.idleTime;
-    snapshot.ipcEstimate = (double)cpuTimes.userTime / (double)(kernelOnly + cpuTimes.userTime);
+    const uint64_t kernelOnly = cpuTimes.kernelTime > cpuTimes.idleTime ? cpuTimes.kernelTime - cpuTimes.idleTime : 0;
+    const uint64_t totalCpu = kernelOnly + cpuTimes.userTime;
+    snapshot.ipcEstimate = totalCpu > 0 ? (double)cpuTimes.userTime / (double)totalCpu : 0.0;
   }
 
   HeapOk("BEFORE_MAPS");
@@ -3185,7 +3199,7 @@ Snapshot MonixApp::PollSnapshotWithState(std::unique_ptr<Snapshot> prevSnap, int
     snapshot.interruptsPerSec = static_cast<int>(static_cast<double>(irqDelta) / elapsedSeconds);
     snapshot.processorQueueLength = snapshot.cpuPct >= 80.0 ? std::max(1, static_cast<int>(snapshot.cpuPct / 20.0)) : 0;
     snapshot.systemCallsPerSec = static_cast<int>(snapshot.processCount * 120);
-    snapshot.threadCreationDelta = snapshot.threadCount - (state_.hasPreviousSnapshot ? state_.previousSnapshot->threadCount : snapshot.threadCount);
+    snapshot.threadCreationDelta = snapshot.threadCount - (prevSnap ? prevSnap->threadCount : snapshot.threadCount);
     snapshot.threadTerminationDelta = 0;
   } else {
     snapshot.processorQueueLength = snapshot.cpuPct >= 80.0 ? std::max(1, static_cast<int>(snapshot.cpuPct / 20.0)) : 0;

@@ -125,10 +125,10 @@ void CollectFilesystemData(Snapshot& snapshot) {
   }
 
   DWORD mountCount = 0;
-  wchar_t mountPoints[8192] = {};
-  if (GetVolumePathNamesForVolumeNameW(L"C:\\", mountPoints, 8192, &mountCount)) {
+  std::vector<wchar_t> mountPoints(8192, L'\0');
+  if (GetVolumePathNamesForVolumeNameW(L"C:\\", mountPoints.data(), 8192, &mountCount)) {
     snapshot.fsMountPointCount = 0;
-    wchar_t* p = mountPoints;
+    wchar_t* p = mountPoints.data();
     while (*p) {
       snapshot.fsMountPointCount++;
       p += wcslen(p) + 1;

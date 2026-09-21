@@ -239,10 +239,10 @@ std::wstring ModuleDetector::ComputeModuleHash(const std::wstring& filePath) con
 
   if (BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) {
     if (BCRYPT_SUCCESS(BCryptCreateHash(hAlg, &hHash, nullptr, 0, nullptr, 0, 0))) {
-      BYTE buffer[8192]{};
+      std::vector<BYTE> buffer(8192, 0);
       DWORD bytesRead = 0;
-      while (ReadFile(hFile, buffer, sizeof(buffer), &bytesRead, nullptr) && bytesRead > 0) {
-        BCryptHashData(hHash, buffer, bytesRead, 0);
+      while (ReadFile(hFile, buffer.data(), static_cast<DWORD>(buffer.size()), &bytesRead, nullptr) && bytesRead > 0) {
+        BCryptHashData(hHash, buffer.data(), bytesRead, 0);
       }
       BYTE hash[32]{};
       BCryptFinishHash(hHash, hash, sizeof(hash), 0);

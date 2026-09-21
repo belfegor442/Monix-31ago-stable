@@ -1138,10 +1138,10 @@ void CollectFilesystemData(Snapshot& snapshot) {
   }
 
   DWORD mountCount = 0;
-  wchar_t mountPoints[8192] = {};
-  if (GetVolumePathNamesForVolumeNameW(L"C:\\", mountPoints, 8192, &mountCount)) {
+  std::vector<wchar_t> mountPoints(8192, L'\0');
+  if (GetVolumePathNamesForVolumeNameW(L"C:\\", mountPoints.data(), 8192, &mountCount)) {
     snapshot.fsMountPointCount = 0;
-    wchar_t* p = mountPoints;
+    wchar_t* p = mountPoints.data();
     while (*p) {
       snapshot.fsMountPointCount++;
       p += wcslen(p) + 1;
@@ -1233,11 +1233,11 @@ void CollectRegistryData(Snapshot& snapshot) {
     }
   }
 
-  wchar_t pathBuf[32768];
-  DWORD pathLen = 32768;
+  std::vector<wchar_t> pathBuf(32768);
+  DWORD pathLen = 32768 * static_cast<DWORD>(sizeof(wchar_t));
   if (RegGetValueW(HKEY_LOCAL_MACHINE,
     L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
-    L"Path", RRF_RT_REG_SZ, nullptr, pathBuf, &pathLen) == ERROR_SUCCESS) {
+    L"Path", RRF_RT_REG_SZ, nullptr, pathBuf.data(), &pathLen) == ERROR_SUCCESS) {
     unsigned long h = 2166136261u;
     for (DWORD i = 0; i < pathLen / sizeof(wchar_t); ++i) {
       h ^= static_cast<unsigned char>(pathBuf[i]);

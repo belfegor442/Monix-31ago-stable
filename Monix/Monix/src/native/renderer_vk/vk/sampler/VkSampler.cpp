@@ -12,8 +12,8 @@ static monix::vk::VulkanResourceTracker& tracker() { return monix::vk::GlobalRes
 
 VkSamplerResource vk_smp::createSampler(VkCtx& ctx, VkFilter minFilter, VkFilter magFilter,
                                           VkSamplerAddressMode wrapS, VkSamplerAddressMode wrapT,
-                                          float borderColorR, float borderColorG,
-                                          float borderColorB, float borderColorA) {
+                                          float, float,
+                                          float, float) {
     auto& r = ctx.r;
     VkSamplerResource result{};
 

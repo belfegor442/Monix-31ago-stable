@@ -511,7 +511,7 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
     return true;
 }
 
-bool vk_preset::blitAppContentOverPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
+bool vk_preset::blitAppContentOverPreset(VkCtx& ctx, uint32_t, uint32_t) {
     auto& r = ctx.r;
     if (!r.frameActive_) return false;
     if (!r.uploadImage_.image) return false;

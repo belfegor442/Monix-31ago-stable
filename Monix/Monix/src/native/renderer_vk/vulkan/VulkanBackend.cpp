@@ -320,7 +320,7 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
         return Status::failure("beginFrame failed");
     }
 
-    auto& preset = const_cast<VulkanRenderer::PresetResources&>(renderer_->currentPreset());
+    auto& preset = const_cast<VulkanRenderer::LoadedPreset&>(renderer_->currentPreset());
     if (!preset.valid()) {
         renderer_->endFrame();
         return Status::failure("No valid preset in renderer");

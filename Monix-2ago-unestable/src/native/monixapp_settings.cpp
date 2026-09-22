@@ -49,7 +49,7 @@ MonixApp::~MonixApp() {
   largeIcon_.reset();
   smallIcon_.reset();
   if (privateFontLoaded_) {
-    if (!paths_.fontList.empty() && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
+    if (!paths_.fontList.empty() && state_.currentFontIndex >= 0 && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
       const auto& font = paths_.fontList[state_.currentFontIndex];
       if (!font.filePath.empty()) {
         RemoveFontResourceExW(font.filePath.c_str(), FR_PRIVATE, nullptr);
@@ -57,6 +57,7 @@ MonixApp::~MonixApp() {
     } else if (std::filesystem::exists(paths_.fontFile)) {
       RemoveFontResourceExW(paths_.fontFile.c_str(), FR_PRIVATE, nullptr);
     }
+    privateFontLoaded_ = false;
   }
 }
 
@@ -134,7 +135,18 @@ void MonixApp::LoadRuntimeAssets() {
     }
   }
 
-  if (!paths_.fontList.empty() && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
+  if (privateFontLoaded_) {
+    if (!paths_.fontList.empty() && state_.currentFontIndex >= 0 && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
+      const auto& prev = paths_.fontList[state_.currentFontIndex];
+      if (!prev.filePath.empty()) {
+        RemoveFontResourceExW(prev.filePath.c_str(), FR_PRIVATE, nullptr);
+      }
+    } else {
+      RemoveFontResourceExW(paths_.fontFile.c_str(), FR_PRIVATE, nullptr);
+    }
+    privateFontLoaded_ = false;
+  }
+  if (!paths_.fontList.empty() && state_.currentFontIndex >= 0 && state_.currentFontIndex < static_cast<int>(paths_.fontList.size())) {
     const auto& font = paths_.fontList[state_.currentFontIndex];
     if (!font.filePath.empty() && std::filesystem::exists(font.filePath)) {
       if (AddFontResourceExW(font.filePath.c_str(), FR_PRIVATE, nullptr) > 0) {
@@ -344,7 +356,7 @@ void MonixApp::LoadConfig(bool logEvent) {
     }
   }
 
-  std::lock_guard<std::mutex> lock(stateMutex_);
+  std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   config_ = next;
   state_.intro.active = false;
 
@@ -656,7 +668,12 @@ SettingMutation MonixApp::AdjustSetting(SettingId id, int direction) {
     }
     case SettingId::FontFaceIndex: {
       SwitchFont(step);
-      const auto& font = paths_.fontList[state_.currentFontIndex];
+      if (paths_.fontList.empty()) {
+        mutation.changed = false;
+        break;
+      }
+      const auto idx = state_.currentFontIndex % static_cast<int>(paths_.fontList.size());
+      const auto& font = paths_.fontList[idx];
       PushLog(L"ENGINE", L"INFO", L"Font switched to " + font.displayName + L" (" + font.faceName + L").", ColorRole::UserInput, L"engine", L"font", L"name=" + font.displayName);
       mutation.changed = true;
       mutation.recreateFonts = true;

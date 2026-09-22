@@ -604,7 +604,9 @@ void CollectSecurityData(Snapshot& snapshot) {
 
         if (me.modBaseAddr && me.modBaseSize > 0) {
           PIMAGE_DOS_HEADER dosHeader = reinterpret_cast<PIMAGE_DOS_HEADER>(me.modBaseAddr);
-          if (dosHeader->e_magic == IMAGE_DOS_SIGNATURE) {
+          if (dosHeader->e_magic == IMAGE_DOS_SIGNATURE &&
+              dosHeader->e_lfanew > 0 &&
+              static_cast<DWORD>(dosHeader->e_lfanew) + sizeof(IMAGE_NT_HEADERS) <= me.modBaseSize) {
             PIMAGE_NT_HEADERS ntHeaders = reinterpret_cast<PIMAGE_NT_HEADERS>(
               reinterpret_cast<BYTE*>(me.modBaseAddr) + dosHeader->e_lfanew);
             if (ntHeaders->Signature == IMAGE_NT_SIGNATURE) {
@@ -962,7 +964,7 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
                 std::wstring name = vtName.bstrVal;
                 if (name.find(L"12") != std::wstring::npos && name.find(L"V") != std::wstring::npos) snapshot.voltage12V = reading;
                 else if (name.find(L"5") != std::wstring::npos && name.find(L"V") != std::wstring::npos) snapshot.voltage5V = reading;
-                else if (name.find(L"3") != std::wstring::npos && name.find(L"3") != std::wstring::npos) snapshot.voltage33V = reading;
+                else if (name.find(L"3") != std::wstring::npos && name.find(L"V") != std::wstring::npos) snapshot.voltage33V = reading;
                 else if (name.find(L"Core") != std::wstring::npos || name.find(L"Vcore") != std::wstring::npos) snapshot.voltageVcore = reading;
                 else if (name.find(L"DDR") != std::wstring::npos || name.find(L"Memory") != std::wstring::npos || name.find(L"VRAM") != std::wstring::npos) snapshot.voltageVram = reading;
               }
@@ -1168,7 +1170,12 @@ unsigned long HashRegistryValues(HKEY hKey) {
   while (index < kMaxValues) {
     valueNameLen = 128;
     dataLen = 1024;
-    if (RegEnumValueW(hKey, index, valueName, &valueNameLen, nullptr, &valueType, data, &dataLen) != ERROR_SUCCESS) break;
+    const auto regStatus = RegEnumValueW(hKey, index, valueName, &valueNameLen, nullptr, &valueType, data, &dataLen);
+    if (regStatus == ERROR_MORE_DATA) {
+      ++index;
+      continue;
+    }
+    if (regStatus != ERROR_SUCCESS) break;
     for (DWORD i = 0; i < valueNameLen; ++i) {
       hash ^= static_cast<unsigned char>(valueName[i]);
       hash *= 16777619u;
@@ -1302,7 +1309,7 @@ void CollectAudioData(Snapshot& snapshot) {
   for (UINT i = 0; i < snapshot.audioMixerCount; ++i) {
     MIXERCAPSW mc;
     if (mixerGetDevCapsW(i, &mc, sizeof(mc)) == MMSYSERR_NOERROR) {
-      for (int j = 0; mc.szPname[j]; ++j) {
+      for (int j = 0; j < MAXPNAMELEN - 1 && mc.szPname[j]; ++j) {
         mixerHash ^= static_cast<unsigned char>(mc.szPname[j]);
         mixerHash *= 16777619u;
       }
@@ -1314,7 +1321,7 @@ void CollectAudioData(Snapshot& snapshot) {
   for (UINT i = 0; i < snapshot.audioOutputDeviceCount; ++i) {
     WAVEOUTCAPSW woc;
     if (waveOutGetDevCapsW(i, &woc, sizeof(woc)) == MMSYSERR_NOERROR) {
-      for (int j = 0; woc.szPname[j]; ++j) {
+      for (int j = 0; j < MAXPNAMELEN - 1 && woc.szPname[j]; ++j) {
         formatHash ^= static_cast<unsigned char>(woc.szPname[j]);
         formatHash *= 16777619u;
       }
@@ -1445,8 +1452,10 @@ void CollectReliabilityData(Snapshot& snapshot) {
     SYSTEMTIME st;
     GetLocalTime(&st);
     do {
+      SYSTEMTIME ftUtc;
+      FileTimeToSystemTime(&fd.ftCreationTime, &ftUtc);
       SYSTEMTIME ft;
-      FileTimeToSystemTime(&fd.ftCreationTime, &ft);
+      SystemTimeToTzSpecificLocalTime(nullptr, &ftUtc, &ft);
       if (ft.wYear == st.wYear && ft.wMonth == st.wMonth && ft.wDay == st.wDay) {
         ++snapshot.crashEventsToday;
       }
@@ -1463,8 +1472,10 @@ void CollectReliabilityData(Snapshot& snapshot) {
       GetLocalTime(&st);
       do {
         if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) {
+          SYSTEMTIME ftUtc;
+          FileTimeToSystemTime(&fd.ftCreationTime, &ftUtc);
           SYSTEMTIME ft;
-          FileTimeToSystemTime(&fd.ftCreationTime, &ft);
+          SystemTimeToTzSpecificLocalTime(nullptr, &ftUtc, &ft);
           if (ft.wYear == st.wYear && ft.wMonth == st.wMonth && ft.wDay == st.wDay) {
             ++snapshot.crashEventsToday;
           }
@@ -1494,17 +1505,17 @@ void CollectGpuDisplayInfo(Snapshot& snapshot) {
             if (pEnum->Next(WBEM_INFINITE, 1, &pObj, &returned) == S_OK && returned > 0) {
               VARIANT vt;
               VariantInit(&vt);
-              if (SUCCEEDED(pObj->Get(L"Name", 0, &vt, nullptr, nullptr)) && vt.bstrVal) {
+              if (SUCCEEDED(pObj->Get(L"Name", 0, &vt, nullptr, nullptr)) && vt.vt == VT_BSTR && vt.bstrVal) {
                 snapshot.gpuModel = vt.bstrVal;
               }
               VariantClear(&vt);
               VariantInit(&vt);
-              if (SUCCEEDED(pObj->Get(L"DriverVersion", 0, &vt, nullptr, nullptr)) && vt.bstrVal) {
+              if (SUCCEEDED(pObj->Get(L"DriverVersion", 0, &vt, nullptr, nullptr)) && vt.vt == VT_BSTR && vt.bstrVal) {
                 snapshot.gpuDriverVersion = vt.bstrVal;
               }
               VariantClear(&vt);
               VariantInit(&vt);
-              if (SUCCEEDED(pObj->Get(L"AdapterRAM", 0, &vt, nullptr, nullptr))) {
+              if (SUCCEEDED(pObj->Get(L"AdapterRAM", 0, &vt, nullptr, nullptr)) && (vt.vt == VT_UI4 || vt.vt == VT_I4)) {
                 snapshot.gpuVramTotalBytes = vt.uintVal;
               }
               VariantClear(&vt);

@@ -440,7 +440,7 @@ public:
       if (std::filesystem::exists(file)) {
         auto* wpath = file.c_str();
         target = Gdiplus::Bitmap::FromFile(wpath);
-        if (target->GetLastStatus() != Gdiplus::Ok) {
+        if (!target || target->GetLastStatus() != Gdiplus::Ok) {
           delete target;
           target = nullptr;
         }

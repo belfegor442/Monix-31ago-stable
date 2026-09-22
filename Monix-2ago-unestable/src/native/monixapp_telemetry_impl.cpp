@@ -10,7 +10,7 @@ int MonixApp::Run(HINSTANCE instance, int showCommand) {
   }
 
   {
-    std::lock_guard<std::mutex> lock(stateMutex_);
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
     if (openGl_.available) {
       PushLog(L"OPENGL", L"INFO", L"Window context ready: " + openGl_.version + L" on " + openGl_.renderer + L".", ColorRole::UserInput, L"opengl", L"bootstrap", L"ready=true");
       PushLog(L"OPENGL", L"INFO", openGl_.status, ColorRole::Primary, L"opengl", L"postprocess", L"ready=true");
@@ -562,7 +562,7 @@ void MonixApp::TelemetryLoop() {
     std::unique_ptr<Snapshot> prevSnap;
     int sc = 0;
     {
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       sc = state_.sampleCount;
       if (state_.hasPreviousSnapshot && state_.previousSnapshot) {
         prevSnap = std::make_unique<Snapshot>(*state_.previousSnapshot);
@@ -571,7 +571,7 @@ void MonixApp::TelemetryLoop() {
     Snapshot snapshot = PollSnapshotWithState(std::move(prevSnap), sc);
     if (!snapshot.processes.empty() || snapshot.ramTotalBytes != 0) {
       {
-        std::lock_guard<std::mutex> lock(stateMutex_);
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         ConsumeSnapshot(Snapshot(snapshot));
       }
 
@@ -580,7 +580,7 @@ void MonixApp::TelemetryLoop() {
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
         auto coreResult = core_.ProcessSnapshot(coreSnap, nullptr, scram_, qpcFrequency_.QuadPart > 0 ? (now.QuadPart * 1000) / qpcFrequency_.QuadPart : 0);
-        std::lock_guard<std::mutex> lock(stateMutex_);
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         if (hwnd_) {
           screenDashboard_.SetSnapshot(&state_.snapshot);
           screenDashboard_.SetScore(state_.snapshot.cpuPct > 90 ? 20 : state_.snapshot.cpuPct > 70 ? 60 : 100);
@@ -600,8 +600,8 @@ void MonixApp::TelemetryLoop() {
 
     UINT delay = 1000;
     {
-      std::lock_guard<std::mutex> lock(stateMutex_);
-      delay = std::min<UINT>(config_.telemetryIntervalMs, 75u);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+      delay = std::max<UINT>(config_.telemetryIntervalMs, 25u);
     }
 
     for (UINT elapsed = 0; elapsed < delay && running_; elapsed += 10) {
@@ -1357,14 +1357,27 @@ std::filesystem::path MonixApp::ResolveLogFilePath(const std::wstring& extension
   wchar_t baseName[64];
   swprintf(baseName, 64, L"monix-%04d-%02d-%02d", time.wYear, time.wMonth, time.wDay);
 
+  std::error_code ec;
   std::filesystem::path candidate = paths_.logsDir / (std::wstring(baseName) + L"." + extension);
-  if (!std::filesystem::exists(candidate) || std::filesystem::file_size(candidate) < config_.logMaxFileBytes) {
+  if (!std::filesystem::exists(candidate, ec) || ec) {
     return candidate;
+  }
+  {
+    std::error_code sizeEc;
+    const auto size = std::filesystem::file_size(candidate, sizeEc);
+    if (sizeEc || size < config_.logMaxFileBytes) {
+      return candidate;
+    }
   }
 
   for (int index = 2; index < 1000; ++index) {
     std::filesystem::path rotated = paths_.logsDir / (std::wstring(baseName) + L"-" + std::to_wstring(index) + L"." + extension);
-    if (!std::filesystem::exists(rotated) || std::filesystem::file_size(rotated) < config_.logMaxFileBytes) {
+    if (!std::filesystem::exists(rotated, ec) || ec) {
+      return rotated;
+    }
+    std::error_code sizeEc;
+    const auto size = std::filesystem::file_size(rotated, sizeEc);
+    if (sizeEc || size < config_.logMaxFileBytes) {
       return rotated;
     }
   }
@@ -1404,7 +1417,7 @@ void MonixApp::FlushLogQueues(bool force) {
   std::vector<std::wstring> plainBatch;
   std::vector<std::wstring> jsonBatch;
   {
-    std::lock_guard<std::mutex> lock(stateMutex_);
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
     if (pendingPlainLogs_.empty() && pendingJsonLogs_.empty() && !force) {
       if (now - lastRetentionSweepAtMs_ > 60000) {
         CleanupLogFiles();
@@ -1439,7 +1452,7 @@ void MonixApp::FlushLogQueues(bool force) {
     }
     if (written < plainBatch.size()) {
       // Put unflushed entries back
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       pendingPlainLogs_.insert(pendingPlainLogs_.begin(),
         std::make_move_iterator(plainBatch.begin() + written),
         std::make_move_iterator(plainBatch.end()));
@@ -1461,7 +1474,7 @@ void MonixApp::FlushLogQueues(bool force) {
       }
     }
     if (written < jsonBatch.size()) {
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       pendingJsonLogs_.insert(pendingJsonLogs_.begin(),
         std::make_move_iterator(jsonBatch.begin() + written),
         std::make_move_iterator(jsonBatch.end()));

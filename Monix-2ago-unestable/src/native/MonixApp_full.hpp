@@ -625,7 +625,7 @@ private:
   int prevMainThreadResponsive_ = 1;
   int prevUiResponsivenessMs_ = 0;
   int prevThreadHealthOk_ = 1;
-  mutable std::mutex stateMutex_;
+  mutable std::recursive_mutex stateMutex_;
   AppState state_;
   // New core engine
   monix::MonixCore core_;

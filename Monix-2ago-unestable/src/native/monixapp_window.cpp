@@ -760,8 +760,6 @@ void MonixApp::TickAnimations(const RECT& clientRect) {
     state_.notifications.end()
   );
 
-  FlushLogQueues(false);
-
   if (!state_.intro.active) {
     return;
   }
@@ -834,7 +832,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       RECT client {};
       GetClientRect(hwnd, &client);
       POINT wndPt { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       ComputeViewport(client);
       POINT point = MapToViewport(wndPt);
       if (state_.clickDebugMode) {
@@ -1042,7 +1040,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       RECT client {};
       GetClientRect(hwnd, &client);
       POINT wndPt { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       ComputeViewport(client);
       POINT point = MapToViewport(wndPt);
       if (!state_.intro.active && IsCoreMonitorThemeActive()) {
@@ -1064,7 +1062,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     }
     case WM_MOUSEMOVE: {
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       if (state_.taskMenu.visible) {
         RECT client {};
         GetClientRect(hwnd, &client);
@@ -1081,7 +1079,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     }
     case WM_MOUSEWHEEL: {
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       if (state_.intro.active) {
         return 0;
       }
@@ -1120,7 +1118,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     }
     case WM_CHAR: {
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       if (!state_.loggedIn) {
         kernel_.HandleChar(wParam);
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -1149,7 +1147,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     }
     case WM_KEYDOWN: {
-      std::lock_guard<std::mutex> lock(stateMutex_);
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
       const bool shiftHeld = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
       if (!state_.loggedIn && ctrlHeld && shiftHeld && wParam == 'K') {
@@ -1410,10 +1408,11 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       RECT client {};
       GetClientRect(hwnd, &client);
       {
-        std::lock_guard<std::mutex> lock(stateMutex_);
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         ComputeViewport(client);
         TickAnimations(state_.viewport_);
       }
+      FlushLogQueues(false);
       InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
     }
@@ -1443,7 +1442,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       }
       QueryPerformanceCounter(&frameEnd);
       {
-        std::lock_guard<std::mutex> lock(stateMutex_);
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         state_.snapshot.frameTimeMs = static_cast<double>(frameEnd.QuadPart - frameStart.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
       }
       EndPaint(hwnd, &ps);

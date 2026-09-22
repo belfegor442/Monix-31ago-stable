@@ -400,7 +400,7 @@ void MonixApp::RenderWin98Theme(HDC dc, const RECT& clientRect) {
 }
 
 void MonixApp::Render(HDC dc, const RECT& clientRect) {
-  std::lock_guard<std::mutex> lock(stateMutex_);
+  std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   DrawBackground(dc, clientRect);
 
   if (!state_.loggedIn) {

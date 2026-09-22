@@ -40,8 +40,6 @@ bool vk_desc::createDescriptorPool(VkCtx& ctx) {
     } else if (r.descPool_) {
         tracker().track(monix::vk::VulkanResourceType::DescriptorPool,
             reinterpret_cast<uint64_t>(r.descPool_), "VkDescriptorPool");
-        // R301-R310: register pool with descriptor manager
-        descMgr().createPool(r.device_, kMaxDescriptorSets);
     }
     return result == VK_SUCCESS;
 }

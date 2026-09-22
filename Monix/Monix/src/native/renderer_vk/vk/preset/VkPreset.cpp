@@ -337,6 +337,7 @@ void vk_preset::destroyPreset(VkCtx& ctx) {
     for (auto& pass : r.preset_.passes) {
         if (pass.pipeline) vk_pipe::destroyPipeline(ctx, pass.pipeline);
         if (pass.pipelineLayout) vk_pipe::destroyPipelineLayout(ctx, pass.pipelineLayout);
+        pass.descriptorSet = VK_NULL_HANDLE;
         if (pass.descSetLayout) vk_desc::destroyDescriptorSetLayout(ctx, pass.descSetLayout);
         if (pass.vertModule) vk_pipe::destroyShaderModule(ctx, pass.vertModule);
         if (pass.fragModule) vk_pipe::destroyShaderModule(ctx, pass.fragModule);
@@ -363,6 +364,11 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
     char buf[256];
     sprintf_s(buf, "[VK] renderPreset: %zu passes, src=%ux%u\n", r.preset_.passes.size(), r.uploadImage_.width, r.uploadImage_.height);
     OutputDebugStringA(buf);
+
+    // BUG#9: transition source image to SHADER_READ_ONLY for sampling
+    if (r.uploadImage_.image && r.uploadImage_.currentLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        vk_rec::cmdTransitionLayout(ctx, r.uploadImage_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
 
     for (size_t i = 0; i < r.preset_.passes.size(); i++) {
         auto& pass = r.preset_.passes[i];

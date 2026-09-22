@@ -326,6 +326,12 @@ Status VulkanBackend::execute(const ExecutionPlan& plan, uint32_t width, uint32_
         return Status::failure("No valid preset in renderer");
     }
 
+    // BUG#9: ensure source image is in SHADER_READ_ONLY layout for sampling
+    auto& srcImg = renderer_->sourceImageResource();
+    if (srcImg.image && srcImg.currentLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        renderer_->cmdTransitionLayout(srcImg, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
+
     const auto& passOrder = plan.passOrder;
     const size_t totalPasses = passOrder.size();
 

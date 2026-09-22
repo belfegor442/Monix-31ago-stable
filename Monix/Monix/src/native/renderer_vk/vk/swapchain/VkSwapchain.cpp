@@ -258,8 +258,6 @@ void vk_swap::resize(VkCtx& ctx, uint32_t width, uint32_t height) {
 
     pfn_vkDeviceWaitIdle(r.device_);
 
-    VkSwapchainKHR oldSwapchain = r.swapchain_;
-
     for (auto img : r.swapchainImages_) {
         layoutTracker().removeImage(img);
     }
@@ -272,7 +270,5 @@ void vk_swap::resize(VkCtx& ctx, uint32_t width, uint32_t height) {
     if (!createSwapchain(ctx, width, height)) {
         vkLog().onError(VK_ERROR_OUT_OF_DATE_KHR, "resize", "createSwapchain failed during resize");
         r.swapchain_ = VK_NULL_HANDLE;
-    } else if (oldSwapchain) {
-        pfn_vkDestroySwapchainKHR(r.device_, oldSwapchain, nullptr);
     }
 }

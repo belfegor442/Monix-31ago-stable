@@ -33,7 +33,6 @@ bool vk_swap::createSurface(VkCtx& ctx, HWND hwnd) {
 
 bool vk_swap::createSwapchain(VkCtx& ctx, uint32_t width, uint32_t height) {
     auto& r = ctx.r;
-
     VkSurfaceCapabilitiesKHR caps{};
     VkResult capsResult = pfn_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r.physDev_, r.surface_, &caps);
     if (capsResult != VK_SUCCESS) {

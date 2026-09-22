@@ -14,6 +14,7 @@
 
 struct RenderState {
   bool available = false;
+  bool initFailed = false;
   bool functionsLoaded = false;
   HWND hwnd = nullptr;
   HDC dc = nullptr;

@@ -17,11 +17,13 @@ bool MonixApp::InitializeOpenGlBootstrap() {
   if (openGl_.available || openGl_.vkAvailable) {
     return true;
   }
+  if (openGl_.initFailed) {
+    return false;
+  }
   if (!hwnd_) {
     openGl_.status = L"Window handle is not ready";
     return false;
   }
-
   if (gdiplusToken_ == 0) {
     Gdiplus::GdiplusStartupInput gdiplusStartupInput;
     Gdiplus::Status status = Gdiplus::GdiplusStartup(&gdiplusToken_, &gdiplusStartupInput, nullptr);
@@ -42,6 +44,7 @@ bool MonixApp::InitializeOpenGlBootstrap() {
   uint32_t height = static_cast<uint32_t>(rc.bottom - rc.top);
 
   if (!openGl_.vk.initialize(hwnd_, width, height)) {
+    openGl_.initFailed = true;
     openGl_.status = L"Vulkan initialization failed";
     return false;
   }

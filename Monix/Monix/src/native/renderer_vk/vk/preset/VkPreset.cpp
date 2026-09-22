@@ -440,24 +440,11 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
         vk_rec::cmdSetViewport(ctx, rtW, rtH);
         vk_rec::cmdSetScissor(ctx, rtW, rtH);
 
-        struct PresetUBO {
-            float mvp[16];
-            float outputSize[4];
-            float originalSize[4];
-            float sourceSize[4];
-        } ubo{};
+        UniformData ubo{};
         ubo.mvp[0] =  1.0f;
         ubo.mvp[5] =  1.0f;
         ubo.mvp[10] = 1.0f;
         ubo.mvp[15] = 1.0f;
-        ubo.outputSize[0] = static_cast<float>(rtW);
-        ubo.outputSize[1] = static_cast<float>(rtH);
-        ubo.outputSize[2] = 1.0f / static_cast<float>(rtW);
-        ubo.outputSize[3] = 1.0f / static_cast<float>(rtH);
-        ubo.originalSize[0] = static_cast<float>(width);
-        ubo.originalSize[1] = static_cast<float>(height);
-        ubo.originalSize[2] = 1.0f / static_cast<float>(width);
-        ubo.originalSize[3] = 1.0f / static_cast<float>(height);
         float srcW, srcH;
         if (i == 0) {
             srcW = static_cast<float>(r.uploadImage_.width);
@@ -470,6 +457,20 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
         ubo.sourceSize[1] = srcH;
         ubo.sourceSize[2] = 1.0f / srcW;
         ubo.sourceSize[3] = 1.0f / srcH;
+        ubo.originalSize[0] = static_cast<float>(width);
+        ubo.originalSize[1] = static_cast<float>(height);
+        ubo.originalSize[2] = 1.0f / static_cast<float>(width);
+        ubo.originalSize[3] = 1.0f / static_cast<float>(height);
+        ubo.outputSize[0] = static_cast<float>(rtW);
+        ubo.outputSize[1] = static_cast<float>(rtH);
+        ubo.outputSize[2] = 1.0f / static_cast<float>(rtW);
+        ubo.outputSize[3] = 1.0f / static_cast<float>(rtH);
+        ubo.finalViewportSize[0] = static_cast<float>(rtW);
+        ubo.finalViewportSize[1] = static_cast<float>(rtH);
+        ubo.finalViewportSize[2] = 1.0f / static_cast<float>(rtW);
+        ubo.finalViewportSize[3] = 1.0f / static_cast<float>(rtH);
+        ubo.frameCount = r.presetFrameCount_;
+        ubo.frameDirection = 1;
 
         vk_buf::uploadBuffer(ctx, pass.uniformBuffer, &ubo, sizeof(ubo));
 
@@ -508,6 +509,7 @@ bool vk_preset::renderPreset(VkCtx& ctx, uint32_t width, uint32_t height) {
         }
     }
 
+    ++r.presetFrameCount_;
     return true;
 }
 

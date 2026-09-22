@@ -106,12 +106,12 @@ MonixApp::MonixApp() : paths_(ResolveAppPaths()) {
   soundPlayer_ = std::make_unique<monix::SoundPlayer>(
       paths_.soundDir, config_.soundEnabled, state_.loggedIn);
 
-  logManager_->onNotification = [this](const LogEntry& entry) {
+  logManager_->SetOnNotification([this](const LogEntry& entry) {
     notifQueue_->Queue(entry);
-  };
-  logManager_->onSound = [this]() {
+  });
+  logManager_->SetOnSound([this]() {
     soundPlayer_->PlayLogSound();
-  };
+  });
   notifQueue_->onAlertSound = [this](int level) {
     soundPlayer_->PlayAlertSound(level);
   };

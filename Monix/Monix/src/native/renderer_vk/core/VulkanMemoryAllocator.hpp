@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <algorithm>
 #include "vulkan-headers/vulkan.h"
+#include "renderer_vk/vk/vk_globals.hpp"
 
 namespace monix::vk {
 
@@ -166,9 +167,8 @@ private:
 
     VkResult vkAllocateMemory(VkDevice device, const VkMemoryAllocateInfo* pAllocateInfo,
                                const VkAllocationCallbacks* pAllocator, VkDeviceMemory* pMemory) {
-        auto pfn = reinterpret_cast<PFN_vkAllocateMemory>(
-            reinterpret_cast<void*>(device));
-        return pfn(device, pAllocateInfo, pAllocator, pMemory);
+        if (!pfn_vkAllocateMemory) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+        return pfn_vkAllocateMemory(device, pAllocateInfo, pAllocator, pMemory);
     }
 };
 

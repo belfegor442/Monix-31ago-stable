@@ -5,6 +5,7 @@
 #include <vector>
 #include <unordered_map>
 #include "vulkan-headers/vulkan.h"
+#include "renderer_vk/vk/vk_globals.hpp"
 
 namespace monix::vk {
 
@@ -60,9 +61,8 @@ public:
         poolInfo.pPoolSizes = poolSizes;
 
         VkDescriptorPool pool = VK_NULL_HANDLE;
-        auto pfnCreate = reinterpret_cast<PFN_vkCreateDescriptorPool>(
-            reinterpret_cast<void*>(device));
-        VkResult result = pfnCreate(device, &poolInfo, nullptr, &pool);
+        if (!pfn_vkCreateDescriptorPool) return VK_NULL_HANDLE;
+        VkResult result = pfn_vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool);
 
         std::lock_guard lock(mtx_);
         if (result == VK_SUCCESS && pool) {
@@ -79,11 +79,9 @@ public:
 
     void destroyAllPools(VkDevice device) {
         std::lock_guard lock(mtx_);
-        auto pfnDestroy = reinterpret_cast<PFN_vkDestroyDescriptorPool>(
-            reinterpret_cast<void*>(device));
         for (auto& pool : pools_) {
-            if (pool.pool) {
-                pfnDestroy(device, pool.pool, nullptr);
+            if (pool.pool && pfn_vkDestroyDescriptorPool) {
+                pfn_vkDestroyDescriptorPool(device, pool.pool, nullptr);
             }
         }
         pools_.clear();
@@ -100,13 +98,12 @@ public:
         allocInfo.pSetLayouts = &layout;
 
         VkDescriptorSet set = VK_NULL_HANDLE;
-        auto pfnAlloc = reinterpret_cast<PFN_vkAllocateDescriptorSets>(
-            reinterpret_cast<void*>(device));
-        VkResult result = pfnAlloc(device, &allocInfo, &set);
+        if (!pfn_vkAllocateDescriptorSets) return VK_NULL_HANDLE;
+        VkResult result = pfn_vkAllocateDescriptorSets(device, &allocInfo, &set);
 
         if (result == VK_ERROR_FRAGMENTED_POOL) {
             recreatePool(device, pool);
-            result = pfnAlloc(device, &allocInfo, &set);
+            result = pfn_vkAllocateDescriptorSets(device, &allocInfo, &set);
         }
 
         std::lock_guard lock(mtx_);
@@ -158,9 +155,9 @@ private:
     void recreatePool(VkDevice device, VkDescriptorPool oldPool) {
         for (auto& pool : pools_) {
             if (pool.pool == oldPool) {
-                auto pfnDestroy = reinterpret_cast<PFN_vkDestroyDescriptorPool>(
-                    reinterpret_cast<void*>(device));
-                pfnDestroy(device, oldPool, nullptr);
+                if (pfn_vkDestroyDescriptorPool) {
+                    pfn_vkDestroyDescriptorPool(device, oldPool, nullptr);
+                }
                 pool.pool = VK_NULL_HANDLE;
                 pool.full = true;
                 stats_.activePools--;

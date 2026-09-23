@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <functional>
 #include "vulkan-headers/vulkan.h"
+#include "renderer_vk/vk/vk_globals.hpp"
 
 namespace monix::vk {
 
@@ -99,9 +100,9 @@ public:
         std::lock_guard lock(mtx_);
         auto it = pipelines_.find(key.hash);
         if (it != pipelines_.end() && it->second.valid) {
-            auto pfnDestroy = reinterpret_cast<PFN_vkDestroyPipeline>(
-                reinterpret_cast<void*>(device));
-            pfnDestroy(device, it->second.pipeline, nullptr);
+            if (pfn_vkDestroyPipeline) {
+                pfn_vkDestroyPipeline(device, it->second.pipeline, nullptr);
+            }
             it->second.valid = false;
             if (stats_.activePipelines > 0) stats_.activePipelines--;
         }
@@ -115,9 +116,10 @@ public:
         createInfo.pCode = code;
 
         VkShaderModule module = VK_NULL_HANDLE;
-        auto pfnCreate = reinterpret_cast<PFN_vkCreateShaderModule>(
-            reinterpret_cast<void*>(device));
-        VkResult result = pfnCreate(device, &createInfo, nullptr, &module);
+        VkResult result = VK_ERROR_INITIALIZATION_FAILED;
+        if (pfn_vkCreateShaderModule) {
+            result = pfn_vkCreateShaderModule(device, &createInfo, nullptr, &module);
+        }
 
         if (result == VK_SUCCESS && module) {
             std::lock_guard lock(mtx_);
@@ -137,9 +139,9 @@ public:
         std::lock_guard lock(mtx_);
         auto it = shaderModules_.find(reinterpret_cast<uint64_t>(module));
         if (it != shaderModules_.end() && it->second.valid) {
-            auto pfnDestroy = reinterpret_cast<PFN_vkDestroyShaderModule>(
-                reinterpret_cast<void*>(device));
-            pfnDestroy(device, module, nullptr);
+            if (pfn_vkDestroyShaderModule) {
+                pfn_vkDestroyShaderModule(device, module, nullptr);
+            }
             it->second.valid = false;
             if (stats_.totalShaderModules > 0) stats_.totalShaderModules--;
         }

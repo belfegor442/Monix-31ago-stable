@@ -1,4 +1,4 @@
-#include "renderer_vk/core/Diagnostics.cpp"
+﻿#include "renderer_vk/core/Diagnostics.cpp"
 #include "renderer_vk/core/FileSystem.cpp"
 #include "renderer_vk/preset/SlangPreset.cpp"
 #include "renderer_vk/preset/SlangPresetParser.cpp"
@@ -18,7 +18,6 @@
 #include "renderer_vk/debug/ValidationReport.cpp"
 #include "renderer_vk/debug/RenderGraphDump.cpp"
 #include "renderer_vk/debug/ReflectionDump.cpp"
-#include "renderer_vk/debug/PassCapture.cpp"
 #include "renderer_vk/api/ShaderRenderer.cpp"
 #include "renderer_vk/shader_runtime/core/ShaderDiagnostics.cpp"
 #include "renderer_vk/shader_runtime/adapters/SlangAdapter.cpp"

@@ -6,15 +6,26 @@ build/
 *.exp
 *.lib
 *.exe
+*.map
+*.res
 
-# Temp files
-*.ps1
-*.png
-*.txt
+# Root-level scratch only (screenshots, one-off scripts, dumps)
+/*.png
+/*.ps1
+/*.txt
+/*.cmd
 
 # Runtime artifacts
 Monix/Monix/exports/
 Monix/Monix/pass_captures/
 Monix/Monix/logs/
 Monix/Monix/tests/results/
+Monix/Monix/cache/
 .sisyphus/
+
+# Editor / OS
+.vs/
+.vscode/
+*.user
+Thumbs.db
+.DS_Store

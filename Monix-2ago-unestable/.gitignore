@@ -1,8 +1,0 @@
-# Build artifacts
-build/
-*.obj
-*.pdb
-*.ilk
-*.exp
-*.lib
-*.exe

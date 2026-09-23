@@ -16,7 +16,7 @@
 namespace fs = std::filesystem;
 
 static fs::path testDir() {
-    return fs::path("D:\\Monix-2ago-unestable\\Monix\\Monix\\Shaders\\tests");
+    return fs::path("D:\\Monix-10sept-stable\\Monix-31ago-stable\\Monix-31ago-stable-repo\\Monix\\Monix\\Shaders\\tests");
 }
 
 static bool test_2pass_parse() {
@@ -402,7 +402,7 @@ static bool test_resize_graph() {
 // ============================================================================
 
 static fs::path rootDir() {
-    return fs::path("D:\\Monix-2ago-unestable\\Monix\\Monix");
+    return fs::path("D:\\Monix-10sept-stable\\Monix-31ago-stable\\Monix-31ago-stable-repo\\Monix\\Monix");
 }
 
 static bool test_megadrive_parse() {

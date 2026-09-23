@@ -11,9 +11,12 @@ build/
 *.ps1
 *.png
 *.txt
-!REPOSITORY-INVENTORY.md
-!BUILD-AUDIT.md
-!THREADING-MODEL.md
-!CURRENT-FINDINGS.md
-!CHANGELOG-AUDIT.md
-!AUDIT-REPORT.md
+
+# Runtime artifacts
+Monix/Monix/exports/
+Monix/Monix/pass_captures/
+Monix/Monix/logs/
+Monix/Monix/src/managed/**/bin/
+Monix/Monix/src/managed/**/obj/
+Monix/Monix/tests/results/
+.sisyphus/

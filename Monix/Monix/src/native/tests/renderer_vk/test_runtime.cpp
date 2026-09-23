@@ -679,7 +679,7 @@ int runVulkanRuntimeTests(HINSTANCE instance) {
     fprintf(stdout, "\n=== Vulkan Runtime Tests ===\n");
     fflush(stdout);
 
-    fs::path rootDir = "D:\\Monix-2ago-unestable\\Monix\\Monix";
+    fs::path rootDir = "D:\\Monix-10sept-stable\\Monix-31ago-stable\\Monix-31ago-stable-repo\\Monix\\Monix";
 
     // Test slangc availability first
     {

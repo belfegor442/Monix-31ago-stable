@@ -285,7 +285,7 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
       rgbaPixels[i * 4 + 0] = bgraPixels[i * 4 + 2];
       rgbaPixels[i * 4 + 1] = bgraPixels[i * 4 + 1];
       rgbaPixels[i * 4 + 2] = bgraPixels[i * 4 + 0];
-      rgbaPixels[i * 4 + 3] = bgraPixels[i * 4 + 3];
+      rgbaPixels[i * 4 + 3] = 255; // DIB BI_RGB leaves alpha undefined/0
     }
 
     auto readback = openGl_.glBackend.execute(rgbaPixels.data(), w, h);
@@ -301,11 +301,10 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
         bgraResult[i + 0] = readback.pixels[i + 2];
         bgraResult[i + 1] = readback.pixels[i + 1];
         bgraResult[i + 2] = readback.pixels[i + 0];
-        bgraResult[i + 3] = readback.pixels[i + 3];
+        bgraResult[i + 3] = 255;
       }
 
-      bool frameOk = openGl_.vk.beginFrame(readback.width, readback.height);
-      if (frameOk) {
+      if (openGl_.vk.beginFrame(readback.width, readback.height)) {
         openGl_.vk.uploadTextureToImage(bgraResult.data(), readback.width, readback.height, true);
         openGl_.vk.endFrame();
         openGl_.vk.present();
@@ -317,14 +316,7 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
     srcFrame.extent = {static_cast<uint32_t>(openGl_.uiWidth), static_cast<uint32_t>(openGl_.uiHeight)};
     srcFrame.bytes = static_cast<size_t>(openGl_.uiWidth) * static_cast<size_t>(openGl_.uiHeight) * 4;
     monix::renderer_vk::FrameContext fc{};
-    auto status = openGl_.shaderRenderer->render(fc, srcFrame.pixels ? &srcFrame : nullptr);
-    char buf[256];
-    sprintf_s(buf, "[MONIX] SHADER: ShaderRenderer::render %s\n", status.ok ? "OK" : "FAILED");
-    OutputDebugStringA(buf);
-    if (!status.ok) {
-      OutputDebugStringA(status.message.c_str());
-      OutputDebugStringA("\n");
-    }
+    openGl_.shaderRenderer->render(fc, srcFrame.pixels ? &srcFrame : nullptr);
   } else {
     return false;
   }

@@ -50,6 +50,7 @@ typedef HGLRC(WINAPI* PFNWGLCREATECONTEXTATTRIBSARBPROC)(HDC, HGLRC, const int*)
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include <vector>
 
 #pragma comment(lib, "opengl32.lib")
@@ -416,7 +417,17 @@ bool GlBackend::compilePassShader(size_t passIndex) {
     fn_glDeleteShader(vert);
     fn_glDeleteShader(frag);
 
-    return pass.program != 0;
+    if (!pass.program) {
+        FILE* f = nullptr;
+        fopen_s(&f, "build\\gl_frame.log", "a");
+        if (f) {
+            fprintf(f, "buildProgram failed pass=%zu\n", passIndex);
+            fclose(f);
+        }
+        return false;
+    }
+
+    return true;
 }
 
 void GlBackend::renderPass(size_t passIndex, GLuint inputTex, GLuint fbo,
@@ -462,6 +473,34 @@ void GlBackend::renderPass(size_t passIndex, GLuint inputTex, GLuint fbo,
         if (loc >= 0) fn_glUniform1f(loc, val);
     }
 
+    // Defensive: never leave critical CRT uniforms at GL default 0.
+    // pow(x, 0) == 1 for x > 0 => pure white output when CRTgamma is unset.
+    struct { const char* name; float fallback; } kFallbacks[] = {
+        { "CRTgamma", 2.4f },
+        { "monitorgamma", 2.2f },
+        { "d", 1.5f },
+        { "CURVATURE", 1.0f },
+        { "R", 3.3f },
+        { "cornersize", 0.015f },
+        { "cornersmooth", 400.0f },
+        { "x_tilt", 0.0f },
+        { "y_tilt", 0.0f },
+        { "overscan_x", 100.0f },
+        { "overscan_y", 100.0f },
+        { "DOTMASK", 0.15f },
+        { "SHARPER", 1.0f },
+        { "scanline_weight", 0.35f },
+        { "lum", 0.05f },
+        { "interlace_detect", 1.0f },
+        { "SATURATION", 1.05f },
+        { "INV", 0.0f },
+    };
+    for (const auto& fb : kFallbacks) {
+        if (pass.paramDefaults.find(fb.name) != pass.paramDefaults.end()) continue;
+        loc = fn_glGetUniformLocation(pass.program, fb.name);
+        if (loc >= 0) fn_glUniform1f(loc, fb.fallback);
+    }
+
     fn_glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
 }
@@ -504,7 +543,8 @@ GlReadbackResult GlBackend::execute(const void* sourcePixels, uint32_t srcW, uin
 
     setSourceTexture(sourcePixels, srcW, srcH);
 
-    for (auto& p : compiledPasses_) {
+    for (size_t pi = 0; pi < compiledPasses_.size(); pi++) {
+        auto& p = compiledPasses_[pi];
         if (!p.fbo || p.width != srcW || p.height != srcH) {
             if (p.fbo) {
                 fn_glDeleteFramebuffers(1, &p.fbo);
@@ -518,6 +558,20 @@ GlReadbackResult GlBackend::execute(const void* sourcePixels, uint32_t srcW, uin
             fn_glGenFramebuffers(1, &p.fbo);
             fn_glBindFramebuffer(GL_FRAMEBUFFER, p.fbo);
             fn_glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, p.fboTexture, 0);
+            if (fn_glCheckFramebufferStatus) {
+                GLenum status = fn_glCheckFramebufferStatus(GL_FRAMEBUFFER);
+                if (status != GL_FRAMEBUFFER_COMPLETE) {
+                    FILE* f = nullptr;
+                    fopen_s(&f, "build\\gl_frame.log", "a");
+                    if (f) {
+                        fprintf(f, "FBO[%zu] INCOMPLETE status=0x%04X (%ux%u)\n",
+                                pi, (unsigned)status, p.width, p.height);
+                        fclose(f);
+                    }
+                    glClearColor(0, 0, 0, 1);
+                    glClear(GL_COLOR_BUFFER_BIT);
+                }
+            }
         }
     }
 
@@ -536,6 +590,13 @@ GlReadbackResult GlBackend::execute(const void* sourcePixels, uint32_t srcW, uin
     result.height = last.height;
     result.pixels.resize(result.width * result.height * 4);
     glReadPixels(0, 0, result.width, result.height, GL_RGBA, GL_UNSIGNED_BYTE, result.pixels.data());
+
+    GLenum err = glGetError();
+    if (err != GL_NO_ERROR) {
+        FILE* f = nullptr;
+        fopen_s(&f, "build\\gl_frame.log", "a");
+        if (f) { fprintf(f, "glGetError after execute: 0x%04X\n", (unsigned)err); fclose(f); }
+    }
 
     fn_glBindFramebuffer(GL_FRAMEBUFFER, 0);
     return result;

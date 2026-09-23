@@ -478,29 +478,35 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     if (frameLifecycle().isAborted()) return false;
 
     auto& frame = frames_[currentFrame_];
-    if (!frame.canRecord()) return false;
+    // A new frame starts from Idle (or recovers from terminal states).
+    // canRecord() is Acquired-only and is for after vkAcquireNextImageKHR,
+    // not at the top of beginFrame — requiring it here made every frame fail.
+    if (frame.state == monix::vk::FrameState::Error ||
+        frame.state == monix::vk::FrameState::Aborted ||
+        frame.state == monix::vk::FrameState::Presented) {
+        frame.transition(monix::vk::FrameState::Idle);
+    }
+    if (frame.state != monix::vk::FrameState::Idle) return false;
 
-    // R739: reset fence BEFORE wait (standard Vulkan pattern)
-    VkResult resetResult = pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
-    if (resetResult != VK_SUCCESS) {
-        vkLog().onError(resetResult, "beginFrame", "vkResetFences", currentFrame_);
-        return false;
-    }
-
-    VkResult fenceResult = pfn_vkWaitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
-    if (fenceResult == VK_TIMEOUT) {
-        vkLog().onError(fenceResult, "beginFrame", "vkWaitForFences", currentFrame_);
-        frameLifecycle().onFenceTimeout();
-        return false;
-    }
-    if (fenceResult == VK_ERROR_DEVICE_LOST) {
-        frameLifecycle().onDeviceLost();
-        return false;
-    }
-    if (fenceResult != VK_SUCCESS) {
-        vkLog().onError(fenceResult, "beginFrame", "vkWaitForFences", currentFrame_);
-        return false;
-    }
+// Fences are created VK_FENCE_CREATE_SIGNALED_BIT.
+// WAIT first (signaled by previous vkQueueSubmit or initial create).
+// RESET only AFTER a successful acquire — resetting earlier left the fence
+// unsignaled when acquire failed (OUT_OF_DATE) with nothing pending to signal
+// it → next vkWaitForFences timed out → lifecycle aborted permanently.
+VkResult fenceResult = pfn_vkWaitForFences(device_, 1, &inFlightFences_[currentFrame_], VK_TRUE, 1000000000ULL);
+if (fenceResult == VK_TIMEOUT) {
+    vkLog().onError(fenceResult, "beginFrame", "vkWaitForFences", currentFrame_);
+    frameLifecycle().onFenceTimeout();
+    return false;
+}
+if (fenceResult == VK_ERROR_DEVICE_LOST) {
+    frameLifecycle().onDeviceLost();
+    return false;
+}
+if (fenceResult != VK_SUCCESS) {
+    vkLog().onError(fenceResult, "beginFrame", "vkWaitForFences", currentFrame_);
+    return false;
+}
 
     VkResult acquireResult = pfn_vkAcquireNextImageKHR(
         device_, swapchain_, UINT64_MAX,
@@ -511,10 +517,21 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
         vkLog().onError(acquireResult, "beginFrame", "vkAcquireNextImageKHR", currentFrame_);
         VkCtx ctx{*this};
         vk_swap::resize(ctx, width, height);
+        // Transient condition: clear any prior abort so the next frame can run.
+        frameLifecycle().clear();
         return false;
     }
     if (acquireResult != VK_SUCCESS && acquireResult != VK_SUBOPTIMAL_KHR) {
         vkLog().onError(acquireResult, "beginFrame", "vkAcquireNextImageKHR", currentFrame_);
+        return false;
+    }
+
+    // Safe to reset only now: we will record + submit below, and submit signals
+    // the fence. If anything fails after this point, re-signal below or via
+    // present()'s error path.
+    VkResult resetResult = pfn_vkResetFences(device_, 1, &inFlightFences_[currentFrame_]);
+    if (resetResult != VK_SUCCESS) {
+        vkLog().onError(resetResult, "beginFrame", "vkResetFences", currentFrame_);
         return false;
     }
 
@@ -529,8 +546,12 @@ bool VulkanRenderer::beginFrame(uint32_t width, uint32_t height) {
     if (beginResult != VK_SUCCESS) {
         vkLog().onError(beginResult, "beginFrame", "vkBeginCommandBuffer", currentFrame_);
         frame.transition(monix::vk::FrameState::Error);
+        // Fence was reset above but nothing will submit it — re-signal so the
+        // next beginFrame's wait does not time out.
+        pfn_vkQueueSubmit(graphicsQueue_, 0, nullptr, inFlightFences_[currentFrame_]);
         return false;
     }
+
 
     frame.transition(monix::vk::FrameState::Recording);
     frameActive_ = true;
@@ -598,10 +619,15 @@ void VulkanRenderer::present() {
             frameLifecycle().onDeviceLost();
         }
         frame.transition(monix::vk::FrameState::Error);
+        // Fence was reset in beginFrame; re-signal so the next wait does not time out.
+        pfn_vkQueueSubmit(graphicsQueue_, 0, nullptr, inFlightFences_[currentFrame_]);
         return;
     }
 
     frame.transition(monix::vk::FrameState::Submitted);
+    // Successful submit: reset consecutive timeout counter.
+    frameLifecycle().endFrame();
+    frameLifecycle().beginFrame(currentFrame_);
 
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;

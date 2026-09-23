@@ -21,19 +21,15 @@ bool vk_upl::uploadTextureToImage(VkCtx& ctx, const void* bgraPixels, uint32_t w
 
     VkDeviceSize dataSize = static_cast<VkDeviceSize>(w) * h * 4;
     if (dataSize > 0x100000000ULL) return false;
-
-    // R451-R460: validate upload state machine
     if (dataSize == 0) return false;
 
-    // R465-R470: track upload via upload manager
-    uint32_t uploadId = uplMgr().beginUpload(
-        r.uploadStaging_.buffer, r.uploadImage_.image, w, h, dataSize, blitToSwapchain, r.currentFrame_);
-    if (uploadId == 0 && dataSize > 0) return false;
-
+    // Ensure staging/image exist BEFORE beginUpload so slots are meaningful,
+    // and release the upload-manager slot on every exit path.
     if (!r.uploadCreated_ || r.uploadStaging_.size < dataSize) {
         if (r.uploadCreated_) {
             vk_buf::destroyBuffer(ctx, r.uploadStaging_);
             vk_img::destroyImage(ctx, r.uploadImage_);
+            r.uploadCreated_ = false;
         }
         r.uploadStaging_ = vk_buf::createBuffer(ctx, dataSize,
             VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
@@ -46,13 +42,24 @@ bool vk_upl::uploadTextureToImage(VkCtx& ctx, const void* bgraPixels, uint32_t w
     } else if (r.uploadImage_.width != w || r.uploadImage_.height != h) {
         vk_img::destroyImage(ctx, r.uploadImage_);
         r.uploadImage_ = vk_img::createImage(ctx, w, h, VK_FORMAT_B8G8R8A8_UNORM, false, false);
-        if (!r.uploadImage_.image) return false;
+        if (!r.uploadImage_.image) {
+            r.uploadCreated_ = false;
+            return false;
+        }
     }
+
+    uint32_t uploadId = uplMgr().beginUpload(
+        r.uploadStaging_.buffer, r.uploadImage_.image, w, h, dataSize, blitToSwapchain, r.currentFrame_);
+    if (uploadId == 0) return false;
+
+    auto releaseSlot = [uploadId](bool ok) {
+        if (ok) uplMgr().completeUpload(uploadId);
+        else uplMgr().failUpload(uploadId);
+    };
 
     vk_buf::uploadBuffer(ctx, r.uploadStaging_, bgraPixels, dataSize);
 
     vk_rec::cmdTransitionLayout(ctx, r.uploadImage_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-
     vk_rec::cmdCopyBufferToImage(ctx, r.uploadStaging_, r.uploadImage_, w, h);
 
     if (blitToSwapchain) {
@@ -83,5 +90,6 @@ bool vk_upl::uploadTextureToImage(VkCtx& ctx, const void* bgraPixels, uint32_t w
         vk_rec::cmdTransitionLayout(ctx, r.uploadImage_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     }
 
+    releaseSlot(true);
     return true;
 }

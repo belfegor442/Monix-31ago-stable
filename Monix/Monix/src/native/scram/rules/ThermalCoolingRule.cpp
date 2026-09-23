@@ -1,4 +1,6 @@
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include "ThermalCoolingRule.hpp"
 
 #include "../../telemetry/Snapshot.hpp"

@@ -16,7 +16,5 @@ build/
 Monix/Monix/exports/
 Monix/Monix/pass_captures/
 Monix/Monix/logs/
-Monix/Monix/src/managed/**/bin/
-Monix/Monix/src/managed/**/obj/
 Monix/Monix/tests/results/
 .sisyphus/

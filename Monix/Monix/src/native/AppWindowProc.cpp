@@ -1473,7 +1473,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
             }
           } else if (cmd == L"scram") {
             wchar_t buf[256];
-            _snwprintf_s(buf, 256, L"SCRAM risk=%.0f severity=%d smoothed=%.1f",
+            _snwprintf_s(buf, 256, L"SCRAM risk=%d severity=%d smoothed=%.1f",
               state_.scramState.riskScore, state_.scramState.currentSeverity, state_.scramState.smoothedRisk);
             state_.devShell.history.push_back(buf);
           } else if (cmd == L"clear") {

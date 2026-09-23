@@ -15,8 +15,13 @@
 
 namespace fs = std::filesystem;
 
+static fs::path rootDir() {
+    // .../Monix/Monix/src/native/tests/renderer_vk/test_pipeline.cpp -> .../Monix/Monix
+    return fs::path(__FILE__).parent_path().parent_path().parent_path().parent_path().parent_path();
+}
+
 static fs::path testDir() {
-    return fs::path("D:\\Monix-10sept-stable\\Monix-31ago-stable\\Monix-31ago-stable-repo\\Monix\\Monix\\Shaders\\tests");
+    return rootDir() / "Shaders" / "tests";
 }
 
 static bool test_2pass_parse() {
@@ -401,9 +406,7 @@ static bool test_resize_graph() {
 // REAL PRESET TEST: Tv-NTSC_Megadrive-AA_sharp-Selective
 // ============================================================================
 
-static fs::path rootDir() {
-    return fs::path("D:\\Monix-10sept-stable\\Monix-31ago-stable\\Monix-31ago-stable-repo\\Monix\\Monix");
-}
+// rootDir() defined above (portable, derived from __FILE__)
 
 static bool test_megadrive_parse() {
     using namespace monix::renderer_vk;

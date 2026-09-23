@@ -108,10 +108,6 @@ foreach ($d in $coreDirs) {
     $ulObjFiles += "`"$outputDir\$($f.BaseName).obj`""
   }
 }
-$winPlatFiles = Get-ChildItem -Path (Join-Path $projectRoot "src\core\platform\windows") -Filter "*.cpp" -ErrorAction SilentlyContinue
-foreach ($f in $winPlatFiles) {
-  $ulObjFiles += "`"$outputDir\$($f.BaseName).obj`""
-}
 # Test .obj files
 $testDirs = @("events", "eventbus", "validation")
 foreach ($d in $testDirs) {
@@ -205,7 +201,7 @@ echo Compiling cpu.asm with ml64.exe...
 ml64.exe /c /Fo "$cpuAsmObjOutput" "$cpuAsmSource"
 if errorlevel 1 goto :error
 echo Compiling main.cpp with cl.exe /MT /std:c++20 /Od /Zm800 /bigobj...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\login" /I"$root\sensors" /I"$root\src\native\renderer_vk" /c "$source" /Fo:"$objOutput"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\login" /I"$root\sensors" /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$source" /Fo:"$objOutput"
 if errorlevel 1 goto :error
 echo Compiling SettingsRegistry.cpp...
 cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /w /I"$root\src\native" /c "$settingsRegistrySource" /Fo:"$settingsRegistryObjOutput"

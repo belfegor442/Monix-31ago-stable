@@ -85,8 +85,6 @@
 │                       EXTERNAL CLIENTS                              │
 │  - Web dashboard (WebSocket + HTTP)                                 │
 │  - Python monitoring scripts                                        │
-│  - C# managed bridge (WMI/ETW)                                      │
-│  - Rust sensor crates (cpu/memory/disk/net/thermal/process)        │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -121,13 +119,6 @@
 | `telemetry/etw/EtwProvider.hpp` | ETW event provider |
 | `telemetry/etw/KernelTraceCollector.hpp` | Kernel ETW event collection |
 
-### Phase 8-9: Multi-language
-| File | Purpose |
-|------|---------|
-| `src/rust/monix-sensors/` | Rust CPU/memory/disk/net/thermal/process sensors |
-| `src/rust/monix-state/` | Rust timeline/entity/change state store |
-| `src/managed/Monix.Managed/` | C# WMI, EventLog, PnP monitoring |
-
 ### Phase 10-11: Export + History
 | File | Purpose |
 |------|---------|
@@ -146,7 +137,8 @@
 ### Phase 14: Tests
 | File | Purpose |
 |------|---------|
-| `tests/PipelineTest_unity.cpp` | 16 unit tests for all new components |
+| `tests/renderer_vk/test_pipeline.cpp` | Preset parse/graph/compiler pipeline tests |
+| `tests/renderer_vk/test_runtime.cpp` | Vulkan runtime + shader compile tests |
 
 ## Dashboard Connection Guide
 

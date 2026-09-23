@@ -5,6 +5,4 @@ dist/
 exports/
 pass_captures/
 logs/
-src/managed/**/bin/
-src/managed/**/obj/
 tests/results/

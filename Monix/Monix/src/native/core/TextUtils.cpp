@@ -13,6 +13,14 @@
 
 namespace monix {
 
+namespace {
+int g_accentColorPreset = 0;
+}
+
+void SetAccentColorPreset(int preset) {
+  g_accentColorPreset = std::clamp(preset, 0, 5);
+}
+
 std::wstring Utf8ToWide(const std::string& text) {
   if (text.empty()) {
     return L"";
@@ -332,17 +340,44 @@ std::wstring BuildBar(double value, int segments) {
 }
 
 COLORREF ResolveColor(ColorRole role) {
+  // Accent presets: GREEN, BLUE, RED, PURPLE, AMBER, CYAN (see SettingDefs).
+  static const COLORREF kPrimaries[] = {
+      RGB(0, 255, 102),   // GREEN
+      RGB(0, 168, 255),   // BLUE
+      RGB(255, 92, 74),   // RED
+      RGB(200, 112, 255), // PURPLE
+      RGB(255, 176, 0),   // AMBER
+      RGB(0, 255, 255),   // CYAN
+  };
+  static const COLORREF kAccents[] = {
+      RGB(28, 84, 42),
+      RGB(12, 56, 84),
+      RGB(84, 24, 20),
+      RGB(64, 28, 84),
+      RGB(84, 60, 0),
+      RGB(0, 84, 84),
+  };
+  static const COLORREF kDims[] = {
+      RGB(118, 148, 118),
+      RGB(118, 138, 168),
+      RGB(168, 128, 118),
+      RGB(148, 118, 168),
+      RGB(168, 148, 118),
+      RGB(118, 168, 168),
+  };
+  const int idx = std::clamp(g_accentColorPreset, 0, 5);
+
   switch (role) {
     case ColorRole::Black: return RGB(5, 5, 5);
-    case ColorRole::Primary: return RGB(0, 255, 102);
+    case ColorRole::Primary: return kPrimaries[idx];
     case ColorRole::Success: return RGB(92, 248, 144);
     case ColorRole::Warning: return RGB(255, 176, 0);
     case ColorRole::Error: return RGB(255, 92, 74);
     case ColorRole::Network: return RGB(79, 213, 255);
     case ColorRole::Scram: return RGB(244, 234, 200);
     case ColorRole::Kernel: return RGB(255, 176, 0);
-    case ColorRole::Dim: return RGB(118, 148, 118);
-    case ColorRole::Accent: return RGB(28, 84, 42);
+    case ColorRole::Dim: return kDims[idx];
+    case ColorRole::Accent: return kAccents[idx];
     case ColorRole::Inverse: return RGB(8, 12, 8);
     case ColorRole::Idle: return RGB(34, 40, 34);
     case ColorRole::Engine: return RGB(79, 213, 255);

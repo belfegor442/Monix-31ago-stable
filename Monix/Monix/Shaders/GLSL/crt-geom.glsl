@@ -26,7 +26,7 @@
 #pragma parameter monitorgamma "Monitor Gamma" 2.2 0.1 5.0 0.1
 
 #pragma parameter d "CRT Distance" 1.5 0.1 3.0 0.1
-#pragma parameter CURVATURE "Curvature" 1.0 0.0 1.0 1.0
+#pragma parameter CURVATURE "Curvature" 0.0 0.0 1.0 1.0
 #pragma parameter R "Curvature Radius" 3.3 0.1 10.0 0.1
 
 #pragma parameter cornersize "Corner Size" 0.015 0.001 1.0 0.005
@@ -466,8 +466,6 @@ void main()
         +
         VertexCoord.w *
         MVPMatrix[3];
-
-    gl_Position.x *= 4.0 * OutputSize.y / (3.0 * OutputSize.x);
 
     _oPosition1 =
         gl_Position;

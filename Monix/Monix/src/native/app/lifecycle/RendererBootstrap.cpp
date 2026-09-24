@@ -97,6 +97,8 @@ bool MonixApp::InitializeOpenGlBootstrap() {
       if (openGl_.glBackend.loadPreset(glConfig)) {
         openGl_.glPresetActive = true;
         openGl_.presetLoaded = true;
+        openGl_.glBackend.setParamOverride("CURVATURE",
+            static_cast<float>(std::clamp(config_.crtCurvatureStrength, 0.0, 1.0)));
         slogf("SUCCESS: GL backend loaded .glslp preset");
         openGl_.status = L"OpenGL GLSL preset active";
         PushLog(L"SHADER", L"INFO", L"Loaded .glslp preset via OpenGL",
@@ -302,6 +304,12 @@ bool MonixApp::RenderOpenGlFrame(const RECT& clientRect) {
         bgraResult[i + 1] = readback.pixels[i + 1];
         bgraResult[i + 2] = readback.pixels[i + 0];
         bgraResult[i + 3] = 255;
+      }
+
+      {
+        std::shared_lock<std::shared_mutex> cfgLock(configMutex_);
+        openGl_.glBackend.setParamOverride("CURVATURE",
+            static_cast<float>(std::clamp(config_.crtCurvatureStrength, 0.0, 1.0)));
       }
 
       if (openGl_.vk.beginFrame(readback.width, readback.height)) {

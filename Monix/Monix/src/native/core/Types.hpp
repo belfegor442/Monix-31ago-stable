@@ -63,6 +63,7 @@ struct LogToolbarRect {
 
 COLORREF ResolveColor(ColorRole role);
 COLORREF ResolveGlowColor(ColorRole role);
+void SetAccentColorPreset(int preset);
 void FillSolid(HDC dc, const RECT& rect, COLORREF color);
 void DrawRectOutline(HDC dc, const RECT& rect, COLORREF color);
 RECT ShrinkRect(RECT rect, int amount);

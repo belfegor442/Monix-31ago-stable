@@ -178,6 +178,7 @@ void MonixApp::LoadConfig(bool logEvent) {
   {
     std::unique_lock<std::shared_mutex> lock(configMutex_);
     config_ = monix::LoadConfigFromFile(paths_.configFile);
+    monix::SetAccentColorPreset(config_.accentColorPreset);
   }
 
   std::lock_guard<std::recursive_mutex> lock(stateMutex_);

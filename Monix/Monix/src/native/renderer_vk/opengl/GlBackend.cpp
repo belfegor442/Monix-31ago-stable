@@ -473,13 +473,18 @@ void GlBackend::renderPass(size_t passIndex, GLuint inputTex, GLuint fbo,
         if (loc >= 0) fn_glUniform1f(loc, val);
     }
 
+    for (auto& [name, val] : paramOverrides_) {
+        loc = fn_glGetUniformLocation(pass.program, name.c_str());
+        if (loc >= 0) fn_glUniform1f(loc, val);
+    }
+
     // Defensive: never leave critical CRT uniforms at GL default 0.
     // pow(x, 0) == 1 for x > 0 => pure white output when CRTgamma is unset.
     struct { const char* name; float fallback; } kFallbacks[] = {
         { "CRTgamma", 2.4f },
         { "monitorgamma", 2.2f },
         { "d", 1.5f },
-        { "CURVATURE", 1.0f },
+        { "CURVATURE", 0.0f },
         { "R", 3.3f },
         { "cornersize", 0.015f },
         { "cornersmooth", 400.0f },

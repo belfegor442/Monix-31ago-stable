@@ -81,6 +81,9 @@ void MonixApp::CommitSettingMutation(const SettingMutation& mutation) {
   if (mutation.id == SettingId::LogMilliseconds && logManager_) {
     logManager_->SetLogMilliseconds(config_.logMilliseconds);
   }
+  if (mutation.id == SettingId::AccentColorPreset) {
+    monix::SetAccentColorPreset(config_.accentColorPreset);
+  }
 
   SaveConfig();
   if (mutation.recreateFonts) {

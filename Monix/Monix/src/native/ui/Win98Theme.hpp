@@ -263,13 +263,13 @@ public:
   static COLORREF ThresholdColor(double pct) {
     if (pct >= 85.0) return kWin98Red;
     if (pct >= 65.0) return RGB(180, 120, 0);
-    return kWin98Green;
+    return kWin98Black;
   }
 
   static COLORREF SeverityColor(const std::wstring& text) {
     if (text.find(L"WARN") != std::wstring::npos || text.find(L"[W]") != std::wstring::npos) return RGB(180, 120, 0);
     if (text.find(L"ERROR") != std::wstring::npos || text.find(L"FAIL") != std::wstring::npos || text.find(L"[E]") != std::wstring::npos) return kWin98Red;
-    return kWin98Green;
+    return kWin98Black;
   }
 
   static void Win98Button(HDC dc, const Canvas& c, int x, int y, int w, int h, const std::wstring& text, bool pressed = false) {
@@ -335,7 +335,7 @@ public:
     SetBkColor(dc, kWin98ConsoleBg);
     HGDIOBJ oldFont = SelectObject(dc, font);
 
-    SetTextColor(dc, RGB(0, 200, 0));
+    SetTextColor(dc, RGB(180, 180, 180));
     RECT tsRect = rect;
     tsRect.right = tsRect.left + S(c, 120);
     DrawTextW(dc, timestamp.c_str(), static_cast<int>(timestamp.size()), &tsRect, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -343,10 +343,10 @@ public:
     RECT levelRect = rect;
     levelRect.left += S(c, 125);
     levelRect.right = levelRect.left + S(c, 80);
-    COLORREF levelColor = kWin98BrightGreen;
+    COLORREF levelColor = kWin98White;
     if (level.find(L"WARN") != std::wstring::npos) levelColor = kWin98Yellow;
     else if (level.find(L"ERROR") != std::wstring::npos || level.find(L"FAIL") != std::wstring::npos) levelColor = kWin98Red;
-    else if (level.find(L"OK") != std::wstring::npos) levelColor = kWin98BrightGreen;
+    else if (level.find(L"OK") != std::wstring::npos) levelColor = RGB(0, 200, 0);
     else if (level.find(L"TEMP") != std::wstring::npos) levelColor = RGB(0, 200, 255);
     else if (level.find(L"NET") != std::wstring::npos) levelColor = RGB(0, 200, 255);
     else if (level.find(L"DISK") != std::wstring::npos) levelColor = RGB(255, 200, 0);
@@ -705,7 +705,7 @@ public:
     Fill(dc, pausedRect, kWin98ButtonFace);
     Win98Bevel(dc, pausedRect, true);
     Text(dc, pausedRect, ctx.livePaused ? L"  LIVE [PAUSED]" : L"  LIVE [ACTIVE]", c.fonts->smallFont,
-         ctx.livePaused ? RGB(180, 120, 0) : kWin98Green, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+         ctx.livePaused ? RGB(180, 120, 0) : kWin98Navy, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     const int filterY = toolbarY + toolbarH + 2;
     const int filterH = 20;
@@ -727,7 +727,7 @@ public:
     struct FilterBtn { const wchar_t* label; COLORREF color; int count; };
     FilterBtn filters[] = {
       { L"ALL", kWin98Black, totalCount },
-      { L"INFO", kWin98Green, infoCount },
+      { L"INFO", kWin98Navy, infoCount },
       { L"WARN", RGB(180, 120, 0), warnCount },
       { L"ERROR", kWin98Red, errorCount },
       { L"CRIT", RGB(200, 0, 0), critCount }
@@ -1074,14 +1074,14 @@ public:
         else if (p.priority == L"HIGH" || p.priority == L"REALTIME") textColor = kWin98Red;
       }
 
-      Text(dc, R(c, 20, ty, 48, rowH), std::to_wstring(p.pid), c.fonts->logFont, isSelected ? kWin98White : kWin98Green,
+      Text(dc, R(c, 20, ty, 48, rowH), std::to_wstring(p.pid), c.fonts->logFont, isSelected ? kWin98White : kWin98Black,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, 70, ty, 240, rowH), ShortText(p.name, 32), c.fonts->logFont, textColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
       Text(dc, R(c, 312, ty, 55, rowH), std::to_wstring(p.sessionId), c.fonts->logFont, textColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
-      COLORREF cpuColor = isSelected ? kWin98White : kWin98Green;
+      COLORREF cpuColor = isSelected ? kWin98White : kWin98Black;
       if (!isSelected) {
         if (p.cpuPct >= 50.0) cpuColor = kWin98Red;
         else if (p.cpuPct >= 20.0) cpuColor = RGB(180, 120, 0);
@@ -1091,7 +1091,7 @@ public:
       Text(dc, R(c, 428, ty, 72, rowH), std::to_wstring(static_cast<int>(ramKb)), c.fonts->logFont, textColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
-      COLORREF ramColor = isSelected ? kWin98White : kWin98Green;
+      COLORREF ramColor = isSelected ? kWin98White : kWin98Black;
       if (!isSelected) {
         if (ramPctVal >= 10.0) ramColor = kWin98Red;
         else if (ramPctVal >= 5.0) ramColor = RGB(180, 120, 0);
@@ -1099,7 +1099,7 @@ public:
       Text(dc, R(c, 502, ty, 50, rowH), Fixed(ramPctVal, 1), c.fonts->logFont, ramColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
-      COLORREF gpuColor = isSelected ? kWin98White : kWin98Green;
+      COLORREF gpuColor = isSelected ? kWin98White : kWin98Black;
       if (!isSelected) {
         if (p.gpuPct >= 50.0) gpuColor = kWin98Red;
         else if (p.gpuPct >= 20.0) gpuColor = RGB(180, 120, 0);
@@ -1107,7 +1107,7 @@ public:
       Text(dc, R(c, 554, ty, 48, rowH), Fixed(p.gpuPct, 1), c.fonts->logFont, gpuColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
-      COLORREF statusColor = isSelected ? kWin98White : kWin98Green;
+      COLORREF statusColor = isSelected ? kWin98White : kWin98Black;
       if (!isSelected) {
         std::wstring statusText = p.status.empty() ? L"Running" : p.status;
         if (statusText.find(L"Suspend") != std::wstring::npos) statusColor = RGB(128, 128, 128);
@@ -1327,7 +1327,7 @@ public:
     Win98Bevel(dc, aiBg, true);
 
     int ly = topY + 24;
-    Text(dc, R(c, 24, ly, width - 48, 18), L"Reputation: 87/100 (Trusted)", c.fonts->titleBar, kWin98Green,
+    Text(dc, R(c, 24, ly, width - 48, 18), L"Reputation: 87/100 (Trusted)", c.fonts->titleBar, kWin98Navy,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 28;
     Text(dc, R(c, 24, ly, width - 48, 18), L"Suspicious: 0", c.fonts->menuFont, kWin98Black,
@@ -1363,10 +1363,10 @@ public:
     Text(dc, R(c, 24, ly, width - 48, 18), L"Threat Model:", c.fonts->menuFont, kWin98Navy,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 24;
-    Text(dc, R(c, 32, ly, width - 56, 18), L"Score: 87/100", c.fonts->menuFont, kWin98Green,
+    Text(dc, R(c, 32, ly, width - 56, 18), L"Score: 87/100", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 20;
-    Text(dc, R(c, 32, ly, width - 56, 18), L"Level: TRUSTED", c.fonts->menuFont, kWin98Green,
+    Text(dc, R(c, 32, ly, width - 56, 18), L"Level: TRUSTED", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 30;
     Line(dc, X(c, 24), Y(c, ly), X(c, width - 24), Y(c, ly), kWin98ButtonShadow);
@@ -1399,7 +1399,7 @@ public:
     Win98Bevel(dc, aiBg, true);
 
     int ly = panelY + 24;
-    Text(dc, R(c, panelX + 16, ly, panelW - 32, 18), L"Reputation: 87/100 (Trusted)", c.fonts->menuFont, kWin98Green,
+    Text(dc, R(c, panelX + 16, ly, panelW - 32, 18), L"Reputation: 87/100 (Trusted)", c.fonts->menuFont, kWin98Navy,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 22;
     Text(dc, R(c, panelX + 16, ly, panelW - 32, 18), L"Suspicious: 0", c.fonts->menuFont, kWin98Black,
@@ -1429,10 +1429,10 @@ public:
     Text(dc, R(c, panelX + 16, ly, panelW - 32, 18), L"Threat Model:", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 22;
-    Text(dc, R(c, panelX + 24, ly, panelW - 40, 18), L"Score: 87/100", c.fonts->menuFont, kWin98Green,
+    Text(dc, R(c, panelX + 24, ly, panelW - 40, 18), L"Score: 87/100", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    ly += 18;
-    Text(dc, R(c, panelX + 24, ly, panelW - 40, 18), L"Level: TRUSTED", c.fonts->menuFont, kWin98Green,
+    ly += 20;
+    Text(dc, R(c, panelX + 24, ly, panelW - 40, 18), L"Level: TRUSTED", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
   }
 
@@ -1470,7 +1470,7 @@ public:
     Text(dc, realInner, L"REAL", c.fonts->menuFont, kWin98Red, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     int sy = btnY + 44;
-    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Status: ARMED", c.fonts->menuFont, kWin98Green,
+    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Status: ARMED", c.fonts->menuFont, kWin98Navy,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     sy += 22;
     Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Trigger count: 0", c.fonts->menuFont, kWin98Black,
@@ -1966,10 +1966,10 @@ public:
       int riskW = sw - 4;
       int riskFill = static_cast<int>(riskW * riskLevel / 10.0);
       RECT riskFillR = { riskBar.left + 2, riskBar.top + 2, riskBar.left + 2 + riskFill, riskBar.bottom - 2 };
-      COLORREF riskColor = riskLevel <= 2 ? kWin98Green : (riskLevel <= 5 ? RGB(180, 120, 0) : kWin98Red);
+      COLORREF riskColor = riskLevel <= 2 ? kWin98Navy : (riskLevel <= 5 ? RGB(180, 120, 0) : kWin98Red);
       Fill(dc, riskFillR, riskColor);
       Text(dc, R(c, sx + 4, sy + 4, sw - 8, 20), L"Risk Level: " + std::to_wstring(riskLevel) + L"/10", c.fonts->menuFont,
-           riskLevel <= 2 ? kWin98Green : (riskLevel <= 5 ? RGB(180, 120, 0) : kWin98Red),
+           riskLevel <= 2 ? kWin98Navy : (riskLevel <= 5 ? RGB(180, 120, 0) : kWin98Red),
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 36;
 

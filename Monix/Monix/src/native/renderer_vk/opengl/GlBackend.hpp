@@ -60,6 +60,7 @@ public:
     GlReadbackResult execute(const void* sourcePixels, uint32_t srcW, uint32_t srcH);
 
     void setSourceTexture(const void* pixels, uint32_t w, uint32_t h);
+    void setParamOverride(const std::string& name, float value) { paramOverrides_[name] = value; }
     bool isValid() const { return initialized_ && glContextValid_; }
 
 private:
@@ -135,6 +136,7 @@ private:
     std::vector<CompiledPass> compiledPasses_;
 
     std::vector<GlPassConfig> passes_;
+    std::unordered_map<std::string, float> paramOverrides_;
 
     GLuint sourceTexture_ = 0;
     GLuint vao_ = 0;

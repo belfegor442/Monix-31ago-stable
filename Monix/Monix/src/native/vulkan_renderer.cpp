@@ -513,15 +513,19 @@ if (fenceResult != VK_SUCCESS) {
         imageAvailableSem_[currentFrame_], VK_NULL_HANDLE,
         &currentImageIndex_);
 
-    if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR) {
-        vkLog().onError(acquireResult, "beginFrame", "vkAcquireNextImageKHR", currentFrame_);
+    if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR || acquireResult == VK_SUBOPTIMAL_KHR) {
+        if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR)
+            vkLog().onError(acquireResult, "beginFrame", "vkAcquireNextImageKHR", currentFrame_);
+        // SUBOPTIMAL: swapchain does not match surface (e.g. after WM_SIZE).
+        // Stale swapchainExtent_ desyncs the blit → black bars / offset content.
+        // Recreate before recording this frame; next frame acquires a fresh image.
         VkCtx ctx{*this};
         vk_swap::resize(ctx, width, height);
         // Transient condition: clear any prior abort so the next frame can run.
         frameLifecycle().clear();
         return false;
     }
-    if (acquireResult != VK_SUCCESS && acquireResult != VK_SUBOPTIMAL_KHR) {
+    if (acquireResult != VK_SUCCESS) {
         vkLog().onError(acquireResult, "beginFrame", "vkAcquireNextImageKHR", currentFrame_);
         return false;
     }

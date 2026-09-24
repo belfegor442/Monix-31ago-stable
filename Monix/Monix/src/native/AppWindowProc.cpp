@@ -6,6 +6,7 @@
 #include "ui/Win98Theme.hpp"
 #include "ui/render/GdiRenderer.hpp"
 #include "app/bootstrap/AppConstants.hpp"
+#include "telemetry/collectors/thermal/LhmClient.hpp"
 #include "updater/AutoUpdater.hpp"
 #include "updater/Version.hpp"
 
@@ -1957,6 +1958,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     }
     case WM_DESTROY:
       KillTimer(hwnd, kFrameTimerId);
+      LhmShutdown();
       PostQuitMessage(0);
       return 0;
   }

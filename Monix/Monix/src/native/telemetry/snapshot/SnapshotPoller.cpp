@@ -7,6 +7,7 @@
 #include "../../TelemetryInternal.hpp"
 #include "../../crash/CrashHandling.hpp"
 #include "../../telemetry/Collectors.hpp"
+#include "../collectors/thermal/LhmClient.hpp"
 #include "../../core/TextUtils.hpp"
 
 #include <windows.h>
@@ -551,6 +552,8 @@ Snapshot MonixApp::PollNativeSnapshot() {
     CollectThermalData(snapshot);
     g_phase = "POLL:THERMAL_DONE";
   }
+  LhmApply(snapshot);
+  g_phase = "POLL:LHM_DONE";
   if (sc % 5 == 0) {
     CollectSecurityData(snapshot);
     g_phase = "POLL:SECURITY_DONE";

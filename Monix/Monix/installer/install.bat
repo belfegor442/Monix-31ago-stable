@@ -34,7 +34,10 @@ if errorlevel 1 (
 )
 xcopy /y /e /q "%~dp0..\build\fonts" "%BIN_DIR%\fonts\" >nul 2>&1
 xcopy /y /e /q "%~dp0..\src\icon" "%BIN_DIR%\icon\" >nul 2>&1
-echo     Copied Monix.exe + fonts + icons
+copy /y "%~dp0..\build\Monix.Hw.exe" "%BIN_DIR%\Monix.Hw.exe" >nul 2>&1
+copy /y "%~dp0..\build\Monix.Hw.exe.config" "%BIN_DIR%\Monix.Hw.exe.config" >nul 2>&1
+for %%d in (LibreHardwareMonitorLib HidSharp DiskInfoToolkit RAMSPDToolkit-NDD BlackSharp.Core System.Memory System.Buffers System.Numerics.Vectors System.Runtime.CompilerServices.Unsafe) do copy /y "%~dp0..\build\%%d.dll" "%BIN_DIR%\" >nul 2>&1
+echo     Copied Monix.exe + fonts + icons + hardware helper
 
 echo [4/5] Creating desktop shortcut...
 set "SHORTCUT_PATH=%USERPROFILE%\Desktop\Monix.lnk"

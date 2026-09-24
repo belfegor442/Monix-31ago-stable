@@ -251,7 +251,7 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
             if (namePos != std::string::npos) {
               std::string assetName;
               if (ParseJsonString(assetsSection.substr(namePos), "name", assetName)) {
-                if (assetName.find(".exe") != std::string::npos) {
+                if (assetName.find(".exe") != std::string::npos && assetName.find("Hw.exe") == std::string::npos) {
                   std::string browserUrl;
                   if (ParseJsonString(assetsSection.substr(namePos), "browser_download_url", browserUrl)) {
                     info.exeDownloadUrl = monix::Utf8ToWide(browserUrl);

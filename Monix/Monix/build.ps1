@@ -171,7 +171,7 @@ foreach ($f in $nativeCpps) {
   $linkArgsStr += " `"$nativeObj`""
 }
 # Also add explicitly compiled files
-$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker","native_SnapshotChangeDetector")
+$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker","native_SnapshotChangeDetector")
 foreach ($name in $extraObjFiles) {
   $linkArgsStr += " `"$outputDir\$name.obj`""
 }
@@ -293,7 +293,10 @@ echo Compiling PowerCollector.cpp...
 cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\power\PowerCollector.cpp" /Fo:"$outputDir\native_PowerCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling ThermalCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp" /Fo:"$outputDir\native_ThermalCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp" /Fo:"$outputDir\native_ThermalCollector.obj"
+if errorlevel 1 goto :error
+echo Compiling LhmClient.cpp...
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\thermal\LhmClient.cpp" /Fo:"$outputDir\native_LhmClient.obj"
 if errorlevel 1 goto :error
 echo Compiling HardwareBoardCollector.cpp...
 cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\hw\HardwareBoardCollector.cpp" /Fo:"$outputDir\native_HardwareBoardCollector.obj"
@@ -455,6 +458,59 @@ if (Test-Path $fontsSrcDir) {
   Write-Host "Copied fonts to $fontsDstDir"
 }
 
+
+# --- Build hardware temperature helper (Monix.Hw.exe) ---
+$cscPath = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$libsDir = Join-Path $root "libs"
+$lhmDeps = @(
+  @{ Id = "librehardwaremonitorlib"; Ver = "0.9.6"; From = "runtimes\win-x64\lib\net472"; Out = "LibreHardwareMonitorLib.dll" },
+  @{ Id = "hidsharp"; Ver = "2.6.4"; From = "lib\netstandard2.0"; Out = "HidSharp.dll" },
+  @{ Id = "diskinfotoolkit"; Ver = "1.1.2"; From = "lib\net472"; Out = "DiskInfoToolkit.dll" },
+  @{ Id = "ramspdtoolkit-ndd"; Ver = "1.4.2"; From = "lib\net472"; Out = "RAMSPDToolkit-NDD.dll" },
+  @{ Id = "blacksharp.core"; Ver = "1.0.7"; From = "lib\net472"; Out = "BlackSharp.Core.dll" },
+  @{ Id = "system.memory"; Ver = "4.6.3"; From = "lib\netstandard2.0"; Out = "System.Memory.dll" },
+  @{ Id = "system.buffers"; Ver = "4.6.1"; From = "lib\net462"; Out = "System.Buffers.dll" },
+  @{ Id = "system.numerics.vectors"; Ver = "4.6.1"; From = "lib\net462"; Out = "System.Numerics.Vectors.dll" },
+  @{ Id = "system.runtime.compilerservices.unsafe"; Ver = "6.1.2"; From = "lib\net462"; Out = "System.Runtime.CompilerServices.Unsafe.dll" }
+)
+New-Item -ItemType Directory -Force $libsDir | Out-Null
+foreach ($dep in $lhmDeps) {
+  $dest = Join-Path $libsDir $dep.Out
+  if (Test-Path $dest) { continue }
+  try {
+    $zipPath = Join-Path $env:TEMP ("monix_" + $dep.Id + ".zip")
+    $url = "https://api.nuget.org/v3-flatcontainer/" + $dep.Id + "/" + $dep.Ver + "/" + $dep.Id + "." + $dep.Ver + ".nupkg"
+    Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing -TimeoutSec 60
+    $extractDir = Join-Path $env:TEMP ("monix_" + $dep.Id + "_x")
+    if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
+    Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+    $src = Join-Path $extractDir ($dep.From + "\" + $dep.Out)
+    if (-not (Test-Path $src)) { throw "not found in package: $($dep.From)\$($dep.Out)" }
+    Copy-Item $src $dest -Force
+    Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
+    Write-Host "Fetched $($dep.Id) $($dep.Ver)"
+  } catch {
+    Write-Host "Warning: could not fetch $($dep.Id) $($dep.Ver): $($_.Exception.Message)"
+  }
+}
+$lhmDllPath = Join-Path $libsDir "LibreHardwareMonitorLib.dll"
+$helperExe = Join-Path $outputDir "Monix.Hw.exe"
+if ((Test-Path $cscPath) -and (Test-Path $lhmDllPath)) {
+  & $cscPath /nologo /optimize+ /target:exe /out:"$helperExe" /r:"$lhmDllPath" (Join-Path $root "helper\HwMonitor.cs")
+  if ($LASTEXITCODE -eq 0) {
+    Copy-Item (Join-Path $root "helper\Monix.Hw.exe.config") $outputDir -Force
+    foreach ($dep in $lhmDeps) {
+      $d = Join-Path $libsDir $dep.Out
+      if (Test-Path $d) { Copy-Item $d $outputDir -Force }
+    }
+    Write-Host "Built Monix.Hw.exe (hardware temperature helper)"
+  } else {
+    Write-Host "Warning: Monix.Hw.exe compile failed; temperatures will use WMI fallback"
+  }
+} else {
+  Write-Host "Warning: csc.exe or LibreHardwareMonitorLib.dll missing; hardware helper skipped (WMI fallback)"
+}
 
 Write-Host "Built $output ($([math]::Round((Get-Item $output).Length / 1024))KB)"
 if ($iconStamped) {

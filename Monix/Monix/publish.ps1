@@ -74,6 +74,24 @@ $releaseExe = "Monix-$Version.exe"
 Copy-Item $exePath "build\$releaseExe" -Force
 $releaseArgs[-1] = "build\$releaseExe"  # Replace the exe path with versioned name
 
+# Attach hardware temperature helper + LHM dependencies when built
+$helperAssets = @(
+  "build\Monix.Hw.exe",
+  "build\Monix.Hw.exe.config",
+  "build\LibreHardwareMonitorLib.dll",
+  "build\HidSharp.dll",
+  "build\DiskInfoToolkit.dll",
+  "build\RAMSPDToolkit-NDD.dll",
+  "build\BlackSharp.Core.dll",
+  "build\System.Memory.dll",
+  "build\System.Buffers.dll",
+  "build\System.Numerics.Vectors.dll",
+  "build\System.Runtime.CompilerServices.Unsafe.dll"
+)
+foreach ($asset in $helperAssets) {
+  if (Test-Path $asset) { $releaseArgs += $asset }
+}
+
 Write-Host "`nCreating GitHub release $Version..."
 Write-Host "Command: $ghExe $($releaseArgs -join ' ')"
 & $ghExe @releaseArgs

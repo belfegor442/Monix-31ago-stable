@@ -21,6 +21,7 @@ Monix/Monix/pass_captures/
 Monix/Monix/logs/
 Monix/Monix/tests/results/
 Monix/Monix/cache/
+Monix/Monix/libs/
 .sisyphus/
 
 # Editor / OS

@@ -44,7 +44,6 @@ private:
   bool HttpsGet(const std::wstring& url, std::string& responseBody);
   bool ParseJsonString(const std::string& json, const std::string& key, std::string& value);
   bool CompareVersions(const std::wstring& remote, const std::wstring& local);
-  void StripQuotes(std::string& s);
 
   std::atomic<bool> checking_{false};
   std::thread worker_;

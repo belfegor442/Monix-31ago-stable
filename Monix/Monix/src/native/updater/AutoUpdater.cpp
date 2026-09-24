@@ -18,6 +18,9 @@ AutoUpdater::AutoUpdater() {
     WINHTTP_NO_PROXY_BYPASS,
     0
   );
+  if (hSession_) {
+    WinHttpSetTimeouts(hSession_, 5000, 5000, 10000, 10000);
+  }
 }
 
 AutoUpdater::~AutoUpdater() {
@@ -29,10 +32,13 @@ AutoUpdater::~AutoUpdater() {
 }
 
 void AutoUpdater::CancelPendingCheck() {
-  if (worker_.joinable()) {
-    worker_.detach();
-  }
   checking_.store(false);
+  if (!worker_.joinable()) return;
+  if (worker_.get_id() == std::this_thread::get_id()) {
+    worker_.detach();
+  } else {
+    worker_.join();
+  }
 }
 
 bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
@@ -73,9 +79,6 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
     return false;
   }
 
-  DWORD securityFlags = SECURITY_FLAG_IGNORE_CERT_CN_INVALID;
-  WinHttpSetOption(hRequest, WINHTTP_OPTION_SECURITY_FLAGS, &securityFlags, sizeof(securityFlags));
-
   BOOL sent = WinHttpSendRequest(
     hRequest,
     WINHTTP_NO_ADDITIONAL_HEADERS, 0,
@@ -111,15 +114,6 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
   return !responseBody.empty();
 }
 
-void AutoUpdater::StripQuotes(std::string& s) {
-  while (!s.empty() && (s.front() == '"' || s.front() == '\'' || s.front() == ' ')) {
-    s.erase(s.begin());
-  }
-  while (!s.empty() && (s.back() == '"' || s.back() == '\'' || s.back() == ' ')) {
-    s.pop_back();
-  }
-}
-
 bool AutoUpdater::ParseJsonString(const std::string& json, const std::string& key, std::string& value) {
   std::string searchKey = "\"" + key + "\"";
   auto pos = json.find(searchKey);
@@ -132,9 +126,61 @@ bool AutoUpdater::ParseJsonString(const std::string& json, const std::string& ke
   if (valueStart == std::string::npos) return false;
 
   if (json[valueStart] == '"') {
-    auto valueEnd = json.find('"', valueStart + 1);
-    if (valueEnd == std::string::npos) return false;
-    value = json.substr(valueStart + 1, valueEnd - valueStart - 1);
+    std::string out;
+    std::size_t i = valueStart + 1;
+    bool closed = false;
+    while (i < json.size()) {
+      char c = json[i];
+      if (c == '"') {
+        closed = true;
+        break;
+      }
+      if (c == '\\' && i + 1 < json.size()) {
+        char esc = json[i + 1];
+        switch (esc) {
+          case '"': out += '"'; break;
+          case '\\': out += '\\'; break;
+          case '/': out += '/'; break;
+          case 'n': out += '\n'; break;
+          case 't': out += '\t'; break;
+          case 'r': out += '\r'; break;
+          case 'b': out += '\b'; break;
+          case 'f': out += '\f'; break;
+          case 'u': {
+            if (i + 6 > json.size()) return false;
+            unsigned code = 0;
+            for (int h = 0; h < 4; ++h) {
+              char hex = json[i + 2 + h];
+              code <<= 4;
+              if (hex >= '0' && hex <= '9') code |= static_cast<unsigned>(hex - '0');
+              else if (hex >= 'a' && hex <= 'f') code |= static_cast<unsigned>(hex - 'a' + 10);
+              else if (hex >= 'A' && hex <= 'F') code |= static_cast<unsigned>(hex - 'A' + 10);
+              else return false;
+            }
+            // Encode code point as UTF-8 (surrogate pairs not expected in release fields).
+            if (code < 0x80) {
+              out += static_cast<char>(code);
+            } else if (code < 0x800) {
+              out += static_cast<char>(0xC0 | (code >> 6));
+              out += static_cast<char>(0x80 | (code & 0x3F));
+            } else {
+              out += static_cast<char>(0xE0 | (code >> 12));
+              out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+              out += static_cast<char>(0x80 | (code & 0x3F));
+            }
+            i += 6;
+            continue;
+          }
+          default: return false;
+        }
+        i += 2;
+        continue;
+      }
+      out += c;
+      ++i;
+    }
+    if (!closed) return false;
+    value = std::move(out);
   } else {
     auto valueEnd = json.find_first_of(",}\n", valueStart);
     if (valueEnd == std::string::npos) valueEnd = json.size();
@@ -181,18 +227,15 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
       std::string tagName, body, htmlUrl;
 
       if (ParseJsonString(response, "tag_name", tagName)) {
-        StripQuotes(tagName);
         info.tagName = monix::Utf8ToWide(tagName);
         info.latestVersion = info.tagName;
       }
 
       if (ParseJsonString(response, "body", body)) {
-        StripQuotes(body);
         info.body = monix::Utf8ToWide(body);
       }
 
       if (ParseJsonString(response, "html_url", htmlUrl)) {
-        StripQuotes(htmlUrl);
         info.htmlUrl = monix::Utf8ToWide(htmlUrl);
       }
 
@@ -208,11 +251,9 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
             if (namePos != std::string::npos) {
               std::string assetName;
               if (ParseJsonString(assetsSection.substr(namePos), "name", assetName)) {
-                StripQuotes(assetName);
                 if (assetName.find(".exe") != std::string::npos) {
                   std::string browserUrl;
                   if (ParseJsonString(assetsSection.substr(namePos), "browser_download_url", browserUrl)) {
-                    StripQuotes(browserUrl);
                     info.exeDownloadUrl = monix::Utf8ToWide(browserUrl);
                   }
                 }
@@ -247,16 +288,13 @@ bool AutoUpdater::CheckForUpdateSync(UpdateInfo& info) {
 
   std::string tagName, body, htmlUrl;
   if (ParseJsonString(response, "tag_name", tagName)) {
-    StripQuotes(tagName);
     info.tagName = monix::Utf8ToWide(tagName);
     info.latestVersion = info.tagName;
   }
   if (ParseJsonString(response, "body", body)) {
-    StripQuotes(body);
     info.body = monix::Utf8ToWide(body);
   }
   if (ParseJsonString(response, "html_url", htmlUrl)) {
-    StripQuotes(htmlUrl);
     info.htmlUrl = monix::Utf8ToWide(htmlUrl);
   }
 

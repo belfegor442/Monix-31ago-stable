@@ -20,6 +20,34 @@ using namespace monix;
 static std::mutex s_updateInfoMutex;
 static monix::updater::UpdateInfo s_pendingUpdateInfo;
 static bool s_updateInfoReady = false;
+static std::unique_ptr<monix::updater::AutoUpdater> s_updater;
+static bool s_updateManualCheck = false;
+static bool s_autoCheckDone = false;
+
+void MonixApp::BeginUpdateCheck(bool showDialog) {
+  if (!s_updater) {
+    s_updater = std::make_unique<monix::updater::AutoUpdater>();
+  }
+  HWND hCopy = hwnd_.load();
+  if (!hCopy) return;
+  {
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+    if (state_.updateState.checking) return;
+    state_.updateState.checking = true;
+    if (showDialog) {
+      state_.updateState.dialogVisible = true;
+    }
+  }
+  InvalidateRect(hCopy, nullptr, FALSE);
+  s_updater->CheckForUpdateAsync([hCopy](const monix::updater::UpdateInfo& info) {
+    {
+      std::lock_guard<std::mutex> lock(s_updateInfoMutex);
+      s_pendingUpdateInfo = info;
+      s_updateInfoReady = true;
+    }
+    PostMessage(hCopy, WM_USER + 77, 0, 0);
+  });
+}
 
 bool MonixApp::HitTestTabs(const RECT& clientRect, POINT point, Tab& tab) const {
   const auto rects = TabRects(clientRect);
@@ -1028,22 +1056,8 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
               if (my >= 29.0 && my <= 48.0) {
                 int mIdx = static_cast<int>((mx - 4.0) / 70.0);
                 if (mIdx == 3) {
-                  if (!state_.updateState.checking) {
-                    state_.updateState.checking = true;
-                    state_.updateState.dialogVisible = true;
-                    InvalidateRect(hwnd, nullptr, FALSE);
-                    auto* updater = new monix::updater::AutoUpdater();
-                    HWND hCopy = hwnd;
-                    updater->CheckForUpdateAsync([hCopy, updater](const monix::updater::UpdateInfo& info) {
-                      {
-                        std::lock_guard<std::mutex> lock(s_updateInfoMutex);
-                        s_pendingUpdateInfo = info;
-                        s_updateInfoReady = true;
-                      }
-                      PostMessage(hCopy, WM_USER + 77, 0, 0);
-                      delete updater;
-                    });
-                  }
+                  s_updateManualCheck = true;
+                  BeginUpdateCheck(true);
                   InvalidateRect(hwnd, nullptr, FALSE);
                   return 0;
                 }
@@ -1873,8 +1887,15 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       state_.updateState.latestVersion = info.latestVersion;
       state_.updateState.currentVersion = info.currentVersion;
       state_.updateState.releaseNotes = info.body;
-      state_.updateState.downloadUrl = info.htmlUrl;
+      state_.updateState.downloadUrl = !info.exeDownloadUrl.empty() ? info.exeDownloadUrl : info.htmlUrl;
       state_.updateState.checkedThisSession = true;
+      if (s_updateManualCheck || info.available) {
+        state_.updateState.dialogVisible = true;
+        if (!s_updateManualCheck && info.available) {
+          SetToast(L"Update available: " + info.latestVersion);
+        }
+      }
+      s_updateManualCheck = false;
       InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
     }
@@ -1885,6 +1906,14 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         TickAnimations(state_.viewport_);
+        if (!s_autoCheckDone && state_.loggedIn && !state_.intro.active &&
+            !state_.updateState.checking && !state_.updateState.checkedThisSession &&
+            !testMode_ && !parityCapture_ && !parityCompare_ &&
+            !regressionTestMode_ && !runtimeStateEnabled_) {
+          s_autoCheckDone = true;
+          s_updateManualCheck = false;
+          BeginUpdateCheck(false);
+        }
       }
       InvalidateRect(hwnd, nullptr, FALSE);
       return 0;

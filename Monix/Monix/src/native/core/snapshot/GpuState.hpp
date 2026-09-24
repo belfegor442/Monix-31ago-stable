@@ -8,6 +8,7 @@ namespace monix {
 struct GpuState {
   double pct = 0.0;
   int pctValid = 0;
+  std::wstring pctState = L"UNKNOWN";
   double tempC = 0.0;
   bool tempEstimated = false;
   std::wstring model;

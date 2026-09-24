@@ -32,6 +32,7 @@
 
 #include "config/MonixConfig.hpp"
 #include "ui/Win98Types.hpp"
+#include "ui/render/GdiRenderer.hpp"
 #include "core/TextUtils.hpp"
 #include "core/StringUtils.hpp"
 #include "logging/LogEntry.hpp"
@@ -200,6 +201,7 @@ private:
   void ExecuteTaskMenuAction(int itemIndex);
   void SpawnDemoLogs();
   void CopyToClipboard(const std::wstring& text) const;
+  std::wstring PasteFromClipboard() const;
   bool ApplyPriorityToProcess(int pid, DWORD priorityClass);
   bool TerminateProcessById(int pid);
   void TickAnimations(const RECT& clientRect);
@@ -293,6 +295,7 @@ private:
   int regressionFrames_ = 3;
   HANDLE telemetryHandle_{nullptr};
   RenderState openGl_;
+  std::unique_ptr<monix::ui::GdiRenderer> gdiRenderer_;
   ULONG_PTR gdiplusToken_ = 0;
   int currentBorderIndex_ = 0;
   LARGE_INTEGER qpcFrequency_ {};

@@ -48,6 +48,9 @@ struct Snapshot {
   std::uint64_t ramTotalBytes = 0;
   double gpuPct = 0.0;
   int gpuPctValid = 0;
+  std::wstring gpuPctState = L"UNKNOWN";
+  std::wstring thermalState = L"UNKNOWN";
+  std::wstring selfMemoryState = L"UNKNOWN";
   std::uint64_t diskReadBytesPerSec = 0;
   std::uint64_t diskWriteBytesPerSec = 0;
   std::uint64_t netUpBytesPerSec = 0;
@@ -408,6 +411,17 @@ struct Snapshot {
   int mainThreadResponsive = 1;
   int uiResponsivenessMs = 0;
   int threadHealthOk = 1;
+
+  double frameInputMs = 0.0;
+  double frameLayoutMs = 0.0;
+  double frameRenderMs = 0.0;
+  double framePresentMs = 0.0;
+  double frameGpuMs = 0.0;
+
+  std::uint64_t selfWorkingSetBytes = 0;
+  std::uint64_t selfPrivateBytes = 0;
+  std::uint64_t selfPeakWorkingSetBytes = 0;
+  int selfMemoryValid = 0;
 };
 
 }

@@ -32,6 +32,7 @@ void CollectThermalData(Snapshot& snapshot) {
   snapshot.thermalSensorFailures = 0;
   snapshot.thermalHeatSoakIndex = 0.0;
   snapshot.coolingCurveSlope = 0.0;
+  snapshot.thermalState = L"UNKNOWN";
 
   HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   bool coInited = SUCCEEDED(hr);
@@ -148,6 +149,12 @@ void CollectThermalData(Snapshot& snapshot) {
   snapshot.motherboardTempC = 0.0;
   snapshot.vrmTempC = 0.0;
   snapshot.ambientTempC = 0.0;
+
+  if (snapshot.thermalSensorCount > 0 || snapshot.cpuCoreTempC > 0.0) {
+    snapshot.thermalState = L"AVAILABLE";
+  } else {
+    snapshot.thermalState = L"UNAVAILABLE";
+  }
 
   if (snapshot.cpuPct > 90.0 && snapshot.cpuCoreTempC > 85.0) {
     snapshot.cpuThrottling = 1;

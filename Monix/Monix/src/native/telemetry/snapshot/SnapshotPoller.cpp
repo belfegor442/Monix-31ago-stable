@@ -83,6 +83,24 @@ Snapshot MonixApp::PollNativeSnapshot() {
   g_phase = "POLL:PERF_DONE";
   internal::HeapOk("PERF_DONE");
 
+  {
+    PROCESS_MEMORY_COUNTERS_EX selfPmc {};
+    selfPmc.cb = sizeof(selfPmc);
+    if (GetProcessMemoryInfo(GetCurrentProcess(),
+        reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&selfPmc), sizeof(selfPmc))) {
+      snapshot.selfWorkingSetBytes = selfPmc.WorkingSetSize;
+      snapshot.selfPrivateBytes = selfPmc.PrivateUsage;
+      snapshot.selfPeakWorkingSetBytes = selfPmc.PeakWorkingSetSize;
+      snapshot.selfMemoryValid = 1;
+      snapshot.selfMemoryState = L"AVAILABLE";
+    } else {
+      snapshot.selfMemoryValid = -1;
+      snapshot.selfMemoryState = L"UNAVAILABLE";
+    }
+  }
+  g_phase = "POLL:SELF_MEM_DONE";
+  internal::HeapOk("SELF_MEM_DONE");
+
   MemoryInfo memInfo;
   hw_read_memory_info(&memInfo);
   snapshot.ramAvailBytes = memInfo.availablePhysicalBytes;
@@ -499,9 +517,11 @@ Snapshot MonixApp::PollNativeSnapshot() {
           PdhGetFormattedCounterValue(gpuCounter, PDH_FMT_DOUBLE, nullptr, &gpuVal) == ERROR_SUCCESS) {
         snapshot.gpuPct = std::clamp(gpuVal.doubleValue, 0.0, 100.0);
         snapshot.gpuPctValid = 1;
+        snapshot.gpuPctState = L"AVAILABLE";
         gpuRetryCount = 0;
       } else {
         snapshot.gpuPctValid = -1;
+        snapshot.gpuPctState = L"UNAVAILABLE";
         if (gpuRetryCount < kMaxGpuRetries && sc % kGpuRetryInterval == 0) {
           PdhCloseQuery(gpuQuery);
           gpuQuery = nullptr;
@@ -510,6 +530,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
       }
     } else {
       snapshot.gpuPctValid = -1;
+      snapshot.gpuPctState = L"UNAVAILABLE";
     }
   if (snapshot.gpuPctValid == 1) {
     snapshot.gpuTempC = 0.0;

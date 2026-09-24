@@ -80,6 +80,7 @@ public:
 
     snap.gpu.pct = legacy.gpuPct;
     snap.gpu.pctValid = legacy.gpuPctValid;
+    snap.gpu.pctState = legacy.gpuPctState;
     snap.gpu.tempC = legacy.gpuTempC;
     snap.gpu.tempEstimated = legacy.gpuTempEstimated;
     snap.gpu.model = legacy.gpuModel;
@@ -176,6 +177,7 @@ public:
     snap.thermal.thermalRecoveryCount = legacy.thermalRecoveryCount;
     snap.thermal.thermalHeatSoakIndex = legacy.thermalHeatSoakIndex;
     snap.thermal.coolingCurveSlope = legacy.coolingCurveSlope;
+    snap.thermal.state = legacy.thermalState;
 
     snap.security.selfSignatureValid = legacy.selfSignatureValid;
     snap.security.selfHashComputed = legacy.selfHashComputed;

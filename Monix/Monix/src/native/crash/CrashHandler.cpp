@@ -2,14 +2,53 @@
 
 #include "../TelemetryInternal.hpp"
 
+#include <dbghelp.h>
+
 #include <cstdint>
 #include <cstdio>
+#include <string>
+
+#pragma comment(lib, "dbghelp.lib")
 
 namespace monix {
 
 using monix::internal::g_phase;
 using monix::internal::g_telTid;
 using monix::internal::GetCrashLogPath;
+
+static std::string GetMinidumpPath() {
+  char tempPath[MAX_PATH];
+  if (GetTempPathA(MAX_PATH, tempPath)) {
+    return std::string(tempPath) + "monix_crash.dmp";
+  }
+  return "C:\\Windows\\Temp\\monix_crash.dmp";
+}
+
+static void WriteMinidump(EXCEPTION_POINTERS* ep) {
+  const std::string dumpPath = GetMinidumpPath();
+  HANDLE file = CreateFileA(dumpPath.c_str(),
+    GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+    CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    return;
+  }
+  MINIDUMP_EXCEPTION_INFORMATION exInfo {};
+  exInfo.ThreadId = GetCurrentThreadId();
+  exInfo.ExceptionPointers = ep;
+  exInfo.ClientPointers = FALSE;
+  const BOOL ok = MiniDumpWriteDump(
+    GetCurrentProcess(),
+    GetCurrentProcessId(),
+    file,
+    MiniDumpWithIndirectlyReferencedMemory,
+    ep ? &exInfo : nullptr,
+    nullptr,
+    nullptr);
+  (void)ok;
+  CloseHandle(file);
+}
+
+static std::atomic<bool> g_dumpWritten{false};
 
 LONG CALLBACK CrashVehHandler(EXCEPTION_POINTERS* ep) {
   if (ep && ep->ExceptionRecord) {
@@ -49,6 +88,10 @@ LONG CALLBACK CrashVehHandler(EXCEPTION_POINTERS* ep) {
       }
       FlushFileBuffers(h);
       CloseHandle(h);
+    }
+    bool expected = false;
+    if (g_dumpWritten.compare_exchange_strong(expected, true)) {
+      WriteMinidump(ep);
     }
     return EXCEPTION_CONTINUE_SEARCH;
   }

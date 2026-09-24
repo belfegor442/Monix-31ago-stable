@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace monix {
@@ -23,6 +24,7 @@ struct ThermalState {
   int thermalRecoveryCount = 0;
   double thermalHeatSoakIndex = 0.0;
   double coolingCurveSlope = 0.0;
+  std::wstring state = L"UNKNOWN";
 };
 
 }

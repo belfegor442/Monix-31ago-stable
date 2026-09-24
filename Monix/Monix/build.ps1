@@ -98,7 +98,7 @@ $linkArgsStr = "/subsystem:windows /entry:wWinMainCRTStartup /map:""$outputDir\M
 if ($resCompiled -and (Test-Path $resOutput)) {
   $linkArgsStr += " ""$resOutput"""
 }
-$linkArgsStr += " user32.lib gdi32.lib psapi.lib comdlg32.lib shell32.lib shlwapi.lib iphlpapi.lib ws2_32.lib ole32.lib opengl32.lib uuid.lib winmm.lib kernel32.lib ntdll.lib setupapi.lib bcrypt.lib wintrust.lib crypt32.lib advapi32.lib powrprof.lib gdiplus.lib pdh.lib winhttp.lib"
+$linkArgsStr += " user32.lib gdi32.lib psapi.lib comdlg32.lib shell32.lib shlwapi.lib iphlpapi.lib ws2_32.lib ole32.lib opengl32.lib uuid.lib winmm.lib kernel32.lib ntdll.lib setupapi.lib bcrypt.lib wintrust.lib crypt32.lib advapi32.lib powrprof.lib gdiplus.lib pdh.lib winhttp.lib dbghelp.lib"
 # Ultra Logger .obj files
 $ulObjFiles = @()
 $coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform")

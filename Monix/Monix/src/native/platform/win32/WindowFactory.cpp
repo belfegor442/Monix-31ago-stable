@@ -53,6 +53,24 @@ bool MonixApp::CreateMainWindow(HINSTANCE instance, int showCommand) {
     return false;
   }
 
+  {
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    if (user32) {
+      using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+      auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindowFn>(
+        GetProcAddress(user32, "GetDpiForWindow"));
+      if (pGetDpiForWindow) {
+        dpiScale_ = static_cast<int>(pGetDpiForWindow(hwnd_));
+      } else {
+        HDC screen = GetDC(nullptr);
+        if (screen) {
+          dpiScale_ = GetDeviceCaps(screen, LOGPIXELSX);
+          ReleaseDC(nullptr, screen);
+        }
+      }
+    }
+  }
+
   CreateUiFonts();
   ShowWindow(hwnd_, showCommand == SW_SHOWMINIMIZED ? SW_SHOWMINIMIZED : SW_MAXIMIZE);
   UpdateWindow(hwnd_);

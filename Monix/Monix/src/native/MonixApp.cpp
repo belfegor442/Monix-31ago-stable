@@ -144,6 +144,10 @@ MonixApp::~MonixApp() {
   StopTelemetry();
   FlushLogQueues(true);
 
+  if (gdiRenderer_) {
+    gdiRenderer_->shutdown();
+    gdiRenderer_.reset();
+  }
   ShutdownOpenGlBootstrap();
   win98Assets_.Clear();
   if (win98Fonts_.msSansSerif) DeleteObject(win98Fonts_.msSansSerif);

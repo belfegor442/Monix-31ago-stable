@@ -153,6 +153,32 @@ public:
     SelectObject(dc, oldFont);
   }
 
+  static int MeasureTextWidth(HDC dc, const wchar_t* text, int len, HFONT font) {
+    if (!text || len <= 0) return 0;
+    bool releaseDc = false;
+    if (!dc) {
+      dc = GetDC(nullptr);
+      releaseDc = true;
+    }
+    if (!dc) {
+      return len * 7;
+    }
+    HGDIOBJ oldFont = nullptr;
+    if (font) oldFont = SelectObject(dc, font);
+    SIZE size{};
+    int width = len * 7;
+    if (GetTextExtentPoint32W(dc, text, len, &size)) {
+      width = size.cx;
+    }
+    if (oldFont) SelectObject(dc, oldFont);
+    if (releaseDc) ReleaseDC(nullptr, dc);
+    return width;
+  }
+
+  static int MeasureTextWidth(HDC dc, const std::wstring& text, HFONT font) {
+    return MeasureTextWidth(dc, text.c_str(), static_cast<int>(text.size()), font);
+  }
+
   static void TextLine(HDC dc, const Canvas& c, int x, int y, int w, const std::wstring& text, HFONT font, int lineHeight, COLORREF color) {
     RECT rect = R(c, x, y, w, lineHeight + 4);
     Text(dc, rect, text, font, color, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
@@ -691,7 +717,7 @@ public:
     static const std::array<const wchar_t*, 6> toolBtns {{ L"  CLEAR  ", L"  PAUSE  ", L"  SEARCH  ", L"  JSON  ", L"  CSV  ", L"  COPY  " }};
     int tbX = 20;
     for (int ti = 0; ti < 6; ++ti) {
-      int bw = static_cast<int>(wcslen(toolBtns[ti])) * 6 + 12;
+      int bw = MeasureTextWidth(dc, toolBtns[ti], static_cast<int>(wcslen(toolBtns[ti])), c.fonts->smallFont) + 12;
       RECT btn = R(c, tbX, toolbarY + 2, bw, 18);
       const bool isPressed = (ctx.pressedButton == ti);
       Fill(dc, btn, kWin98ButtonFace);
@@ -736,7 +762,7 @@ public:
     for (int fi = 0; fi < 5; ++fi) {
       wchar_t buf[32];
       swprintf_s(buf, L"%ls (%d)", filters[fi].label, filters[fi].count);
-      int bw = static_cast<int>(wcslen(buf)) * 6 + 14;
+      int bw = MeasureTextWidth(dc, buf, static_cast<int>(wcslen(buf)), c.fonts->smallFont) + 14;
       RECT fbtn = R(c, fbX, filterY + 2, bw, 16);
       const bool isActive = (fi == ctx.activeFilter);
       Fill(dc, fbtn, isActive ? kWin98Highlight : kWin98White);
@@ -957,7 +983,7 @@ public:
     static const std::array<const wchar_t*, 3> actions {{ L"  End Task  ", L"  End Process  ", L"  Priority \u25BC " }};
     int btnX = 20;
     for (int ai = 0; ai < 3; ++ai) {
-      int bw = static_cast<int>(wcslen(actions[ai])) * 7 + 16;
+      int bw = MeasureTextWidth(dc, actions[ai], static_cast<int>(wcslen(actions[ai])), c.fonts->smallFont) + 16;
       RECT btn = R(c, btnX, contentY + 19, bw, 20);
       const bool isPressed = (ctx.pressedButton == 100 + ai);
       Fill(dc, btn, kWin98ButtonFace);
@@ -1599,17 +1625,17 @@ public:
     return { true, row };
   }
 
-  static int HitTestTaskToolbar(const RECT& clientRect, POINT point) {
+  static int HitTestTaskToolbar(const RECT& clientRect, POINT point, HFONT font = nullptr) {
     Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
     if (!PtInRect(&c.rect, point)) return -1;
     const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
     const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
     const int contentY = 96;
     if (dy < contentY + 19 || dy > contentY + 39) return -1;
-    static const std::array<const wchar_t*, 3> actions {{ L"  End Task  ", L"  End Process  ", L"  Priority \u25BC " }};
+    static const std::array<const wchar_t*, 3> actions {{ L"  End Task  ", L"  End Process  ", L"  Priority ▼ " }};
     int btnX = 20;
     for (int i = 0; i < 3; ++i) {
-      int bw = static_cast<int>(wcslen(actions[i])) * 7 + 16;
+      int bw = MeasureTextWidth(nullptr, actions[i], static_cast<int>(wcslen(actions[i])), font) + 16;
       if (dx >= btnX && dx < btnX + bw) return i;
       btnX += bw + 6;
     }

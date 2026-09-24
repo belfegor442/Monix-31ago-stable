@@ -101,8 +101,9 @@ void MonixApp::CreateUiFonts() {
   }
   DestroyUiFonts();
 
+  const float dpiFactor = (dpiScale_ > 0) ? (static_cast<float>(dpiScale_) / 96.0f) : 1.0f;
   const auto scale = [&](int base) {
-    return std::max(8, static_cast<int>(base * config_.fontScale));
+    return std::max(8, static_cast<int>(base * config_.fontScale * dpiFactor));
   };
 
   const LONG fontCharset = DEFAULT_CHARSET;

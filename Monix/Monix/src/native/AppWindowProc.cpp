@@ -4,6 +4,7 @@
 #include "ui/AppStateGroups.hpp"
 #include "ui/CoreMonitorTheme.hpp"
 #include "ui/Win98Theme.hpp"
+#include "ui/render/GdiRenderer.hpp"
 #include "app/bootstrap/AppConstants.hpp"
 #include "updater/AutoUpdater.hpp"
 #include "updater/Version.hpp"
@@ -712,6 +713,23 @@ void MonixApp::CopyToClipboard(const std::wstring& text) const {
   CloseClipboard();
 }
 
+std::wstring MonixApp::PasteFromClipboard() const {
+  std::wstring result;
+  if (!OpenClipboard(hwnd_)) {
+    return result;
+  }
+  HANDLE data = GetClipboardData(CF_UNICODETEXT);
+  if (data) {
+    const wchar_t* text = static_cast<const wchar_t*>(GlobalLock(data));
+    if (text) {
+      result = text;
+      GlobalUnlock(data);
+    }
+  }
+  CloseClipboard();
+  return result;
+}
+
 void MonixApp::ExecuteTaskMenuAction(int itemIndex) {
   if (state_.taskMenu.processIndex < 0 || state_.taskMenu.processIndex >= static_cast<int>(state_.snapshot.processes.size())) {
     return;
@@ -895,6 +913,22 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       info->ptMinTrackSize.y = kWindowMinHeight;
       return 0;
     }
+    case WM_DPICHANGED: {
+      const int newDpi = HIWORD(wParam);
+      if (newDpi > 0 && newDpi != dpiScale_) {
+        dpiScale_ = newDpi;
+        CreateUiFonts();
+      }
+      const RECT* suggested = reinterpret_cast<RECT*>(lParam);
+      if (suggested) {
+        SetWindowPos(hwnd, nullptr,
+          suggested->left, suggested->top,
+          suggested->right - suggested->left, suggested->bottom - suggested->top,
+          SWP_NOZORDER | SWP_NOACTIVATE);
+      }
+      InvalidateRect(hwnd, nullptr, FALSE);
+      return 0;
+    }
     case WM_ERASEBKGND:
       return 1;
     case WM_SIZE:
@@ -1039,7 +1073,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
               }
-              int toolbarBtn = monix::ui::Win98Theme::HitTestTaskToolbar(client, wndPt);
+              int toolbarBtn = monix::ui::Win98Theme::HitTestTaskToolbar(client, wndPt, smallFont_);
               if (toolbarBtn >= 0) {
                 state_.pressedButton = 100 + toolbarBtn;
                 SetCapture(hwnd);
@@ -1388,6 +1422,10 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
     }
+    case WM_IME_CHAR: {
+      PostMessageW(hwnd, WM_CHAR, wParam, lParam);
+      return 0;
+    }
     case WM_CHAR: {
       std::lock_guard<std::recursive_mutex> lock(stateMutex_);
       if (!state_.loggedIn) {
@@ -1396,7 +1434,9 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
         return 0;
       }
       if (state_.devShell.active) {
-        if (wParam >= 32 && wParam < 127 && state_.devShell.input.size() < 200) {
+        if (wParam == 8) {
+          if (!state_.devShell.input.empty()) state_.devShell.input.pop_back();
+        } else if (wParam >= 32 && wParam != 127 && state_.devShell.input.size() < 200) {
           state_.devShell.input += static_cast<wchar_t>(wParam);
         }
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -1412,7 +1452,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
           if (!state_.shaderUi.searchText.empty()) {
             state_.shaderUi.searchText.pop_back();
           }
-        } else if (wParam >= 32 && wParam < 127) {
+        } else if (wParam >= 32 && wParam != 127) {
           state_.shaderUi.searchText += static_cast<wchar_t>(wParam);
         }
         if (shaderBrowserPanel_) {
@@ -1443,6 +1483,16 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
         if (wParam == VK_ESCAPE) {
           state_.devShell.active = false;
           SetToast(L"DevShell: OFF");
+          InvalidateRect(hwnd, nullptr, FALSE);
+          return 0;
+        }
+        if (ctrlHeld && wParam == 'V') {
+          const std::wstring pasted = PasteFromClipboard();
+          for (const wchar_t ch : pasted) {
+            if (ch >= 32 && ch != 127 && state_.devShell.input.size() < 200) {
+              state_.devShell.input += ch;
+            }
+          }
           InvalidateRect(hwnd, nullptr, FALSE);
           return 0;
         }
@@ -1616,6 +1666,22 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       if (ctrlHeld && wParam == 'F' && state_.activeTab == Tab::Settings) {
         state_.shaderUi.panel.subTab = monix::renderer_vk::SettingsSubTab::Shaders;
         state_.shaderUi.searchFocused = true;
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+      }
+      if (ctrlHeld && wParam == 'V' &&
+          state_.activeTab == Tab::Settings &&
+          state_.shaderUi.panel.subTab == monix::renderer_vk::SettingsSubTab::Shaders &&
+          state_.shaderUi.searchFocused) {
+        const std::wstring pasted = PasteFromClipboard();
+        for (const wchar_t ch : pasted) {
+          if (ch >= 32 && ch != 127) {
+            state_.shaderUi.searchText += ch;
+          }
+        }
+        if (shaderBrowserPanel_) {
+          shaderBrowserPanel_->setSearchQuery(WideToUtf8(state_.shaderUi.searchText));
+        }
         InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
       }
@@ -1831,26 +1897,31 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       HDC hdc = BeginPaint(hwnd, &ps);
       RECT client {};
       GetClientRect(hwnd, &client);
-      LARGE_INTEGER frameStart, frameEnd, freq;
+      LARGE_INTEGER frameStart, frameMid, frameEnd, freq;
       QueryPerformanceFrequency(&freq);
       QueryPerformanceCounter(&frameStart);
       bool painted = RenderOpenGlFrame(client);
+      QueryPerformanceCounter(&frameMid);
       if (!painted) {
-        HDC memoryDc = CreateCompatibleDC(hdc);
-        HBITMAP bitmap = CreateCompatibleBitmap(hdc, client.right - client.left, client.bottom - client.top);
-        if (memoryDc && bitmap) {
-          HGDIOBJ oldBitmap = SelectObject(memoryDc, bitmap);
-          Render(memoryDc, client);
-          BitBlt(hdc, 0, 0, client.right, client.bottom, memoryDc, 0, 0, SRCCOPY);
-          SelectObject(memoryDc, oldBitmap);
+        if (!gdiRenderer_) {
+          gdiRenderer_ = std::make_unique<monix::ui::GdiRenderer>(
+            [this](HDC dc, const RECT& rc) { Render(dc, rc); });
+          gdiRenderer_->initialize(hwnd);
         }
-        if (bitmap) DeleteObject(bitmap);
-        if (memoryDc) DeleteDC(memoryDc);
+        const int cw = client.right - client.left;
+        const int ch = client.bottom - client.top;
+        gdiRenderer_->resize(cw, ch);
+        painted = gdiRenderer_->renderFrame(hdc, client);
       }
       QueryPerformanceCounter(&frameEnd);
       {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-        state_.snapshot.frameTimeMs = static_cast<double>(frameEnd.QuadPart - frameStart.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+        const double totalMs = static_cast<double>(frameEnd.QuadPart - frameStart.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+        const double renderMs = static_cast<double>(frameMid.QuadPart - frameStart.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+        const double presentMs = static_cast<double>(frameEnd.QuadPart - frameMid.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+        state_.snapshot.frameTimeMs = totalMs;
+        state_.snapshot.frameRenderMs = renderMs;
+        state_.snapshot.framePresentMs = presentMs;
       }
       EndPaint(hwnd, &ps);
       return 0;

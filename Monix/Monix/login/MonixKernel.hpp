@@ -58,7 +58,7 @@ public:
   std::size_t GetCurrentTest() const { return currentTest_; }
   bool IsDiagnosticsComplete() const { return diagnosticsComplete_; }
   std::uint32_t GetNextEventId() const { return events_.NextId(); }
-  std::uint32_t GetEventCount() const { return events_.Count(); }
+  std::uint32_t GetEventCount() const { return static_cast<std::uint32_t>(events_.Count()); }
   std::uint32_t GetPassCount() const { return passCount_; }
   std::uint32_t GetFailCount() const { return failCount_; }
   std::uint32_t GetWarnCount() const { return warnCount_; }

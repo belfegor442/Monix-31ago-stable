@@ -1,8 +1,8 @@
 #pragma once
 
+#include <objbase.h>
 #include <windows.h>
-
-namespace Gdiplus { class Bitmap; }
+#include <gdiplus.h>
 
 namespace monix::ui {
 

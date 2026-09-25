@@ -16,7 +16,7 @@ public:
 
   void Detect(
     const Snapshot& current,
-    const Snapshot* previous,
+    const Snapshot* /*previous*/,
     std::uint64_t timestampNs,
     ChangeSet& out) override
   {

@@ -146,6 +146,8 @@ class MonixApp {
   bool RenderOpenGlFrame(const RECT& clientRect);
   void SetFrameTimer();
   void BeginUpdateCheck(bool showDialog);
+  void HandleUpdateInfoMessage(HWND hwnd);
+  void MaybeStartAutoUpdate();
   void FlushLogQueues(bool force);
   void CleanupLogFiles();
   void CleanupStaleLogFiles();

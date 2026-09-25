@@ -141,10 +141,8 @@ Get-ChildItem -Path $vkSourceDir -Recurse -Filter "*.cpp" | ForEach-Object {
 # Collect scattered MonixApp method .cpp files — matching exactly what batch compiles
 $nativeObjFiles = @()
 $nativeCpps = @()
-# app\lifecycle (recursive)
-Get-ChildItem -Path (Join-Path $root "src\native\app\lifecycle") -Filter "*.cpp" -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
-# app\bootstrap (recursive, but skip CliParser.cpp since it's compiled separately)
-Get-ChildItem -Path (Join-Path $root "src\native\app\bootstrap") -Filter "*.cpp" -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "CliParser.cpp" } | ForEach-Object { $nativeCpps += $_ }
+# src\native\app (recursive; skip CliParser.cpp since it's compiled separately)
+Get-ChildItem -Path (Join-Path $root "src\native\app") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "CliParser.cpp" } | ForEach-Object { $nativeCpps += $_ }
 # platform\win32 (recursive)
 Get-ChildItem -Path (Join-Path $root "src\native\platform\win32") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
 # logging (root only)
@@ -346,11 +344,7 @@ for /r "%UL_TEST%" %%f in (*Tests.cpp) do (
   if errorlevel 1 goto :error
 )
 echo Compiling scattered MonixApp sources...
-for /r "$root\src\native\app\lifecycle" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-for /r "$root\src\native\app\bootstrap" %%f in (*.cpp) do (
+for /r "$root\src\native\app" %%f in (*.cpp) do (
   if not "%%~nxf"=="CliParser.cpp" (
     cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
     if errorlevel 1 goto :error

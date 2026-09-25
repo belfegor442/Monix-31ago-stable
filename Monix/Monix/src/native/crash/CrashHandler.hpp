@@ -6,5 +6,6 @@
 namespace monix {
 
 LONG CALLBACK CrashVehHandler(EXCEPTION_POINTERS* ep);
+void InstallTerminateHandler();
 
 } // namespace monix

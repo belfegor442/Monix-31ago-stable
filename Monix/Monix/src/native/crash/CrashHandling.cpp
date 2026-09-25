@@ -31,7 +31,7 @@ void SehTranslator(unsigned int code, _EXCEPTION_POINTERS* /*ep*/) {
   switch (code) {
     case 0xC0000005: name = "ACCESS_VIOLATION"; break;
     case 0xC00000FD: name = "STACK_OVERFLOW"; break;
-    case 0xC0000013A: name = "TERMINATION"; break;
+    case 0xC000013A: name = "TERMINATION"; break;
     case 0xC0000374: name = "HEAP_CORRUPTION"; break;
     case 0xE06D7363: name = "CPP_EXCEPTION"; break;
     case 0xE0434352: name = "CLR_EXCEPTION"; break;

@@ -238,6 +238,7 @@ void MonixApp::TrimHistoryBuffers() {
 
 int MonixApp::Run(HINSTANCE instance, int showCommand) {
   AddVectoredExceptionHandler(0, CrashVehHandler);
+  monix::InstallTerminateHandler();
   instance_ = instance;
   if (!CreateMainWindow(instance, showCommand)) {
     return 1;

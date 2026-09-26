@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 
 namespace monix::collectors::fs {
 
@@ -337,14 +338,17 @@ void FilesystemWatcher::watchLoop() {
           }
         };
 
-        if (config_.recursive) {
-          for (auto& dir : std::filesystem::recursive_directory_iterator(
-                   basePath, std::filesystem::directory_options::skip_permission_denied, scanEc)) {
-            std::error_code dec;
-            if (dir.is_directory(dec)) scanDir(dir.path());
+        try {
+          if (config_.recursive) {
+            for (auto& dir : std::filesystem::recursive_directory_iterator(
+                     basePath, std::filesystem::directory_options::skip_permission_denied, scanEc)) {
+              std::error_code dec;
+              if (dir.is_directory(dec)) scanDir(dir.path());
+            }
           }
+          scanDir(basePath);
+        } catch (const std::exception&) {
         }
-        scanDir(basePath);
       }
     }
 

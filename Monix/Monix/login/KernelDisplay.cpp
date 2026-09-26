@@ -203,7 +203,7 @@ void KernelDisplay::DrawDiagnostics(HDC dc, const RECT& clientRect, const MonixK
   // Separator line
   int sepLen = (W - margin * 2) / cw;
   wchar_t sep[128];
-  sepLen = (std::min)(sepLen, 126);
+  sepLen = (std::max)(0, (std::min)(sepLen, 126));
   for (int i = 0; i < sepLen; ++i) sep[i] = 0x2500;
   sep[sepLen] = L'\0';
   text(0, 1, sep, COL_DIM);
@@ -426,7 +426,7 @@ void KernelDisplay::DrawAuth(HDC dc, const RECT& clientRect, const MonixKernel& 
   // Separator
   int sepLen = (W - margin * 2) / cw;
   wchar_t sep[128];
-  sepLen = (std::min)(sepLen, 126);
+  sepLen = (std::max)(0, (std::min)(sepLen, 126));
   for (int i = 0; i < sepLen; ++i) sep[i] = 0x2500;
   sep[sepLen] = L'\0';
   text(0, 9, sep, COL_DIM);
@@ -531,7 +531,7 @@ void KernelDisplay::DrawCrash(HDC dc, const RECT& clientRect, const MonixKernel&
   // Separator
   int sepLen = (W - margin * 2) / cw;
   wchar_t sep[128];
-  sepLen = (std::min)(sepLen, 126);
+  sepLen = (std::max)(0, (std::min)(sepLen, 126));
   for (int i = 0; i < sepLen; ++i) sep[i] = 0x2588;
   sep[sepLen] = L'\0';
   text(0, 3, sep, COL_RED);

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -207,6 +207,44 @@ private:
   std::wstring PasteFromClipboard() const;
   bool ApplyPriorityToProcess(int pid, DWORD priorityClass);
   bool TerminateProcessById(int pid);
+  bool HandleUpdateDialogClick(HWND hwnd, const RECT& clientRect, POINT wndPt);
+  bool HandleUpdateDialogKey(HWND hwnd, WPARAM wParam);
+  void HandleUpdateRequestMessage(HWND hwnd);
+  void HandleCoreMonitorClick(HWND hwnd, const RECT& clientRect, POINT wndPt, POINT point);
+  bool HandleDevShellChar(HWND hwnd, WPARAM wParam);
+  bool HandleDevShellKey(HWND hwnd, WPARAM wParam, bool ctrlHeld, bool shiftHeld, bool altHeld);
+  bool HandleDevHotkeys(HWND hwnd, WPARAM wParam, bool ctrlHeld, bool shiftHeld);
+  bool HandleFunctionHotkeys(HWND hwnd, WPARAM wParam);
+  void HandleRightClick(HWND hwnd, LPARAM lParam);
+  void HandleMouseWheel(HWND hwnd, WPARAM wParam);
+  void HandleLeftClick(HWND hwnd, LPARAM lParam);
+  void HandleMouseMove(HWND hwnd, LPARAM lParam);
+  void HandleCoreMonitorWheel(HWND hwnd, WPARAM wParam);
+  void HandleLegacyWheel(HWND hwnd, WPARAM wParam);
+  bool HandleLegacyTabClick(const RECT& clientRect, POINT point);
+  bool HandleWin98ThemeClick(HWND hwnd, const RECT& clientRect, POINT wndPt);
+  bool HandleWin98TaskClick(HWND hwnd, const RECT& clientRect, POINT wndPt);
+  void HandleScramButtonClick(HWND hwnd, int scramBtn);
+  bool HandleWin98SettingsClick(HWND hwnd, const RECT& clientRect, POINT wndPt);
+  void HandleCoreMonitorKeyDown(HWND hwnd, WPARAM wParam);
+  bool HandleShaderSearchKeys(HWND hwnd, WPARAM wParam, bool ctrlHeld);
+  bool HandleShaderSearchChar(HWND hwnd, WPARAM wParam);
+  void AppendShaderSearchChar(wchar_t ch);
+  void SyncShaderSearchQuery();
+  void HandleImeCharMessage(HWND hwnd, WPARAM wParam, LPARAM lParam);
+  void ExecuteDevCommand(const std::wstring& cmd);
+  void HandleGetMinMaxInfo(HWND hwnd, LPARAM lParam);
+  void HandleDpiChanged(HWND hwnd, WPARAM wParam, LPARAM lParam);
+  void HandleLeftButtonUp(HWND hwnd);
+  void HandleTimerTick(HWND hwnd);
+  void HandleDestroy(HWND hwnd);
+  void HandleSize(HWND hwnd, WPARAM wParam, LPARAM lParam);
+  bool HandleEraseBkgnd(HWND hwnd, WPARAM wParam, LPARAM lParam);
+  void HandleCharMessage(HWND hwnd, WPARAM wParam);
+  void HandleKeyDownMessage(HWND hwnd, WPARAM wParam);
+  void HandlePaint(HWND hwnd);
+  void RenderViaGdiFallback(HDC hdc, const RECT& clientRect);
+  void RecordFrameTiming(const LARGE_INTEGER& frameStart, const LARGE_INTEGER& frameMid, const LARGE_INTEGER& frameEnd);
   void TickAnimations(const RECT& clientRect);
   void ComputeViewport(const RECT& client);
   POINT MapToViewport(POINT pt) const;

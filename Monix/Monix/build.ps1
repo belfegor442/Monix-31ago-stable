@@ -101,7 +101,7 @@ if ($resCompiled -and (Test-Path $resOutput)) {
 $linkArgsStr += " user32.lib gdi32.lib psapi.lib comdlg32.lib shell32.lib shlwapi.lib iphlpapi.lib ws2_32.lib ole32.lib opengl32.lib uuid.lib winmm.lib kernel32.lib ntdll.lib setupapi.lib bcrypt.lib wintrust.lib crypt32.lib advapi32.lib powrprof.lib gdiplus.lib pdh.lib winhttp.lib dbghelp.lib"
 # Ultra Logger .obj files
 $ulObjFiles = @()
-$coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform")
+$coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform", "universal")
 foreach ($d in $coreDirs) {
   $cppFiles = Get-ChildItem -Path (Join-Path $projectRoot "src\core\$d") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue
   foreach ($f in $cppFiles) {
@@ -109,7 +109,7 @@ foreach ($d in $coreDirs) {
   }
 }
 # Test .obj files
-$testDirs = @("events", "eventbus", "validation")
+$testDirs = @("events", "eventbus", "validation", "universal")
 foreach ($d in $testDirs) {
   $testFiles = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\$d") -Filter "*Tests.cpp" -ErrorAction SilentlyContinue
   foreach ($f in $testFiles) {

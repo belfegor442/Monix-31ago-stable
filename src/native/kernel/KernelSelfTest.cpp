@@ -48,6 +48,9 @@ extern std::size_t GetKTestCount_StorageCollector();
 extern const KTestEntry* GetKTests_NetworkCollector();
 extern std::size_t GetKTestCount_NetworkCollector();
 
+extern const KTestEntry* GetKTests_Universal();
+extern std::size_t GetKTestCount_Universal();
+
 // Pattern B: bool test_* (C++ linkage)
 extern const KBoolTestEntry* GetKBoolTests_SensorCollector();
 extern std::size_t GetKBoolTestCount_SensorCollector();
@@ -154,6 +157,19 @@ void KernelSelfTest::RegisterGroups() {
       tests.push_back({nm, EventSubsystem::Kernel, false, [fn, nm]() -> TestResult { bool ok = RunVoidTest(fn); return {nm, ok ? TestSeverity::Pass : TestSeverity::Fail, ok ? "ok" : "FAIL"}; }});
     }
     groups_.push_back({"EVENT BUS", std::move(tests)});
+  }
+  // --- UNIVERSAL ---
+  {
+    std::vector<DiagnosticTest> tests;
+    auto* entries = GetKTests_Universal();
+    std::size_t count = GetKTestCount_Universal();
+    for (std::size_t i = 0; i < count; ++i) {
+      const char* nm = entries[i].name;
+      if (IsSlowTest(nm)) continue;
+      void (*fn)() = entries[i].func;
+      tests.push_back({nm, EventSubsystem::Kernel, false, [fn, nm]() -> TestResult { bool ok = RunVoidTest(fn); return {nm, ok ? TestSeverity::Pass : TestSeverity::Fail, ok ? "ok" : "FAIL"}; }});
+    }
+    groups_.push_back({"UNIVERSAL", std::move(tests)});
   }
   // --- VALIDATION ---
   {

@@ -27,7 +27,12 @@
     int innerX = dlg.left + static_cast<int>(16 * c.scale);
     int innerW = dlgW - 32;
 
-    if (us.checking) {
+    if (us.installing) {
+      const std::wstring status = us.installStatus.empty() ? L"Downloading update..." : us.installStatus;
+      Text(dc, R(c, 0, cy, dlgW, 20), status, c.fonts->menuFont, kWin98Navy, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+      cy += static_cast<int>(28 * c.scale);
+      Text(dc, R(c, 0, cy, dlgW, 20), L"Monix will restart automatically when it finishes.", c.fonts->smallFont, kWin98DarkGray, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    } else if (us.checking) {
       Text(dc, R(c, 0, cy, dlgW, 20), L"Checking for updates...", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       cy += static_cast<int>(30 * c.scale);
     } else if (us.updateAvailable) {
@@ -59,7 +64,8 @@
     const int btnH = 24;
     int btnY = dlg.bottom - static_cast<int>(38 * c.scale);
 
-    if (us.updateAvailable) {
+    if (us.installing) {
+    } else if (us.updateAvailable) {
       int okX = dlg.left + static_cast<int>((dlgW / 2 - btnW - 10) * c.scale);
       RECT okBtn = { okX, btnY, okX + static_cast<int>(btnW * c.scale), btnY + static_cast<int>(btnH * c.scale) };
       Fill(dc, okBtn, us.hoverButton == 0 ? kWin98Highlight : kWin98ButtonFace);
@@ -82,6 +88,7 @@
 
   static bool HitTestUpdateDialog(const Canvas& c, const monix::UpdateState& us, POINT clientPt, int& result) {
     if (!us.dialogVisible) return false;
+    if (us.installing) return false;
 
     const int dlgW = 420;
     const int dlgH = 280;

@@ -3,12 +3,26 @@
 #include "../core/TextUtils.hpp"
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <shellapi.h>
 #include <sstream>
 #include <vector>
 
 #pragma comment(lib, "winhttp.lib")
 
 namespace monix::updater {
+
+namespace {
+
+std::wstring NormalizeServerUrl(std::wstring url) {
+  while (!url.empty() && (url.back() == L'/' || url.back() == L'\\')) {
+    url.pop_back();
+  }
+  return url;
+}
+
+} // namespace
 
 AutoUpdater::AutoUpdater() {
   hSession_ = WinHttpOpen(
@@ -25,10 +39,17 @@ AutoUpdater::AutoUpdater() {
 
 AutoUpdater::~AutoUpdater() {
   CancelPendingCheck();
+  if (applyWorker_.joinable()) {
+    applyWorker_.join();
+  }
   if (hSession_) {
     WinHttpCloseHandle(hSession_);
     hSession_ = nullptr;
   }
+}
+
+void AutoUpdater::SetServerUrl(const std::wstring& baseUrl) {
+  serverUrl_ = NormalizeServerUrl(baseUrl);
 }
 
 void AutoUpdater::CancelPendingCheck() {
@@ -50,7 +71,6 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
   urlComp.dwHostNameLength = 1;
   urlComp.dwUrlPathLength = 1;
   urlComp.dwExtraInfoLength = 1;
-  urlComp.nScheme = INTERNET_SCHEME_HTTPS;
 
   if (!WinHttpCrackUrl(url.c_str(), static_cast<DWORD>(url.size()), 0, &urlComp)) {
     return false;
@@ -65,6 +85,7 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
   HINTERNET hConnect = WinHttpConnect(hSession_, host.c_str(), urlComp.nPort, 0);
   if (!hConnect) return false;
 
+  const DWORD flags = (urlComp.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
   HINTERNET hRequest = WinHttpOpenRequest(
     hConnect,
     L"GET",
@@ -72,11 +93,18 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
     nullptr,
     WINHTTP_NO_REFERER,
     WINHTTP_DEFAULT_ACCEPT_TYPES,
-    WINHTTP_FLAG_SECURE
+    flags
   );
   if (!hRequest) {
     WinHttpCloseHandle(hConnect);
     return false;
+  }
+
+  if (flags & WINHTTP_FLAG_SECURE) {
+    DWORD secFlags = SECURITY_FLAG_IGNORE_UNKNOWN_CA |
+                     SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
+                     SECURITY_FLAG_IGNORE_CERT_DATE_INVALID;
+    WinHttpSetOption(hRequest, WINHTTP_OPTION_SECURITY_FLAGS, &secFlags, sizeof(secFlags));
   }
 
   BOOL sent = WinHttpSendRequest(
@@ -93,6 +121,21 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
   }
 
   if (!WinHttpReceiveResponse(hRequest, nullptr)) {
+    WinHttpCloseHandle(hRequest);
+    WinHttpCloseHandle(hConnect);
+    return false;
+  }
+
+  DWORD statusCode = 0;
+  DWORD statusSize = sizeof(statusCode);
+  if (!WinHttpQueryHeaders(
+        hRequest,
+        WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+        WINHTTP_HEADER_NAME_BY_INDEX,
+        &statusCode,
+        &statusSize,
+        WINHTTP_NO_HEADER_INDEX) ||
+      statusCode != 200) {
     WinHttpCloseHandle(hRequest);
     WinHttpCloseHandle(hConnect);
     return false;
@@ -157,7 +200,6 @@ bool AutoUpdater::ParseJsonString(const std::string& json, const std::string& ke
               else if (hex >= 'A' && hex <= 'F') code |= static_cast<unsigned>(hex - 'A' + 10);
               else return false;
             }
-            // Encode code point as UTF-8 (surrogate pairs not expected in release fields).
             if (code < 0x80) {
               out += static_cast<char>(code);
             } else if (code < 0x800) {
@@ -222,45 +264,25 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
     UpdateInfo info{};
     info.currentVersion = MONIX_VERSION_TAG_W;
 
-    std::string response;
-    if (HttpsGet(MONIX_GITHUB_API_URL_W, response)) {
-      std::string tagName, body, htmlUrl;
+    const std::wstring versionUrl =
+        serverUrl_.empty() ? std::wstring()
+                           : serverUrl_ + L"/api/v1/update/version?package=monix";
 
-      if (ParseJsonString(response, "tag_name", tagName)) {
-        info.tagName = monix::Utf8ToWide(tagName);
+    std::string response;
+    if (!versionUrl.empty() && HttpsGet(versionUrl, response)) {
+      std::string version, notes, downloadPath;
+
+      if (ParseJsonString(response, "version", version) && !version.empty()) {
+        info.tagName = monix::Utf8ToWide(version);
         info.latestVersion = info.tagName;
       }
 
-      if (ParseJsonString(response, "body", body)) {
-        info.body = monix::Utf8ToWide(body);
+      if (ParseJsonString(response, "release_notes", notes)) {
+        info.body = monix::Utf8ToWide(notes);
       }
 
-      if (ParseJsonString(response, "html_url", htmlUrl)) {
-        info.htmlUrl = monix::Utf8ToWide(htmlUrl);
-      }
-
-      auto assetsPos = response.find("\"assets\"");
-      if (assetsPos != std::string::npos) {
-        auto bracketStart = response.find('[', assetsPos);
-        if (bracketStart != std::string::npos) {
-          auto bracketEnd = response.find(']', bracketStart);
-          if (bracketEnd != std::string::npos) {
-            std::string assetsSection = response.substr(bracketStart, bracketEnd - bracketStart + 1);
-            std::string nameKey = "\"name\"";
-            auto namePos = assetsSection.find(nameKey);
-            if (namePos != std::string::npos) {
-              std::string assetName;
-              if (ParseJsonString(assetsSection.substr(namePos), "name", assetName)) {
-                if (assetName.find(".exe") != std::string::npos && assetName.find("Hw.exe") == std::string::npos) {
-                  std::string browserUrl;
-                  if (ParseJsonString(assetsSection.substr(namePos), "browser_download_url", browserUrl)) {
-                    info.exeDownloadUrl = monix::Utf8ToWide(browserUrl);
-                  }
-                }
-              }
-            }
-          }
-        }
+      if (ParseJsonString(response, "download_url", downloadPath) && !downloadPath.empty()) {
+        info.exeDownloadUrl = serverUrl_ + monix::Utf8ToWide(downloadPath);
       }
 
       if (!info.tagName.empty()) {
@@ -268,9 +290,7 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
       }
     }
 
-    if (info.htmlUrl.empty()) {
-      info.htmlUrl = MONIX_GITHUB_RELEASES_URL_W;
-    }
+    info.htmlUrl = versionUrl;
 
     checking_.store(false);
     if (cb) cb(info);
@@ -278,28 +298,29 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
 }
 
 bool AutoUpdater::CheckForUpdateSync(UpdateInfo& info) {
+  info = UpdateInfo{};
   info.currentVersion = MONIX_VERSION_TAG_W;
 
+  const std::wstring versionUrl =
+      serverUrl_.empty() ? std::wstring()
+                         : serverUrl_ + L"/api/v1/update/version?package=monix";
+  info.htmlUrl = versionUrl;
+
   std::string response;
-  if (!HttpsGet(MONIX_GITHUB_API_URL_W, response)) {
-    info.htmlUrl = MONIX_GITHUB_RELEASES_URL_W;
+  if (versionUrl.empty() || !HttpsGet(versionUrl, response)) {
     return false;
   }
 
-  std::string tagName, body, htmlUrl;
-  if (ParseJsonString(response, "tag_name", tagName)) {
-    info.tagName = monix::Utf8ToWide(tagName);
+  std::string version, notes, downloadPath;
+  if (ParseJsonString(response, "version", version) && !version.empty()) {
+    info.tagName = monix::Utf8ToWide(version);
     info.latestVersion = info.tagName;
   }
-  if (ParseJsonString(response, "body", body)) {
-    info.body = monix::Utf8ToWide(body);
+  if (ParseJsonString(response, "release_notes", notes)) {
+    info.body = monix::Utf8ToWide(notes);
   }
-  if (ParseJsonString(response, "html_url", htmlUrl)) {
-    info.htmlUrl = monix::Utf8ToWide(htmlUrl);
-  }
-
-  if (info.htmlUrl.empty()) {
-    info.htmlUrl = MONIX_GITHUB_RELEASES_URL_W;
+  if (ParseJsonString(response, "download_url", downloadPath) && !downloadPath.empty()) {
+    info.exeDownloadUrl = serverUrl_ + monix::Utf8ToWide(downloadPath);
   }
 
   if (!info.tagName.empty()) {
@@ -307,6 +328,239 @@ bool AutoUpdater::CheckForUpdateSync(UpdateInfo& info) {
   }
 
   return info.available;
+}
+
+void AutoUpdater::ApplyUpdateAsync(const std::wstring& downloadUrl, ApplyCallback callback) {
+  if (applying_.load()) return;
+  if (applyWorker_.joinable()) {
+    applyWorker_.join();
+  }
+  applying_.store(true);
+  applyWorker_ = std::thread([this, downloadUrl, cb = std::move(callback)]() {
+    std::wstring error;
+    const bool ok = PerformApply(downloadUrl, error);
+    applying_.store(false);
+    if (cb) cb(ok, error);
+  });
+}
+
+bool AutoUpdater::RunPowerShell(const std::wstring& scriptPath, std::wstring& error) {
+  const std::wstring command =
+      L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
+      scriptPath + L"\"";
+  std::vector<wchar_t> mutableCommand(command.begin(), command.end());
+  mutableCommand.push_back(L'\0');
+
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(
+        nullptr,
+        mutableCommand.data(),
+        nullptr,
+        nullptr,
+        FALSE,
+        CREATE_NO_WINDOW,
+        nullptr,
+        nullptr,
+        &si,
+        &pi)) {
+    error = L"cannot start extraction";
+    return false;
+  }
+
+  CloseHandle(pi.hThread);
+  const DWORD waitResult = WaitForSingleObject(pi.hProcess, 120000);
+  DWORD exitCode = 1;
+  GetExitCodeProcess(pi.hProcess, &exitCode);
+  if (waitResult != WAIT_OBJECT_0) {
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hProcess);
+    error = L"package extraction timed out";
+    return false;
+  }
+  CloseHandle(pi.hProcess);
+  if (exitCode != 0) {
+    error = L"package extraction failed";
+    return false;
+  }
+  return true;
+}
+
+bool AutoUpdater::PerformApply(const std::wstring& downloadUrl, std::wstring& error) {
+  wchar_t tempPath[MAX_PATH] {};
+  if (GetTempPathW(MAX_PATH, tempPath) == 0) {
+    error = L"cannot resolve temp directory";
+    return false;
+  }
+  const std::filesystem::path workDir = std::filesystem::path(tempPath) / L"monix-update";
+
+  std::error_code ec;
+  std::filesystem::remove_all(workDir, ec);
+  ec.clear();
+  std::filesystem::create_directories(workDir, ec);
+  if (!std::filesystem::is_directory(workDir)) {
+    error = L"cannot create working directory";
+    return false;
+  }
+
+  std::string packageBytes;
+  if (downloadUrl.empty() || !HttpsGet(downloadUrl, packageBytes)) {
+    error = L"download failed";
+    return false;
+  }
+  if (packageBytes.size() < 4 || packageBytes[0] != 'P' || packageBytes[1] != 'K') {
+    error = L"invalid update package";
+    return false;
+  }
+
+  const auto zipPath = workDir / L"update.zip";
+  const auto extractDir = workDir / L"extracted";
+  {
+    std::ofstream out(zipPath, std::ios::binary);
+    if (!out) {
+      error = L"cannot write update package";
+      return false;
+    }
+    out.write(packageBytes.data(), static_cast<std::streamsize>(packageBytes.size()));
+    if (!out.good()) {
+      error = L"cannot write update package";
+      return false;
+    }
+  }
+
+  auto psQuote = [](const std::filesystem::path& p) {
+    std::wstring s = p.wstring();
+    std::wstring quoted;
+    quoted.reserve(s.size() + 2);
+    quoted.push_back(L'\'');
+    for (const wchar_t ch : s) {
+      if (ch == L'\'') {
+        quoted += L"''";
+      } else {
+        quoted.push_back(ch);
+      }
+    }
+    quoted.push_back(L'\'');
+    return quoted;
+  };
+
+  const auto scriptPath = workDir / L"expand.ps1";
+  {
+    const std::wstring script =
+        L"Expand-Archive -LiteralPath " + psQuote(zipPath) +
+        L" -DestinationPath " + psQuote(extractDir) + L" -Force\r\n";
+    const std::string scriptUtf8 = monix::WideToUtf8(script);
+    std::ofstream out(scriptPath, std::ios::binary);
+    if (!out) {
+      error = L"cannot write extraction script";
+      return false;
+    }
+    out.write("\xEF\xBB\xBF", 3);
+    out.write(scriptUtf8.data(), static_cast<std::streamsize>(scriptUtf8.size()));
+    if (!out.good()) {
+      error = L"cannot write extraction script";
+      return false;
+    }
+  }
+
+  if (!RunPowerShell(scriptPath, error)) {
+    return false;
+  }
+
+  std::filesystem::path newExe;
+  ec.clear();
+  if (std::filesystem::exists(extractDir, ec)) {
+    std::filesystem::recursive_directory_iterator it(extractDir, ec), end;
+    while (!ec && it != end) {
+      if (it->is_regular_file(ec) &&
+          _wcsicmp(it->path().filename().c_str(), L"Monix.exe") == 0) {
+        newExe = it->path();
+        break;
+      }
+      it.increment(ec);
+    }
+  }
+  if (newExe.empty()) {
+    error = L"Monix.exe not found in update package";
+    return false;
+  }
+
+  wchar_t modulePath[MAX_PATH] {};
+  if (GetModuleFileNameW(nullptr, modulePath, MAX_PATH) == 0) {
+    error = L"cannot resolve current executable";
+    return false;
+  }
+  const std::filesystem::path exePath = modulePath;
+  const std::filesystem::path batPath = workDir / L"update.bat";
+
+  {
+    const unsigned long pid = GetCurrentProcessId();
+    auto toAcp = [](const std::wstring& s) -> std::string {
+      if (s.empty()) return {};
+      const int size = WideCharToMultiByte(
+        CP_ACP, 0, s.c_str(), static_cast<int>(s.size()), nullptr, 0, nullptr, nullptr);
+      if (size <= 0) return {};
+      std::string out(static_cast<size_t>(size), '\0');
+      WideCharToMultiByte(
+        CP_ACP, 0, s.c_str(), static_cast<int>(s.size()), out.data(), size, nullptr, nullptr);
+      return out;
+    };
+    const std::string exe = toAcp(exePath.wstring());
+    const std::string fresh = toAcp(newExe.wstring());
+    const std::string work = toAcp(workDir.wstring());
+    const std::string pidText = std::to_string(pid);
+
+    std::ofstream bat(batPath);
+    if (!bat) {
+      error = L"cannot write update script";
+      return false;
+    }
+    bat << "@echo off\r\n";
+    bat << "setlocal\r\n";
+    bat << ":wait\r\n";
+    bat << "timeout /t 1 /nobreak >nul\r\n";
+    bat << "tasklist /FI \"PID eq " << pidText << "\" 2>nul | find /I \"" << pidText << "\" >nul\r\n";
+    bat << "if not errorlevel 1 goto wait\r\n";
+    bat << "copy /Y \"" << fresh << "\" \"" << exe << "\" >nul 2>&1\r\n";
+    bat << "if not errorlevel 1 goto installed\r\n";
+    bat << "if /I \"%~1\"==\"elevated\" goto failed\r\n";
+    bat << "powershell -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs -ArgumentList elevated -Wait\" >nul 2>&1\r\n";
+    bat << "if exist \"" << exe << "\" (rmdir /S /Q \"" << work << "\" >nul 2>&1 & del \"%~f0\" >nul 2>&1 & exit /b 0)\r\n";
+    bat << ":failed\r\n";
+    bat << "if exist \"" << exe << ".bak\" (\r\n";
+    bat << "  copy /Y \"" << exe << ".bak\" \"" << exe << "\" >nul 2>&1\r\n";
+    bat << "  start \"\" \"" << exe << "\"\r\n";
+    bat << ")\r\n";
+    bat << "rmdir /S /Q \"" << work << "\" >nul 2>&1\r\n";
+    bat << "del \"%~f0\" >nul 2>&1\r\n";
+    bat << "exit /b 1\r\n";
+    bat << ":installed\r\n";
+    bat << "if exist \"" << exe << ".bak\" del \"" << exe << ".bak\" >nul 2>&1\r\n";
+    bat << "start \"\" \"" << exe << "\"\r\n";
+    bat << "rmdir /S /Q \"" << work << "\" >nul 2>&1\r\n";
+    bat << "del \"%~f0\" >nul 2>&1\r\n";
+    bat << "exit /b 0\r\n";
+    if (!bat.good()) {
+      error = L"cannot write update script";
+      return false;
+    }
+  }
+
+  HINSTANCE launched = ShellExecuteW(nullptr, L"open", batPath.c_str(), nullptr, nullptr, SW_HIDE);
+  if (reinterpret_cast<INT_PTR>(launched) <= 32) {
+    error = L"cannot start update script";
+    return false;
+  }
+
+  ec.clear();
+  const std::filesystem::path bakPath = exePath.wstring() + L".bak";
+  std::filesystem::rename(exePath, bakPath, ec);
+  if (ec) {
+    error = L"cannot replace running executable: " + monix::Utf8ToWide(ec.message());
+    return false;
+  }
+  return true;
 }
 
 } // namespace monix::updater

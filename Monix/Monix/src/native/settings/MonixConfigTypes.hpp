@@ -189,6 +189,7 @@ struct Config {
   int frameTargetFps = 0;
   bool vSyncEnabled = true;
   int processPriority = 0;
+  std::wstring updateServer = L"https://127.0.0.1:8080";
 };
 
 }  // namespace monix

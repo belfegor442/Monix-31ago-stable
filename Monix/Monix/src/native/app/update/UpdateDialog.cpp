@@ -1,8 +1,6 @@
 ﻿#include "MonixApp.hpp"
 #include "ui/Win98Theme.hpp"
 
-#include <shellapi.h>
-
 using namespace monix;
 
 namespace {
@@ -47,16 +45,16 @@ bool MonixApp::HandleUpdateDialogClick(HWND hwnd, const RECT& client, POINT wndP
   if (!state_.updateState.dialogVisible) {
     return false;
   }
+  if (state_.updateState.installing) {
+    return true;
+  }
   const UpdateDialogRects rects = ComputeUpdateDialogRects(client, state_.updateState.updateAvailable);
   if (PtInRect(&rects.dialog, wndPt)) {
     if (PtInRect(&rects.close, wndPt)) {
       state_.updateState.dialogVisible = false;
     } else if (state_.updateState.updateAvailable) {
       if (PtInRect(&rects.ok, wndPt)) {
-        if (!state_.updateState.downloadUrl.empty()) {
-          ShellExecuteW(hwnd, L"open", state_.updateState.downloadUrl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        }
-        state_.updateState.dialogVisible = false;
+        BeginUpdateInstall();
       } else if (PtInRect(&rects.cancel, wndPt)) {
         state_.updateState.dialogVisible = false;
       }
@@ -75,13 +73,17 @@ bool MonixApp::HandleUpdateDialogKey(HWND hwnd, WPARAM wParam) {
   if (!state_.updateState.dialogVisible) {
     return false;
   }
+  if (state_.updateState.installing) {
+    return true;
+  }
   if (wParam == VK_ESCAPE) {
     state_.updateState.dialogVisible = false;
   } else if (wParam == VK_RETURN) {
     if (state_.updateState.updateAvailable && !state_.updateState.downloadUrl.empty()) {
-      ShellExecuteW(hwnd, L"open", state_.updateState.downloadUrl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+      BeginUpdateInstall();
+    } else {
+      state_.updateState.dialogVisible = false;
     }
-    state_.updateState.dialogVisible = false;
   }
   InvalidateRect(hwnd, nullptr, FALSE);
   return true;

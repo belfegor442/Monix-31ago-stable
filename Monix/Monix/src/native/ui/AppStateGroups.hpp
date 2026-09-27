@@ -237,10 +237,12 @@ struct UpdateState {
   bool updateAvailable = false;
   bool checking = false;
   bool checkedThisSession = false;
+  bool installing = false;
   std::wstring latestVersion;
   std::wstring currentVersion;
   std::wstring releaseNotes;
   std::wstring downloadUrl;
+  std::wstring installStatus;
   int hoverButton = -1; // 0=OK, 1=Cancel
 };
 

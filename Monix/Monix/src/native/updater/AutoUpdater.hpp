@@ -14,6 +14,7 @@
 #include <thread>
 
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "shell32.lib")
 
 namespace monix::updater {
 
@@ -30,24 +31,34 @@ struct UpdateInfo {
 class AutoUpdater {
 public:
   using Callback = std::function<void(const UpdateInfo&)>;
+  using ApplyCallback = std::function<void(bool, const std::wstring&)>;
 
   AutoUpdater();
   ~AutoUpdater();
 
+  void SetServerUrl(const std::wstring& baseUrl);
+
   void CheckForUpdateAsync(Callback callback);
   bool CheckForUpdateSync(UpdateInfo& info);
+  void ApplyUpdateAsync(const std::wstring& downloadUrl, ApplyCallback callback);
 
   bool IsChecking() const { return checking_.load(); }
+  bool IsApplying() const { return applying_.load(); }
   void CancelPendingCheck();
 
 private:
   bool HttpsGet(const std::wstring& url, std::string& responseBody);
   bool ParseJsonString(const std::string& json, const std::string& key, std::string& value);
   bool CompareVersions(const std::wstring& remote, const std::wstring& local);
+  bool RunPowerShell(const std::wstring& scriptPath, std::wstring& error);
+  bool PerformApply(const std::wstring& downloadUrl, std::wstring& error);
 
   std::atomic<bool> checking_{false};
+  std::atomic<bool> applying_{false};
   std::thread worker_;
+  std::thread applyWorker_;
   HINTERNET hSession_ = nullptr;
+  std::wstring serverUrl_;
 };
 
 } // namespace monix::updater

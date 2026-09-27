@@ -280,6 +280,8 @@ inline Config LoadConfigFromFile(const std::filesystem::path& configFile) {
       }
     } else if (key == "user_id") {
       cfg.userId = Utf8ToWide(value);
+    } else if (key == "update_server") {
+      cfg.updateServer = Utf8ToWide(value);
     } else {
       RegistryLoadSetting(key, value, cfg);
     }
@@ -388,6 +390,7 @@ inline void WriteDefaultConfigIfMissing(const std::filesystem::path& configFile)
   output << "analytics_history_enabled=true\n";
   output << "history_capacity=120\n";
   output << "user_id=local\n";
+  output << "update_server=https://127.0.0.1:8080\n";
   output << "intro_enabled=true\n";
   output << "intro_step_px=18\n";
   output << "intro_hold_ms=1050\n";

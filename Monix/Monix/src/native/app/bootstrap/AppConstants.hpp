@@ -6,6 +6,7 @@ namespace monix {
 
 constexpr UINT_PTR kFrameTimerId = 1;
 constexpr UINT WM_MONIX_UPDATE = WM_APP + 1;
+constexpr UINT WM_MONIX_INSTALL_RESULT = WM_APP + 2;
 constexpr int kMainIconResourceId = 101;
 
 } // namespace monix

@@ -55,6 +55,10 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       HandleUpdateInfoMessage(hwnd);
       return 0;
 
+    case WM_MONIX_INSTALL_RESULT:
+      HandleUpdateInstallResult(hwnd);
+      return 0;
+
     case WM_TIMER: {
       HandleTimerTick(hwnd);
       return 0;

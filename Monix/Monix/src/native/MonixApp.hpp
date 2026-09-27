@@ -147,6 +147,8 @@ class MonixApp {
   void SetFrameTimer();
   void BeginUpdateCheck(bool showDialog);
   void HandleUpdateInfoMessage(HWND hwnd);
+  void BeginUpdateInstall();
+  void HandleUpdateInstallResult(HWND hwnd);
   void MaybeStartAutoUpdate();
   void FlushLogQueues(bool force);
   void CleanupLogFiles();

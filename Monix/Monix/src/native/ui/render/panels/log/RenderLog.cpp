@@ -64,7 +64,6 @@ int MonixApp::CountFilteredLogs() const {
 
 void MonixApp::DrawLogToolbar(HDC dc, const RECT& clientRect) {
   auto r = LogToolbarRects(clientRect);
-  const int btnH = 30;
 
   auto drawBtn = [&](RECT btn, const std::wstring& label, ColorRole accent) {
     FillSolid(dc, btn, RGB(8, 12, 8));
@@ -122,7 +121,6 @@ void MonixApp::DrawLogColumnHeaders(HDC dc, const RECT& logArea) {
   const int timeW = static_cast<int>(totalW * 0.12);
   const int catW = static_cast<int>(totalW * 0.18);
   const int subcatW = static_cast<int>(totalW * 0.12);
-  const int contentW = totalW - timeW - catW - subcatW;
 
   int x = header.left + 10;
   DrawTextRect(dc, { x, header.top, x + timeW, header.bottom }, L"TIME", ColorRole::Primary, smallFont_, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);

@@ -38,7 +38,6 @@
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     int btnSize = S(c, 18);
     int btnY = Y(c, 4);
-    int btnW = S(c, 18);
     RECT btnMin = { titleBar.right - S(c, 66), btnY, titleBar.right - S(c, 48), btnY + btnSize };
     RECT btnMax = { titleBar.right - S(c, 44), btnY, titleBar.right - S(c, 26), btnY + btnSize };
     RECT btnClose = { titleBar.right - S(c, 22), btnY, titleBar.right - S(c, 4), btnY + btnSize };

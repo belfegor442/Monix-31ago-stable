@@ -109,7 +109,6 @@
 
     const int rowH = 16;
     const int visibleRows = (tableH - 24) / rowH;
-    double ramTotal = s.ramTotalBytes ? BytesToGb(s.ramTotalBytes) : 32.0;
     int ty = headerY + 20;
     const int scrollOffset = ctx.taskScroll;
 

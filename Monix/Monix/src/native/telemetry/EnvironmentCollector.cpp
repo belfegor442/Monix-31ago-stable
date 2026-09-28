@@ -752,7 +752,6 @@ void EnvironmentCollector::CollectNetworkInterfaces(std::vector<NetworkInterface
     }
     iface.operStatus = pAdapter->OperStatus;
     iface.type = pAdapter->IfType;
-    iface.speed = pAdapter->TransmitLinkSpeed;
     iface.isAdapterEnabled = (pAdapter->OperStatus != IfOperStatusDown);
     iface.isVpn = (pAdapter->IfType == IF_TYPE_TUNNEL);
     iface.isTunnel = (pAdapter->IfType == IF_TYPE_TUNNEL);

@@ -181,7 +181,6 @@ void MonixApp::DrawSettingsView(HDC dc, const RECT& clientRect) {
     DrawTextRect(dc, RECT { rightPanel.left + 18, rightPanel.top + 56, rightPanel.right - 18, rightPanel.bottom - 18 }, logInfo, ColorRole::Primary, smallFont_, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
   } else if (showShaders) {
     const int listW = static_cast<int>((contentArea.right - contentArea.left) * 0.50);
-    const int detailW = contentArea.right - contentArea.left - listW - 14;
 
     RECT filterBar = contentArea;
     filterBar.bottom = filterBar.top + 34;
@@ -313,7 +312,6 @@ void MonixApp::DrawSettingsView(HDC dc, const RECT& clientRect) {
     drawActionBtn(L"REFRESH");
     drawActionBtn(L"OPEN");
 
-    const int totalFiltered = shaderBrowserPanel_ ? shaderBrowserPanel_->filteredShaderCount() : 0;
     const auto summary = shaderBrowserPanel_ ? shaderBrowserPanel_->statusSummary() : std::string();
 
     RECT summaryBar { listPanel.left + innerPad, actionBar.top - 20, listPanel.right - innerPad, actionBar.top - 2 };

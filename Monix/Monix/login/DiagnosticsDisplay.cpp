@@ -111,24 +111,6 @@ static void DrawTextAt(HDC dc, int x, int y, const wchar_t* text, COLORREF color
   ExtTextOutW(dc, x, y, 0, nullptr, text, static_cast<int>(wcslen(text)), nullptr);
 }
 
-static bool GetFirstDeviceFriendlyName(const GUID& devClass, std::wstring& outName) {
-  HDEVINFO devInfo = SetupDiGetClassDevsW(&devClass, nullptr, nullptr, DIGCF_PRESENT);
-  if (devInfo == INVALID_HANDLE_VALUE) return false;
-  SP_DEVINFO_DATA devData{};
-  devData.cbSize = sizeof(devData);
-  bool found = false;
-  if (SetupDiEnumDeviceInfo(devInfo, 0, &devData)) {
-    wchar_t name[512]{};
-    if (SetupDiGetDeviceRegistryPropertyW(devInfo, &devData, SPDRP_FRIENDLYNAME,
-          nullptr, reinterpret_cast<BYTE*>(name), sizeof(name), nullptr)) {
-      outName = name;
-      found = true;
-    }
-  }
-  SetupDiDestroyDeviceInfoList(devInfo);
-  return found;
-}
-
 void DiagnosticsDisplay::DetectHardware() const {
   if (detected_) return;
 
@@ -197,9 +179,9 @@ bool DiagnosticsDisplay::IsComplete() const {
   return (GetTickCount64() - startTick_) >= DIAG_DURATION_MS;
 }
 
-void DiagnosticsDisplay::Draw(HDC dc, const RECT& clientRect, const AuthManager& auth,
-                              HFONT titleFont, HFONT bodyFont, HFONT smallFont,
-                              int dpiScale, const std::wstring& userId) const {
+void DiagnosticsDisplay::Draw(HDC dc, const RECT& clientRect, const AuthManager& /*auth*/,
+                              HFONT /*titleFont*/, HFONT bodyFont, HFONT /*smallFont*/,
+                              int dpiScale, const std::wstring& /*userId*/) const {
   if (!started_) {
     startTick_ = GetTickCount64();
     started_ = true;
@@ -226,7 +208,6 @@ void DiagnosticsDisplay::Draw(HDC dc, const RECT& clientRect, const AuthManager&
   const int bx = (W - totalChars * cw) / 2;
   const int startY = (std::max<int>)(Sc(8, dpiScale), (H - 25 * lh) / 2);
 
-  constexpr COLORREF C_WHITE  = RGB(255, 255, 255);
   constexpr COLORREF C_YELLOW = RGB(255, 255, 0);
   constexpr COLORREF C_CYAN   = RGB(0, 255, 255);
   constexpr COLORREF C_GREEN  = RGB(0, 255, 0);
@@ -289,7 +270,7 @@ void DiagnosticsDisplay::Draw(HDC dc, const RECT& clientRect, const AuthManager&
       }
 
       _snwprintf_s(testLine, _countof(testLine), _TRUNCATE,
-        L"  %s %hs%s", status, groups[gi].tests[ti].name,
+        L"  %s %hs%hs", status, groups[gi].tests[ti].name,
         detail ? detail : "");
       drawText(0, row, testLine, statusColor);
       row++;

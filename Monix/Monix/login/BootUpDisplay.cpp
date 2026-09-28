@@ -130,7 +130,7 @@ HFONT BootUpDisplay::LoadBootFont(HDC dc, int dpiScale, int* outHeight, int* out
   return font;
 }
 void BootUpDisplay::Draw(HDC dc, const RECT& clientRect, const BootUp& boot,
-                         HFONT bodyFont, HFONT smallFont, int dpiScale) const {
+                         HFONT bodyFont, HFONT /*smallFont*/, int dpiScale) const {
   HBRUSH br = CreateSolidBrush(COL_BG);
   FillRect(dc, &clientRect, br);
   DeleteObject(br);

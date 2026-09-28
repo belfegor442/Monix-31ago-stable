@@ -240,7 +240,6 @@ void MonixApp::DrawTaskContextMenu(HDC dc) const {
 void MonixApp::DrawDevShell(HDC dc, const RECT& clientRect) {
   if (!state_.devShell.active) return;
 
-  const int W = clientRect.right - clientRect.left;
   const int H = clientRect.bottom - clientRect.top;
   const int shellH = H / 3;
   const int shellTop = H - shellH;

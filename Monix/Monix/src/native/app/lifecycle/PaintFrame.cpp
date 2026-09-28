@@ -3,7 +3,7 @@
 
 using namespace monix;
 
-bool MonixApp::HandleEraseBkgnd(HWND hwnd, WPARAM wParam, LPARAM lParam) {
+bool MonixApp::HandleEraseBkgnd(HWND /*hwnd*/, WPARAM /*wParam*/, LPARAM /*lParam*/) {
   return true;
 }
 

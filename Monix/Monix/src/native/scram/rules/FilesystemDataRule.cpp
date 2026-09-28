@@ -94,9 +94,6 @@ void FilesystemDataRule::Evaluate(const Snapshot& current,
 
   // 8. System file modification
   if (current.fsSystem32SystemCount != prev.fsSystem32SystemCount && prev.fsSystem32SystemCount > 0) {
-    const int sysDelta = (current.fsSystem32SystemCount > prev.fsSystem32SystemCount) ?
-      static_cast<int>(current.fsSystem32SystemCount - prev.fsSystem32SystemCount) :
-      -static_cast<int>(prev.fsSystem32SystemCount - current.fsSystem32SystemCount);
     findings.push_back({
       L"System file modification detected.",
       L"System file count in System32 has changed.",

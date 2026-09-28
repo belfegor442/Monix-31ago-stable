@@ -103,8 +103,8 @@ static void DrawTextAt(HDC dc, int x, int y, const wchar_t* text, COLORREF color
 }
 
 void LoginOverlay::Draw(HDC dc, const RECT& clientRect, const AuthManager& auth,
-                        HFONT titleFont, HFONT bodyFont, HFONT smallFont,
-                        int dpiScale, const std::wstring& userId) const {
+                        HFONT /*titleFont*/, HFONT bodyFont, HFONT /*smallFont*/,
+                        int dpiScale, const std::wstring& /*userId*/) const {
   const int W = clientRect.right - clientRect.left;
   const int H = clientRect.bottom - clientRect.top;
 
@@ -129,7 +129,6 @@ void LoginOverlay::Draw(HDC dc, const RECT& clientRect, const AuthManager& auth,
   constexpr COLORREF C_WHITE   = RGB(255, 255, 255);
   constexpr COLORREF C_YELLOW  = RGB(255, 255, 0);
   constexpr COLORREF C_CYAN    = RGB(0, 255, 255);
-  constexpr COLORREF C_GREEN   = RGB(0, 255, 0);
   constexpr COLORREF C_RED     = RGB(255, 0, 0);
   constexpr COLORREF C_DKGRAY  = RGB(85, 85, 85);
   constexpr COLORREF C_BLUESCR = RGB(0, 0, 170);

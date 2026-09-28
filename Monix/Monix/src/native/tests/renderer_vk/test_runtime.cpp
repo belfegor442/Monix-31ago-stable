@@ -18,7 +18,9 @@
 #include <filesystem>
 #include <vector>
 
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -155,16 +157,6 @@ static std::vector<uint8_t> generateTestImage(uint32_t w, uint32_t h) {
         }
     }
     return pixels;
-}
-
-// ============================================================================
-// Read back swapchain pixels after rendering
-// ============================================================================
-static std::vector<uint8_t> readBackSwapchainPixels(VulkanRenderer& vk, uint32_t w, uint32_t h) {
-    vk.requestScreenshot(w, h);
-    // The screenshot copy is recorded inside renderPreset()
-    // After endFrame() + present() + finalizeScreenshot(), pixels are ready
-    return std::vector<uint8_t>(); // caller must finish the frame
 }
 
 // ============================================================================
@@ -557,7 +549,7 @@ static bool test_descriptor_binding(VulkanRenderer& vk, const fs::path& rootDir)
 // ============================================================================
 // Test 8: Single-pass pixel verification (blit to swapchain readback)
 // ============================================================================
-static bool test_single_pass_pixels(VulkanRenderer& vk, const fs::path& rootDir) {
+static bool test_single_pass_pixels(VulkanRenderer& vk, const fs::path& /*rootDir*/) {
     using namespace monix::tests;
     std::string testName = "single_pass_pixels";
 
@@ -796,5 +788,5 @@ int runVulkanRuntimeTests(HINSTANCE instance) {
     UnregisterClassW(L"MonixVulkanTest", instance);
 
     monix::tests::printSummary();
-    return monix::tests::allResults().size();
+    return static_cast<int>(monix::tests::allResults().size());
 }

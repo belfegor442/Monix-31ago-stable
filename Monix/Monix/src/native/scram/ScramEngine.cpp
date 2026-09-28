@@ -20,7 +20,7 @@ static std::size_t HashFindingKey(const std::wstring& headline, const std::wstri
 
 ScramResult ScramEngine::Evaluate(const Snapshot& current,
                                   const Snapshot* previous,
-                                  const std::wstring& previousHeadline) {
+                                  const std::wstring& /*previousHeadline*/) {
   std::lock_guard<std::mutex> lock(mutex_);
   ScramResult result;
   result.riskScore = 0;

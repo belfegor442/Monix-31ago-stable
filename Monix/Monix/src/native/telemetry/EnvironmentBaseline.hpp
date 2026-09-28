@@ -158,7 +158,6 @@ struct NetworkInterfaceEvidence {
   std::set<std::wstring> dnsServers;
   DWORD operStatus = 0;
   DWORD type = 0;
-  DWORD speed = 0;
   DWORD mtu = 0;
   bool isDhcpEnabled = false;
   bool isDnsEnabled = false;

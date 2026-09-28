@@ -3,7 +3,7 @@
 
 using namespace monix;
 
-void MonixApp::HandleGetMinMaxInfo(HWND hwnd, LPARAM lParam) {
+void MonixApp::HandleGetMinMaxInfo(HWND /*hwnd*/, LPARAM lParam) {
   auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
   info->ptMinTrackSize.x = kWindowMinWidth;
   info->ptMinTrackSize.y = kWindowMinHeight;
@@ -46,6 +46,6 @@ void MonixApp::HandleDestroy(HWND hwnd) {
   PostQuitMessage(0);
 }
 
-void MonixApp::HandleSize(HWND hwnd, WPARAM wParam, LPARAM lParam) {
+void MonixApp::HandleSize(HWND hwnd, WPARAM /*wParam*/, LPARAM /*lParam*/) {
   InvalidateRect(hwnd, nullptr, FALSE);
 }

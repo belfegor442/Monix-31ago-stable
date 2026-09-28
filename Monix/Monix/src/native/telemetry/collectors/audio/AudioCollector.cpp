@@ -1,7 +1,9 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 
 #include <windows.h>
 #include <mmsystem.h>
@@ -39,7 +41,7 @@ void CollectAudioData(Snapshot& snapshot) {
   snapshot.audioWaveInOpen = 0;
 
   DWORD mixerHash = 2166136261u;
-  for (UINT i = 0; i < snapshot.audioMixerCount; ++i) {
+  for (UINT i = 0; i < static_cast<UINT>(snapshot.audioMixerCount); ++i) {
     MIXERCAPSW mc;
     if (mixerGetDevCapsW(i, &mc, sizeof(mc)) == MMSYSERR_NOERROR) {
       for (int j = 0; mc.szPname[j]; ++j) {
@@ -51,7 +53,7 @@ void CollectAudioData(Snapshot& snapshot) {
   snapshot.audioDeviceHash = mixerHash;
 
   DWORD formatHash = 2166136261u;
-  for (UINT i = 0; i < snapshot.audioOutputDeviceCount; ++i) {
+  for (UINT i = 0; i < static_cast<UINT>(snapshot.audioOutputDeviceCount); ++i) {
     WAVEOUTCAPSW woc;
     if (waveOutGetDevCapsW(i, &woc, sizeof(woc)) == MMSYSERR_NOERROR) {
       for (int j = 0; woc.szPname[j]; ++j) {

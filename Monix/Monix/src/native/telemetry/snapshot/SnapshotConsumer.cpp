@@ -72,48 +72,6 @@ static double ComputeRiskScore(const Snapshot& cur, const Snapshot* prev) {
   return std::min(100.0, std::max(0.0, risk));
 }
 
-static std::wstring BuildHeadline(double risk, int severity) {
-  if (severity >= 3) return L"CRITICAL: System under extreme stress";
-  if (severity >= 2) return L"ERROR: Elevated system pressure detected";
-  if (severity >= 1) return L"WARNING: Resource utilization climbing";
-  if (risk > 20.0) return L"Nominal: Minor resource fluctuations";
-  return L"System nominal — all metrics within baseline";
-}
-
-static std::wstring BuildInsight(const Snapshot& s) {
-  std::wstring insight;
-  const double ramPct = ComputeRamPct(s);
-
-  if (s.cpuPct > 80.0) {
-    insight += L"CPU saturated (" + std::to_wstring(static_cast<int>(s.cpuPct)) + L"%). ";
-  } else if (s.cpuPct > 50.0) {
-    insight += L"CPU moderately loaded (" + std::to_wstring(static_cast<int>(s.cpuPct)) + L"%). ";
-  }
-
-  if (ramPct > 85.0) {
-    insight += L"RAM critical (" + std::to_wstring(static_cast<int>(ramPct)) + L"% used). ";
-  } else if (ramPct > 70.0) {
-    insight += L"RAM elevated (" + std::to_wstring(static_cast<int>(ramPct)) + L"% used). ";
-  }
-
-  if (s.gpuPctValid == 1 && s.gpuPct > 90.0) {
-    insight += L"GPU at " + std::to_wstring(static_cast<int>(s.gpuPct)) + L"%. ";
-  }
-
-  if (s.cpuCoreTempC > 80.0) {
-    insight += L"CPU temp " + std::to_wstring(static_cast<int>(s.cpuCoreTempC)) + L"C. ";
-  }
-
-  if (s.contextSwitchesPerSec > 20000) {
-    insight += L"Context switches elevated (" + std::to_wstring(s.contextSwitchesPerSec) + L"/s). ";
-  }
-
-  if (insight.empty()) {
-    insight = L"All subsystems within normal operating range.";
-  }
-  return insight;
-}
-
 void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
   const bool hadPrevious = state_.hasPreviousSnapshot;
   state_.previousSnapshot = std::make_unique<Snapshot>(std::move(state_.snapshot));
@@ -265,11 +223,7 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     const double avgCpu = win.cpuSum / n;
     const double avgRamPct = win.ramPctSum / n;
     const double avgRisk = win.riskSum / n;
-    const double avgNetUp = win.netUpSum / n;
     const double avgNetDown = win.netDownSum / n;
-    const double avgDiskR = win.diskReadSum / n;
-    const double avgDiskW = win.diskWriteSum / n;
-    const int avgCS = win.contextSwitchSum / n;
     const int avgProc = win.processCountSum / n;
 
     state_.scramState.smoothedRisk = state_.scramState.smoothedRisk * 0.7 + avgRisk * 0.3;

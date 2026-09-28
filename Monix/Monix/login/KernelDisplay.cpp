@@ -116,7 +116,7 @@ HFONT KernelDisplay::LoadKernelFont(HDC dc, int dpiScale, int* outHeight) const 
   return font;
 }
 
-static void DrawProgressBar(HDC dc, int x, int y, int total, int current, int maxWidth, HFONT font, int lh) {
+static void DrawProgressBar(HDC dc, int x, int y, int total, int current, int /*maxWidth*/, HFONT font, int /*lh*/) {
   if (total <= 0) return;
   float ratio = static_cast<float>(current) / total;
   int barWidth = 30;
@@ -141,7 +141,7 @@ static void DrawProgressBar(HDC dc, int x, int y, int total, int current, int ma
 }
 
 void KernelDisplay::Draw(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                         HFONT bodyFont, HFONT smallFont, int dpiScale) const {
+                         HFONT bodyFont, HFONT /*smallFont*/, int dpiScale) const {
   HBRUSH br = CreateSolidBrush(COL_BG);
   FillRect(dc, &clientRect, br);
   DeleteObject(br);
@@ -186,8 +186,8 @@ void KernelDisplay::Draw(HDC dc, const RECT& clientRect, const MonixKernel& kern
   }
 }
 
-void KernelDisplay::DrawDiagnostics(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                                    HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+void KernelDisplay::DrawDiagnostics(HDC dc, const RECT& /*clientRect*/, const MonixKernel& kernel,
+                                    HFONT mono, int lh, int cw, int /*cx*/, int W, int H, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;
@@ -348,8 +348,8 @@ found_current:
   }
 }
 
-void KernelDisplay::DrawReady(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                              HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+void KernelDisplay::DrawReady(HDC dc, const RECT& /*clientRect*/, const MonixKernel& /*kernel*/,
+                              HFONT mono, int lh, int cw, int /*cx*/, int /*W*/, int /*H*/, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;
@@ -368,8 +368,8 @@ void KernelDisplay::DrawReady(HDC dc, const RECT& clientRect, const MonixKernel&
   text(0, 7, L"Starting authentication...", COL_DIM);
 }
 
-void KernelDisplay::DrawAuth(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                             HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+void KernelDisplay::DrawAuth(HDC dc, const RECT& /*clientRect*/, const MonixKernel& kernel,
+                             HFONT mono, int lh, int cw, int /*cx*/, int W, int /*H*/, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;
@@ -434,8 +434,8 @@ void KernelDisplay::DrawAuth(HDC dc, const RECT& clientRect, const MonixKernel& 
   text(0, 10, L"TAB: Show/Hide  |  Enter: Confirm  |  ESC: Shutdown", COL_DIM);
 }
 
-void KernelDisplay::DrawAuthSuccess(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                                    HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+void KernelDisplay::DrawAuthSuccess(HDC dc, const RECT& /*clientRect*/, const MonixKernel& kernel,
+                                    HFONT mono, int lh, int cw, int /*cx*/, int /*W*/, int /*H*/, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;
@@ -456,8 +456,8 @@ void KernelDisplay::DrawAuthSuccess(HDC dc, const RECT& clientRect, const MonixK
   text(0, 6, L"Loading user environment...", COL_WHITE);
 }
 
-void KernelDisplay::DrawLoading(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                                HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+void KernelDisplay::DrawLoading(HDC dc, const RECT& /*clientRect*/, const MonixKernel& kernel,
+                                HFONT mono, int lh, int cw, int /*cx*/, int W, int /*H*/, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;
@@ -488,13 +488,13 @@ void KernelDisplay::DrawLoading(HDC dc, const RECT& clientRect, const MonixKerne
   for (int i = 0; i < 6; i++) {
     wchar_t line[80];
     if (i < step) {
-      _snwprintf_s(line, _countof(line), _TRUNCATE, L"  %hs ............... [OK]", steps[i]);
+      _snwprintf_s(line, _countof(line), _TRUNCATE, L"  %s ............... [OK]", steps[i]);
       text(0, 4 + i, line, COL_GREEN);
     } else if (i == step && !kernel.IsLoadingComplete()) {
-      _snwprintf_s(line, _countof(line), L"  %hs .............. [%s]", steps[i], spinners[animFrame]);
+      _snwprintf_s(line, _countof(line), _TRUNCATE, L"  %s .............. [%s]", steps[i], spinners[animFrame]);
       text(0, 4 + i, line, COL_CYAN);
     } else {
-      _snwprintf_s(line, _countof(line), _TRUNCATE, L"  %hs ............... [ ]", steps[i]);
+      _snwprintf_s(line, _countof(line), _TRUNCATE, L"  %s ............... [ ]", steps[i]);
       text(0, 4 + i, line, COL_DIM);
     }
   }
@@ -504,7 +504,7 @@ void KernelDisplay::DrawLoading(HDC dc, const RECT& clientRect, const MonixKerne
 }
 
 void KernelDisplay::DrawCrash(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                              HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+                              HFONT mono, int lh, int cw, int /*cx*/, int W, int /*H*/, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;
@@ -562,8 +562,8 @@ void KernelDisplay::DrawCrash(HDC dc, const RECT& clientRect, const MonixKernel&
   text(0, row, L"Press any key to restart or ESC to shutdown.", COL_DIM);
 }
 
-void KernelDisplay::DrawShutdown(HDC dc, const RECT& clientRect, const MonixKernel& kernel,
-                                 HFONT mono, int lh, int cw, int cx, int W, int H, int dpiScale) const {
+void KernelDisplay::DrawShutdown(HDC dc, const RECT& /*clientRect*/, const MonixKernel& /*kernel*/,
+                                 HFONT mono, int lh, int cw, int /*cx*/, int /*W*/, int /*H*/, int dpiScale) const {
   const int margin = Sc(16, dpiScale);
   const int startY = Sc(16, dpiScale);
   const int bx = margin;

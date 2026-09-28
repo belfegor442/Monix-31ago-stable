@@ -1,6 +1,8 @@
 #include "GlBackend.hpp"
 
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #include <Windows.h>
 #include <GL/gl.h>
 #include <GL/glext.h>

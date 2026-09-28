@@ -115,7 +115,6 @@
 
     int logEntryCount = 0;
     if (ctx.logs) logEntryCount = static_cast<int>(ctx.logs->size());
-    int logMaxLines = 2048;
     int thumbH = (std::max)(16, static_cast<int>(static_cast<float>(scrollH - 24) * 20 / (std::max)(1, logEntryCount)));
     float scrollRatio = logEntryCount > 20 ? 1.0f : 0.0f;
     int thumbTrackH = scrollH - 24 - thumbH;

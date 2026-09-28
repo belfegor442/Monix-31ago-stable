@@ -396,7 +396,7 @@ void ChangeDetector::RecordDriverObservation(const std::wstring& driverName, std
   }
 }
 
-void ChangeDetector::RecordProcessObservation(int pid, const std::wstring& processName, std::uint64_t timestampNs) {
+void ChangeDetector::RecordProcessObservation(int pid, const std::wstring& /*processName*/, std::uint64_t timestampNs) {
   if (state_.knownProcessPids.find(pid) == state_.knownProcessPids.end()) {
     state_.knownProcessPids.insert(pid);
     state_.processFirstSeenNs[pid] = timestampNs;

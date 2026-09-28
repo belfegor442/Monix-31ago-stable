@@ -239,7 +239,7 @@ static void test_powershell_detection() {
   std::atomic<int> count{0};
   ScriptInterpreter detectedInterp = ScriptInterpreter::Unknown;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     count++;
     detectedInterp = info.interpreter;
   });
@@ -271,7 +271,7 @@ static void test_powershell_ise_detection() {
   std::atomic<int> count{0};
   ScriptInterpreter detectedInterp = ScriptInterpreter::Unknown;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     count++;
     detectedInterp = info.interpreter;
   });
@@ -299,7 +299,7 @@ static void test_cmd_detection() {
   std::atomic<int> count{0};
   ScriptInterpreter detectedInterp = ScriptInterpreter::Unknown;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     count++;
     detectedInterp = info.interpreter;
   });
@@ -328,7 +328,7 @@ static void test_python_detection() {
   std::atomic<int> count{0};
   ScriptInterpreter detectedInterp = ScriptInterpreter::Unknown;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     count++;
     detectedInterp = info.interpreter;
   });
@@ -356,7 +356,7 @@ static void test_unknown_interpreter_ignored() {
   ScriptCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin /*origin*/) {
     count++;
   });
 
@@ -378,7 +378,7 @@ static void test_truly_unknown_interpreter() {
   ScriptCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin /*origin*/) {
     count++;
   });
 
@@ -400,7 +400,7 @@ static void test_missing_script_detected() {
   std::atomic<int> count{0};
   ScriptInterpreter detectedInterp = ScriptInterpreter::Unknown;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     count++;
     detectedInterp = info.interpreter;
   });
@@ -424,7 +424,7 @@ static void test_empty_interpreter_and_command() {
   ScriptCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin /*origin*/) {
     count++;
   });
 
@@ -445,7 +445,7 @@ static void test_report_when_not_running() {
   ScriptCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin /*origin*/) {
     count++;
   });
 
@@ -468,7 +468,7 @@ static void test_correlation_with_process() {
   std::uint32_t capturedParentPid = 0;
   std::string capturedWorkDir;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     capturedActor = info.actor;
     capturedPid = info.actor_pid;
     capturedParent = info.parent_process;
@@ -503,7 +503,7 @@ static void test_correlation_with_user() {
   ScriptCollector collector;
   std::string capturedActor;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     capturedActor = info.actor;
   });
 
@@ -531,7 +531,7 @@ static void test_config_disable_powershell() {
   ScriptCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin /*origin*/) {
     count++;
   });
 
@@ -556,7 +556,7 @@ static void test_config_disable_python() {
   ScriptCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin /*origin*/) {
     count++;
   });
 
@@ -655,7 +655,7 @@ static void test_multiple_interpreters() {
   ScriptCollector collector;
   std::vector<ScriptInterpreter> detected;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin /*origin*/) {
     detected.push_back(info.interpreter);
   });
 
@@ -686,7 +686,7 @@ static void test_origin_forwarded() {
   ScriptCollector collector;
   ScriptDetectionOrigin capturedOrigin = ScriptDetectionOrigin::Manual;
 
-  collector.setCallback([&](const ScriptEventInfo& info, ScriptDetectionOrigin origin) {
+  collector.setCallback([&](const ScriptEventInfo& /*info*/, ScriptDetectionOrigin origin) {
     capturedOrigin = origin;
   });
 

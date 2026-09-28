@@ -37,11 +37,6 @@ static std::vector<TestResult> results;
 #define ASSERT_FALSE(expr) ASSERT_TRUE(!(expr))
 #define ASSERT_EQ(a, b) do { if ((a) != (b)) { std::cerr << "\n    FAIL: " << #a << " != " << #b << " (line " << __LINE__ << ")"; return false; } } while(0)
 
-static std::int64_t msNow() {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-    std::chrono::system_clock::now().time_since_epoch()).count();
-}
-
 // ===== Circuit Breaker Tests =====
 
 static bool test_cb_state_names() {

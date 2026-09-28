@@ -248,7 +248,7 @@ static void test_initial_snapshot_no_started_events() {
   UserSessionCollector collector;
   std::atomic<int> eventCount{0};
 
-  collector.setCallback([&](UserSessionEventKind kind, UserSessionOrigin origin, const SessionInfo& info) {
+  collector.setCallback([&](UserSessionEventKind /*kind*/, UserSessionOrigin /*origin*/, const SessionInfo& /*info*/) {
     eventCount++;
   });
 
@@ -297,7 +297,7 @@ static void test_polling_origin_after_initial() {
   UserSessionCollector collector;
   std::atomic<int> eventCount{0};
 
-  collector.setCallback([&](UserSessionEventKind kind, UserSessionOrigin origin, const SessionInfo& info) {
+  collector.setCallback([&](UserSessionEventKind /*kind*/, UserSessionOrigin /*origin*/, const SessionInfo& /*info*/) {
     eventCount++;
   });
 
@@ -332,7 +332,7 @@ static void test_user_action_callback() {
   UserSessionCollector collector;
   std::atomic<int> actionCount{0};
 
-  collector.setUserActionCallback([&](UserActionKind kind, UserId uid, SessionId sid, const std::string& desc) {
+  collector.setUserActionCallback([&](UserActionKind /*kind*/, UserId /*uid*/, SessionId /*sid*/, const std::string& /*desc*/) {
     actionCount++;
   });
 

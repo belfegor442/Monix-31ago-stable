@@ -5,7 +5,7 @@
 namespace monix::validation {
 
 ValidationResult StructuralValidator::validate(const events::Event& event,
-                                               const ValidationContext& ctx) {
+                                               const ValidationContext& /*ctx*/) {
   auto start = std::chrono::steady_clock::now();
   ValidationResult result;
 

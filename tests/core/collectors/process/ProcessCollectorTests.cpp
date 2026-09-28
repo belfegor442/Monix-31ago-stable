@@ -472,7 +472,7 @@ static void test_collector_callback_receives_events() {
   ProcessCollector collector;
   std::atomic<int> eventCount{0};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+  collector.setCallback([&](ProcessEventKind /*kind*/, ObservationOrigin /*origin*/, const ProcessInfo& /*info*/) {
     eventCount++;
   });
 
@@ -601,7 +601,7 @@ static void test_initial_snapshot_no_started_events() {
   std::atomic<int> startedCount{0};
   std::atomic<int> totalEvents{0};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin /*origin*/, const ProcessInfo& /*info*/) {
     totalEvents++;
     if (kind == ProcessEventKind::Started) startedCount++;
   });
@@ -650,7 +650,7 @@ static void test_process_appearing_after_snapshot() {
   std::atomic<int> startedCount{0};
   std::atomic<bool> gotPolling{false};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& /*info*/) {
     if (kind == ProcessEventKind::Started && origin == ObservationOrigin::Polling) {
       startedCount++;
       gotPolling = true;
@@ -687,7 +687,7 @@ static void test_process_disappearing_generates_terminated() {
   ProcessCollector collector;
   std::atomic<int> terminatedCount{0};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin /*origin*/, const ProcessInfo& /*info*/) {
     if (kind == ProcessEventKind::Terminated) terminatedCount++;
   });
 
@@ -721,7 +721,7 @@ static void test_initial_snapshot_origin_is_initial() {
   ProcessCollector collector;
   std::atomic<int> callbackCalls{0};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+  collector.setCallback([&](ProcessEventKind /*kind*/, ObservationOrigin /*origin*/, const ProcessInfo& /*info*/) {
     callbackCalls++;
   });
 
@@ -744,7 +744,7 @@ static void test_polling_origin_after_initial() {
   ProcessCollector collector;
   std::atomic<bool> sawPollingOrigin{false};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+  collector.setCallback([&](ProcessEventKind /*kind*/, ObservationOrigin origin, const ProcessInfo& /*info*/) {
     if (origin == ObservationOrigin::Polling) {
       sawPollingOrigin = true;
     }

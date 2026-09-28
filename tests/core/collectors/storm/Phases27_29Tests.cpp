@@ -36,11 +36,6 @@ static std::vector<TestResult> results;
 #define ASSERT_FALSE(expr) ASSERT_TRUE(!(expr))
 #define ASSERT_EQ(a, b) do { if ((a) != (b)) { std::cerr << "\n    FAIL: " << #a << " != " << #b << " (line " << __LINE__ << ")"; return false; } } while(0)
 
-static std::int64_t msNow() {
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-    std::chrono::system_clock::now().time_since_epoch()).count();
-}
-
 // ===== Storm Protection Tests =====
 
 static bool test_storm_priority_names() {
@@ -139,7 +134,7 @@ static bool test_storm_loss_callback() {
   StormProtector protector(cfg);
 
   std::size_t loss_count = 0;
-  protector.setLossCallback([&](const LossEvent& e) { loss_count++; });
+  protector.setLossCallback([&](const LossEvent& /*e*/) { loss_count++; });
 
   for (int i = 0; i < 100; i++) {
     StormEvent e{"E" + std::to_string(i), "fs", "mod", StormPriority::Normal, 1000 + i, 0};

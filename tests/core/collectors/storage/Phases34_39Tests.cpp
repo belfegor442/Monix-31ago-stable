@@ -72,8 +72,8 @@ static bool test_es_query() {
 
   QueryFilter filter;
   filter.event_type = "file.modified";
-  auto results = storage.query(filter);
-  ASSERT_EQ(results.size(), static_cast<std::size_t>(2));
+  auto queryHits = storage.query(filter);
+  ASSERT_EQ(queryHits.size(), static_cast<std::size_t>(2));
   return true;
 }
 
@@ -158,8 +158,8 @@ static bool test_es_correlation_search() {
   storage.insert(e2);
   storage.insert(e3);
 
-  auto results = storage.byCorrelationId("C1");
-  ASSERT_EQ(results.size(), static_cast<std::size_t>(2));
+  auto corrHits = storage.byCorrelationId("C1");
+  ASSERT_EQ(corrHits.size(), static_cast<std::size_t>(2));
   return true;
 }
 

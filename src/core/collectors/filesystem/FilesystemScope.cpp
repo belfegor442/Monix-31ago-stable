@@ -12,33 +12,6 @@ static std::string toLower(const std::string& s) {
   return result;
 }
 
-static bool matchesGlob(const std::string& pattern, const std::string& text) {
-  std::string patLower = toLower(pattern);
-  std::string txtLower = toLower(text);
-
-  std::size_t pi = 0, ti = 0;
-  std::size_t starPi = std::string::npos, starTi = 0;
-
-  while (ti < txtLower.size()) {
-    if (pi < patLower.size() && (patLower[pi] == '?' || patLower[pi] == txtLower[ti])) {
-      pi++;
-      ti++;
-    } else if (pi < patLower.size() && patLower[pi] == '*') {
-      starPi = pi++;
-      starTi = ti;
-    } else if (starPi != std::string::npos) {
-      pi = starPi + 1;
-      ti = ++starTi;
-    } else {
-      return false;
-    }
-  }
-
-  while (pi < patLower.size() && patLower[pi] == '*') pi++;
-
-  return pi == patLower.size();
-}
-
 const char* HiddenFilePolicyName(HiddenFilePolicy p) {
   switch (p) {
     case HiddenFilePolicy::Include: return "Include";

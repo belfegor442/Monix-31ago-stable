@@ -68,7 +68,6 @@ const char* ValidationIssueCodeName(ValidationIssueCode c) {
     case ValidationIssueCode::ActionTypeMismatch:    return "ActionTypeMismatch";
     default: return "Unknown";
   }
-  return "Unknown";
 }
 
 const char* ValidationProfileName(ValidationProfile p) {

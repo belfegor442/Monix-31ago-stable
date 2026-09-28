@@ -352,7 +352,7 @@ static void test_interface_up() {
   std::atomic<int> count{0};
   NetworkEventKind capturedKind = NetworkEventKind::InterfaceDown;
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
     capturedKind = kind;
   });
@@ -378,7 +378,7 @@ static void test_interface_down() {
   std::atomic<int> count{0};
   NetworkEventKind capturedKind = NetworkEventKind::InterfaceUp;
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
     capturedKind = kind;
   });
@@ -401,7 +401,7 @@ static void test_interface_create_remove() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 
@@ -427,7 +427,7 @@ static void test_address_added_removed() {
   std::atomic<int> count{0};
   NetworkEventKind lastKind = NetworkEventKind::InterfaceCreated;
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
     lastKind = kind;
   });
@@ -453,7 +453,7 @@ static void test_route_changed() {
   std::atomic<int> count{0};
   NetworkEventKind lastKind = NetworkEventKind::InterfaceCreated;
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
     lastKind = kind;
   });
@@ -478,7 +478,7 @@ static void test_connection_started_closed() {
   std::atomic<int> count{0};
   NetworkEventKind lastKind = NetworkEventKind::InterfaceCreated;
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
     lastKind = kind;
   });
@@ -501,10 +501,9 @@ static void test_connection_started_closed() {
 static void test_connection_correlation() {
   TEST("Connection: carries process correlation");
   NetworkCollector collector;
-  std::uint32_t capturedPid = 0;
   std::string capturedProcess;
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
   });
 
   NetworkCollectorConfig cfg = NetworkCollectorConfig::defaults();
@@ -530,7 +529,7 @@ static void test_rapid_changes() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 
@@ -552,7 +551,7 @@ static void test_different_not_deduped() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 
@@ -578,7 +577,7 @@ static void test_storm_suppression() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 
@@ -605,7 +604,7 @@ static void test_config_disable_interfaces() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 
@@ -628,7 +627,7 @@ static void test_config_disable_connections() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 
@@ -650,7 +649,7 @@ static void test_report_when_not_running() {
   NetworkCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](NetworkEventKind kind, NetworkDetectionOrigin origin, const std::string& summary) {
+  collector.setCallback([&](NetworkEventKind /*kind*/, NetworkDetectionOrigin /*origin*/, const std::string& /*summary*/) {
     count++;
   });
 

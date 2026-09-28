@@ -6,13 +6,6 @@
 
 namespace monix::collectors::fs {
 
-static std::int64_t filetimeToMs(const FILETIME& ft) {
-  ULARGE_INTEGER li;
-  li.LowPart = ft.dwLowDateTime;
-  li.HighPart = ft.dwHighDateTime;
-  return static_cast<std::int64_t>(li.QuadPart / 10000);
-}
-
 static std::int64_t nowMs() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
     std::chrono::steady_clock::now().time_since_epoch()).count();

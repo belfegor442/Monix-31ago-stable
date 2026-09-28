@@ -316,7 +316,7 @@ static void test_volume_mount() {
   std::atomic<int> count{0};
   StorageEventKind capturedKind = StorageEventKind::VolumeUnmounted;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -342,7 +342,7 @@ static void test_volume_unmount() {
   std::atomic<int> count{0};
   StorageEventKind capturedKind = StorageEventKind::VolumeMounted;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -371,7 +371,7 @@ static void test_disk_connect() {
   std::atomic<int> count{0};
   StorageEventKind capturedKind = StorageEventKind::DiskDisconnected;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -397,7 +397,7 @@ static void test_disk_disconnect() {
   std::atomic<int> count{0};
   StorageEventKind capturedKind = StorageEventKind::DiskConnected;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -425,7 +425,7 @@ static void test_duplicate_mount_suppressed() {
   StorageCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
   });
 
@@ -446,7 +446,7 @@ static void test_different_volumes_not_deduped() {
   StorageCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
   });
 
@@ -502,7 +502,7 @@ static void test_volume_changed() {
   std::atomic<int> count{0};
   StorageEventKind capturedKind = StorageEventKind::VolumeMounted;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -527,7 +527,7 @@ static void test_disk_volume_correlation() {
   std::string capturedDiskPath;
   std::string capturedVolumeLetter;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& info) {
     capturedDiskPath = info.correlated_disk_path;
     capturedVolumeLetter = info.correlated_volume_letter;
   });
@@ -552,7 +552,7 @@ static void test_external_storage_detected() {
   StorageCollector collector;
   StorageKind capturedKind = StorageKind::Unknown;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& info) {
     capturedKind = info.kind;
   });
 
@@ -572,7 +572,7 @@ static void test_virtual_storage_detected() {
   StorageCollector collector;
   StorageKind capturedKind = StorageKind::Unknown;
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& info) {
     capturedKind = info.kind;
   });
 
@@ -592,7 +592,7 @@ static void test_report_when_not_running() {
   StorageCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
   });
 
@@ -621,7 +621,7 @@ static void test_config_disable_volumes() {
   StorageCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
   });
 
@@ -645,7 +645,7 @@ static void test_config_disable_physical_disk() {
   StorageCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](StorageEventKind kind, StorageDetectionOrigin origin, const StorageInfo& info) {
+  collector.setCallback([&](StorageEventKind /*kind*/, StorageDetectionOrigin /*origin*/, const StorageInfo& /*info*/) {
     count++;
   });
 
@@ -668,7 +668,7 @@ static void test_event_log_accumulates() {
   collector.start();
 
   for (int i = 0; i < 3; i++) {
-    StorageInfo vol = makeVolume(std::string(1, 'E' + i));
+    StorageInfo vol = makeVolume(std::string(1, static_cast<char>('E' + i)));
     collector.reportVolumeMounted(vol);
   }
 

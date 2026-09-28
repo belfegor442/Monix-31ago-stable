@@ -252,6 +252,7 @@ static bool test_scope_filtering() {
     event_count++;
     ASSERT_TRUE(change.area == ConfigArea::Security);
     ASSERT_TRUE(change.severity == ConfigChangeSeverity::Critical);
+    return true;
   });
 
   ASSERT_TRUE(collector.start());

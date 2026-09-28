@@ -56,17 +56,6 @@ static Event makeValidEvent() {
   return e;
 }
 
-static Event makeMinimalEvent() {
-  Event e;
-  e.id = EventId::generate();
-  e.type = {"filesystem", "modified"};
-  e.time.occurrence = currentSystemTimeMs();
-  e.time.ingestion = currentSystemTimeMs();
-  e.source = testSource();
-  e.provenance = testProvenance();
-  return e;
-}
-
 // ==================== Type Names Tests ====================
 
 static void test_status_names() {

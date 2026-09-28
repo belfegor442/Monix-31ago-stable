@@ -265,9 +265,9 @@ static bool test_events_emitted() {
 static bool test_active_snapshots() {
   SnapshotEngine engine;
   engine.setCallback([](const SnapshotEvent&) {});
-  SnapshotId id1 = engine.beginSnapshot("A", SnapshotKind::Manual);
+  engine.beginSnapshot("A", SnapshotKind::Manual);
   SnapshotId id2 = engine.beginSnapshot("B", SnapshotKind::Initial);
-  SnapshotId id3 = engine.beginSnapshot("C", SnapshotKind::Recovery);
+  engine.beginSnapshot("C", SnapshotKind::Recovery);
   engine.completeSnapshot(id2);
 
   auto active = engine.activeSnapshots();

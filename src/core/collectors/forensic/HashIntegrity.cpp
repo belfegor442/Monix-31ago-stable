@@ -97,7 +97,7 @@ HashConfig HashIntegrity::getConfig() const {
   return config_;
 }
 
-bool HashIntegrity::shouldHash(const std::string& file_path, std::size_t file_size) const {
+bool HashIntegrity::shouldHash(const std::string& /*file_path*/, std::size_t file_size) const {
   std::lock_guard<std::mutex> lock(mu_);
   switch (config_.mode) {
     case HashMode::Disabled: return false;

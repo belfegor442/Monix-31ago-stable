@@ -24,24 +24,6 @@ static int gFailed = 0;
 #define ASSERT_NE(a, b) do { if ((a) == (b)) { FAIL(#a " == " #b); return; } } while(0)
 #define ASSERT_GE(a, b) do { if ((a) < (b)) { FAIL(#a " < " #b); return; } } while(0)
 
-static std::filesystem::path testDir() {
-  auto p = std::filesystem::temp_directory_path() / "monix_scope_test";
-  std::error_code ec;
-  std::filesystem::create_directories(p, ec);
-  return p;
-}
-
-static void cleanupDir(const std::filesystem::path& p) {
-  std::error_code ec;
-  std::filesystem::remove_all(p, ec);
-}
-
-static void writeFile(const std::filesystem::path& path, const std::string& content) {
-  std::ofstream f(path, std::ios::binary);
-  f.write(content.data(), static_cast<std::streamsize>(content.size()));
-  f.close();
-}
-
 // ==================== HiddenFilePolicy Tests ====================
 
 static void test_hidden_policy_names() {

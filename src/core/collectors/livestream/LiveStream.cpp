@@ -15,8 +15,10 @@ bool StreamFilter::matches(const StreamEvent& event) const {
   if (!search_text.empty()) {
     std::string lower_summary = event.summary;
     std::string lower_search = search_text;
-    std::transform(lower_summary.begin(), lower_summary.end(), lower_summary.begin(), ::tolower);
-    std::transform(lower_search.begin(), lower_search.end(), lower_search.begin(), ::tolower);
+    std::transform(lower_summary.begin(), lower_summary.end(), lower_summary.begin(),
+      [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::transform(lower_search.begin(), lower_search.end(), lower_search.begin(),
+      [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (lower_summary.find(lower_search) == std::string::npos) return false;
   }
   return true;

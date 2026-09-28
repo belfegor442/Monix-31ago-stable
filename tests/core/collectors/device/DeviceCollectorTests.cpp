@@ -324,7 +324,7 @@ static void test_connect_detection() {
   std::atomic<int> count{0};
   DeviceEventKind capturedKind = DeviceEventKind::Disconnected;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -346,7 +346,7 @@ static void test_connect_multiple_devices() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -377,7 +377,7 @@ static void test_disconnect_detection() {
   std::atomic<int> count{0};
   DeviceEventKind capturedKind = DeviceEventKind::Connected;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -405,7 +405,7 @@ static void test_change_detection() {
   std::atomic<int> count{0};
   DeviceEventKind capturedKind = DeviceEventKind::Connected;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
     capturedKind = kind;
   });
@@ -431,7 +431,7 @@ static void test_duplicate_connect_suppressed() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -453,7 +453,7 @@ static void test_different_devices_not_deduped() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -478,7 +478,7 @@ static void test_origin_external() {
   DeviceCollector collector;
   DeviceOrigin capturedOrigin = DeviceOrigin::Unknown;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& info) {
     capturedOrigin = info.origin;
   });
 
@@ -496,7 +496,7 @@ static void test_origin_internal() {
   DeviceCollector collector;
   DeviceOrigin capturedOrigin = DeviceOrigin::Unknown;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& info) {
     capturedOrigin = info.origin;
   });
 
@@ -514,7 +514,7 @@ static void test_origin_virtual() {
   DeviceCollector collector;
   DeviceOrigin capturedOrigin = DeviceOrigin::Unknown;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& info) {
     capturedOrigin = info.origin;
   });
 
@@ -532,7 +532,7 @@ static void test_origin_unknown() {
   DeviceCollector collector;
   DeviceOrigin capturedOrigin = DeviceOrigin::External;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& info) {
     capturedOrigin = info.origin;
   });
 
@@ -552,7 +552,7 @@ static void test_unknown_class_not_tracked() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -577,7 +577,7 @@ static void test_rapid_reconnect() {
   DeviceCollector collector;
   std::vector<DeviceEventKind> events;
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     events.push_back(kind);
   });
 
@@ -604,7 +604,7 @@ static void test_rapid_reconnect_dedup() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -632,7 +632,7 @@ static void test_config_disable_usb() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -655,7 +655,7 @@ static void test_config_disable_bluetooth() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 
@@ -677,7 +677,7 @@ static void test_report_when_not_running() {
   DeviceCollector collector;
   std::atomic<int> count{0};
 
-  collector.setCallback([&](DeviceEventKind kind, DeviceDetectionOrigin origin, const DeviceInfo& info) {
+  collector.setCallback([&](DeviceEventKind /*kind*/, DeviceDetectionOrigin /*origin*/, const DeviceInfo& /*info*/) {
     count++;
   });
 

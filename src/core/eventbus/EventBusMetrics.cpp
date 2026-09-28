@@ -10,14 +10,14 @@ void EventBusMetrics::recordReceived(const std::string& source, events::Timestam
   if (now > 0 && rateWindowStart_ == 0) rateWindowStart_ = now;
 }
 
-void EventBusMetrics::recordAccepted(const std::string& source, events::Timestamp now) {
+void EventBusMetrics::recordAccepted(const std::string& source, events::Timestamp /*now*/) {
   std::lock_guard<std::mutex> lock(mu_);
   totalAccepted_++;
   rateWindowAccepted_++;
   if (!source.empty()) sourceMap_[source].accepted++;
 }
 
-void EventBusMetrics::recordRejected(const std::string& source, events::Timestamp now) {
+void EventBusMetrics::recordRejected(const std::string& source, events::Timestamp /*now*/) {
   std::lock_guard<std::mutex> lock(mu_);
   totalRejected_++;
   if (!source.empty()) {

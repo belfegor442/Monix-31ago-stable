@@ -273,7 +273,7 @@ std::vector<StorageInfo> StorageCollector::enumerateDisks() const {
   DWORD drives = GetLogicalDrives();
   for (int i = 0; i < 26; i++) {
     if (drives & (1 << i)) {
-      char letter = 'A' + i;
+      char letter = static_cast<char>('A' + i);
       std::string root = std::string(1, letter) + ":\\";
       std::wstring wroot(root.begin(), root.end());
 
@@ -317,7 +317,7 @@ std::vector<StorageInfo> StorageCollector::enumerateVolumes() const {
   DWORD drives = GetLogicalDrives();
   for (int i = 0; i < 26; i++) {
     if (drives & (1 << i)) {
-      char letter = 'A' + i;
+      char letter = static_cast<char>('A' + i);
       std::string root = std::string(1, letter) + ":\\";
       std::wstring wroot(root.begin(), root.end());
 

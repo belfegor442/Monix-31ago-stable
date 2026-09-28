@@ -117,9 +117,11 @@ std::string ConfigCollector::readRegString(HKEY key, const wchar_t* value_name) 
 
 ConfigChangeSeverity ConfigCollector::classifyChange(const std::string& key_path, const std::string& value_name) const {
   std::string lower_key = key_path;
-  std::transform(lower_key.begin(), lower_key.end(), lower_key.begin(), ::tolower);
+  std::transform(lower_key.begin(), lower_key.end(), lower_key.begin(),
+    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   std::string lower_val = value_name;
-  std::transform(lower_val.begin(), lower_val.end(), lower_val.begin(), ::tolower);
+  std::transform(lower_val.begin(), lower_val.end(), lower_val.begin(),
+    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
   if (lower_key.find("lsa") != std::string::npos) return ConfigChangeSeverity::Critical;
   if (lower_key.find("security") != std::string::npos && lower_key.find("policy") != std::string::npos) return ConfigChangeSeverity::Critical;
@@ -137,7 +139,8 @@ ConfigChangeSeverity ConfigCollector::classifyChange(const std::string& key_path
 
 ConfigArea ConfigCollector::classifyArea(const std::string& key_path) const {
   std::string lower = key_path;
-  std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+  std::transform(lower.begin(), lower.end(), lower.begin(),
+    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
   if (lower.find("lsa") != std::string::npos || lower.find("security") != std::string::npos) {
     return ConfigArea::Security;

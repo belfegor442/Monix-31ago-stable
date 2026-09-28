@@ -193,141 +193,141 @@ call "$vcvarsall" x64
 if errorlevel 1 goto :error
 set INCLUDE=%INCLUDE%;$zigInc
 echo Compiling hardware.c with cl.exe /MT /Zm200...
-cl.exe /MT /O1 /Zm200 /utf-8 /I"$root\sensors" /c "$hwCSource" /Fo:"$hwCObjOutput"
+cl.exe /MT /O1 /Zm200 /utf-8 /I"$root\sensors" /W4 /c "$hwCSource" /Fo:"$hwCObjOutput"
 if errorlevel 1 goto :error
 echo Compiling cpu.asm with ml64.exe...
 ml64.exe /c /Fo "$cpuAsmObjOutput" "$cpuAsmSource"
 if errorlevel 1 goto :error
 echo Compiling main.cpp with cl.exe /MT /std:c++20 /Od /Zm800 /bigobj...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\login" /I"$root\sensors" /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$source" /Fo:"$objOutput"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\login" /I"$root\sensors" /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$source" /Fo:"$objOutput"
 if errorlevel 1 goto :error
 echo Compiling SettingsRegistry.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /w /I"$root\src\native" /c "$settingsRegistrySource" /Fo:"$settingsRegistryObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /c "$settingsRegistrySource" /Fo:"$settingsRegistryObjOutput"
 if errorlevel 1 goto :error
 echo Compiling MonixApp.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$root\src\native" /I"$root\login" /I"$root\sensors" /I"$root\src\native\renderer_vk" /c "$monixAppSource" /Fo:"$monixAppObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$root\src\native" /I"$root\login" /I"$root\sensors" /I"$root\src\native\renderer_vk" /W4 /c "$monixAppSource" /Fo:"$monixAppObjOutput"
 if errorlevel 1 goto :error
 echo Compiling CliParser.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /c "$cliParserSource" /Fo:"$cliParserObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$cliParserSource" /Fo:"$cliParserObjOutput"
 if errorlevel 1 goto :error
 echo Compiling pipeline test runners...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /I"$root\src\native" /c "$pipelineTestsSource" /Fo:"$pipelineTestsObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /I"$root\src\native" /W4 /c "$pipelineTestsSource" /Fo:"$pipelineTestsObjOutput"
 if errorlevel 1 goto :error
 echo Compiling runtime test runner...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$runtimeTestsSource" /Fo:"$runtimeTestsObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /I"$root\src\native" /I"$root\src\native\renderer_vk" /W4 /c "$runtimeTestsSource" /Fo:"$runtimeTestsObjOutput"
 if errorlevel 1 goto :error
 echo Compiling Vulkan module sources...
 for /r "$vkSourceDir" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "%%f" /Fo:"$outputDir\vk_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 /I"$root\src\native" /I"$root\src\native\renderer_vk" /W4 /c "%%f" /Fo:"$outputDir\vk_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling CrashHandler.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /c "$crashHandlerSource" /Fo:"$crashHandlerObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$crashHandlerSource" /Fo:"$crashHandlerObjOutput"
 if errorlevel 1 goto :error
 echo Compiling SettingDefs.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /w /I"$root\src\native" /c "$settingDefsSource" /Fo:"$settingDefsObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /c "$settingDefsSource" /Fo:"$settingDefsObjOutput"
 if errorlevel 1 goto :error
 echo Compiling SettingSerializer.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /w /I"$root\src\native" /c "$settingSerializerSource" /Fo:"$settingSerializerObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /c "$settingSerializerSource" /Fo:"$settingSerializerObjOutput"
 if errorlevel 1 goto :error
 echo Compiling TextUtils.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /w /I"$root\src\native" /c "$textUtilsSource" /Fo:"$textUtilsObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 /I"$root\src\native" /c "$textUtilsSource" /Fo:"$textUtilsObjOutput"
 if errorlevel 1 goto :error
 echo Compiling Collectors.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /w /I"$root\src\native" /c "$collectorsSource" /Fo:"$collectorsObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 /I"$root\src\native" /c "$collectorsSource" /Fo:"$collectorsObjOutput"
 if errorlevel 1 goto :error
 echo Compiling KernelDiagnostics.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /w /I"$projectRoot\src\native" /c "$kernelDiagSource" /Fo:"$kernelDiagObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 /I"$projectRoot\src\native" /c "$kernelDiagSource" /Fo:"$kernelDiagObjOutput"
 if errorlevel 1 goto :error
 echo Compiling vulkan_renderer.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\src\native" /c "$vulkanRendererSource" /Fo:"$vulkanRendererObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\src\native" /c "$vulkanRendererSource" /Fo:"$vulkanRendererObjOutput"
 if errorlevel 1 goto :error
 echo Compiling renderer_vk runtime...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$rendererVkSource" /Fo:"$rendererVkObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$rendererVkSource" /Fo:"$rendererVkObjOutput"
 if errorlevel 1 goto :error
 echo Compiling LoginOverlay.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /w /I"$root\login" /I"$root\sensors" /c "$loginSource" /Fo:"$loginObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 /I"$root\login" /I"$root\sensors" /c "$loginSource" /Fo:"$loginObjOutput"
 if errorlevel 1 goto :error
 echo Compiling MonixKernel.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /w /I"$root\login" /I"$root\sensors" /I"$root\src\native" /c "$monixKernelSource" /Fo:"$monixKernelObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 /I"$root\login" /I"$root\sensors" /I"$root\src\native" /c "$monixKernelSource" /Fo:"$monixKernelObjOutput"
 if errorlevel 1 goto :error
 echo Compiling KernelDisplay.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\login" /I"$root\src\native" /c "$kernelDisplaySource" /Fo:"$kernelDisplayObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\login" /I"$root\src\native" /c "$kernelDisplaySource" /Fo:"$kernelDisplayObjOutput"
 if errorlevel 1 goto :error
 echo Compiling BootUp.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /w /I"$root\login" /c "$bootUpSource" /Fo:"$bootUpObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 /I"$root\login" /c "$bootUpSource" /Fo:"$bootUpObjOutput"
 if errorlevel 1 goto :error
 echo Compiling BootUpDisplay.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /w /I"$root\login" /I"$root\src\native" /c "$bootUpDisplaySource" /Fo:"$bootUpDisplayObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\login" /I"$root\src\native" /c "$bootUpDisplaySource" /Fo:"$bootUpDisplayObjOutput"
 if errorlevel 1 goto :error
 echo Compiling GdiPlusLoader.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /w /I"$root\login" /c "$gdiPlusLoaderSource" /Fo:"$gdiPlusLoaderObjOutput"
+cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 /I"$root\login" /c "$gdiPlusLoaderSource" /Fo:"$gdiPlusLoaderObjOutput"
 if errorlevel 1 goto :error
 echo Compiling GlBackend.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /w /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$glBackendSource" /Fo:"$glBackendObjOutput"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$glBackendSource" /Fo:"$glBackendObjOutput"
 if errorlevel 1 goto :error
 echo Compiling AppWindowProc.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /c "$root\src\native\AppWindowProc.cpp" /Fo:"$outputDir\native_AppWindowProc.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\AppWindowProc.cpp" /Fo:"$outputDir\native_AppWindowProc.obj"
 if errorlevel 1 goto :error
 echo Compiling GlslpPresetParser.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /c "$root\src\native\shader\preset_parser\GlslpPresetParser.cpp" /Fo:"$outputDir\native_GlslpPresetParser.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\shader\preset_parser\GlslpPresetParser.cpp" /Fo:"$outputDir\native_GlslpPresetParser.obj"
 if errorlevel 1 goto :error
 echo Compiling NetworkCollectors.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\network\NetworkCollectors.cpp" /Fo:"$outputDir\native_NetworkCollectors.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\network\NetworkCollectors.cpp" /Fo:"$outputDir\native_NetworkCollectors.obj"
 if errorlevel 1 goto :error
 echo Compiling SchedulerCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\sys\SchedulerCollector.cpp" /Fo:"$outputDir\native_SchedulerCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\sys\SchedulerCollector.cpp" /Fo:"$outputDir\native_SchedulerCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling OsKernelCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\sys\OsKernelCollector.cpp" /Fo:"$outputDir\native_OsKernelCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\sys\OsKernelCollector.cpp" /Fo:"$outputDir\native_OsKernelCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling ReliabilityCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\sys\ReliabilityCollector.cpp" /Fo:"$outputDir\native_ReliabilityCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\sys\ReliabilityCollector.cpp" /Fo:"$outputDir\native_ReliabilityCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling SecurityCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\security\SecurityCollector.cpp" /Fo:"$outputDir\native_SecurityCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\security\SecurityCollector.cpp" /Fo:"$outputDir\native_SecurityCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling PowerCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\power\PowerCollector.cpp" /Fo:"$outputDir\native_PowerCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\power\PowerCollector.cpp" /Fo:"$outputDir\native_PowerCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling ThermalCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp" /Fo:"$outputDir\native_ThermalCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp" /Fo:"$outputDir\native_ThermalCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling LhmClient.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\thermal\LhmClient.cpp" /Fo:"$outputDir\native_LhmClient.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\thermal\LhmClient.cpp" /Fo:"$outputDir\native_LhmClient.obj"
 if errorlevel 1 goto :error
 echo Compiling HardwareBoardCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\hw\HardwareBoardCollector.cpp" /Fo:"$outputDir\native_HardwareBoardCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\hw\HardwareBoardCollector.cpp" /Fo:"$outputDir\native_HardwareBoardCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling FilesystemCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\fs\FilesystemCollector.cpp" /Fo:"$outputDir\native_FilesystemCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\fs\FilesystemCollector.cpp" /Fo:"$outputDir\native_FilesystemCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling RegistryCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\fs\RegistryCollector.cpp" /Fo:"$outputDir\native_RegistryCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\fs\RegistryCollector.cpp" /Fo:"$outputDir\native_RegistryCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling AudioCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\audio\AudioCollector.cpp" /Fo:"$outputDir\native_AudioCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\audio\AudioCollector.cpp" /Fo:"$outputDir\native_AudioCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling GpuDisplayCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\collectors\gpu\GpuDisplayCollector.cpp" /Fo:"$outputDir\native_GpuDisplayCollector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\gpu\GpuDisplayCollector.cpp" /Fo:"$outputDir\native_GpuDisplayCollector.obj"
 if errorlevel 1 goto :error
 echo Compiling ReferenceSeeder.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\snapshot\ReferenceSeeder.cpp" /Fo:"$outputDir\native_ReferenceSeeder.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\snapshot\ReferenceSeeder.cpp" /Fo:"$outputDir\native_ReferenceSeeder.obj"
 if errorlevel 1 goto :error
 echo Compiling Snapshot poller...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\snapshot\SnapshotPoller.cpp" /Fo:"$outputDir\native_SnapshotPoller.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\snapshot\SnapshotPoller.cpp" /Fo:"$outputDir\native_SnapshotPoller.obj"
 if errorlevel 1 goto :error
 echo Compiling SnapshotConsumer.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\snapshot\SnapshotConsumer.cpp" /Fo:"$outputDir\native_SnapshotConsumer.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\snapshot\SnapshotConsumer.cpp" /Fo:"$outputDir\native_SnapshotConsumer.obj"
 if errorlevel 1 goto :error
 echo Compiling telemetry/state/EntityTracker.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\state\EntityTracker.cpp" /Fo:"$outputDir\native_EntityTracker.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\EntityTracker.cpp" /Fo:"$outputDir\native_EntityTracker.obj"
 if errorlevel 1 goto :error
 echo Compiling telemetry/state/SnapshotChangeDetector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\state\SnapshotChangeDetector.cpp" /Fo:"$outputDir\native_SnapshotChangeDetector.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\SnapshotChangeDetector.cpp" /Fo:"$outputDir\native_SnapshotChangeDetector.obj"
 if errorlevel 1 goto :error
 echo Compiling CrashHandling.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /c "$root\src\native\crash\CrashHandling.cpp" /Fo:"$outputDir\native_CrashHandling.obj"
+cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$root\src\native\crash\CrashHandling.cpp" /Fo:"$outputDir\native_CrashHandling.obj"
 if errorlevel 1 goto :error
 echo Compiling Ultra Logger core sources...
 set UL_SRC=$projectRoot\src\core
@@ -335,83 +335,83 @@ set UL_TEST=$projectRoot\tests\core
 set UL_OBJ=$outputDir
 set UL_INC=/I"%UL_SRC%\events" /I"%UL_SRC%\eventbus" /I"%UL_SRC%\validation" /I"%UL_SRC%\collectors" /I"%UL_SRC%\security" /I"%UL_SRC%\integration" /I"%UL_SRC%\platform" /I"%UL_SRC%\platform\windows" /I"%UL_SRC%" /I"$projectRoot\src\native\kernel" $collectorSubInc
 for /r "%UL_SRC%" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /EHsc /w /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "%%f" /Fo:"%UL_OBJ%\%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "%%f" /Fo:"%UL_OBJ%\%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling Ultra Logger test files...
 for /r "%UL_TEST%" %%f in (*Tests.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /EHsc /w /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "%%f" /Fo:"%UL_OBJ%\%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "%%f" /Fo:"%UL_OBJ%\%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling scattered MonixApp sources...
 for /r "$root\src\native\app" %%f in (*.cpp) do (
   if not "%%~nxf"=="CliParser.cpp" (
-    cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+    cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
     if errorlevel 1 goto :error
   )
 )
 for /r "$root\src\native\platform\win32" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling logging sources (excluding broken telemetry refs)...
 for %%f in ("$root\src\native\logging\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 for %%f in ("$root\src\native\logging\sound\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 for %%f in ("$root\src\native\logging\notify\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 for %%f in ("$root\src\native\logging\history\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 for %%f in ("$root\src\native\logging\export\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling TelemetryThread root (StaticWndProc)...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\TelemetryThread.cpp" /Fo:"$outputDir\native_TelemetryThreadRoot.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\TelemetryThread.cpp" /Fo:"$outputDir\native_TelemetryThreadRoot.obj"
 if errorlevel 1 goto :error
 echo Compiling ui render files (all)...
 for /r "$root\src\native\ui\render" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling settings sources (excluding SettingDefs/SettingSerializer already compiled)...
 for /r "$root\src\native\settings" %%f in (*.cpp) do (
   if not "%%~nxf"=="SettingDefs.cpp" if not "%%~nxf"=="SettingSerializer.cpp" if not "%%~nxf"=="SettingsRegistry.cpp" if not "%%~nxf"=="SettingDefs2.cpp" (
-    cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+    cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
     if errorlevel 1 goto :error
   )
 )
-echo Compiling telemetry/runtime/TelemetryThread.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\telemetry\runtime\TelemetryThread.cpp" /Fo:"$outputDir\native_TelemetryThread.obj"
+echo Compiling telemetry/runtime/TelemetryThread.cpp (with /EHa so _set_se_translator works)...
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHa /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\runtime\TelemetryThread.cpp" /Fo:"$outputDir\native_TelemetryThread.obj"
 if errorlevel 1 goto :error
 echo Compiling ui sources...
 for %%f in ("$root\src\native\ui\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling scram sources...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "$root\src\native\scram\ScramEngine.cpp" /Fo:"$outputDir\native_ScramEngine.obj"
+cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\scram\ScramEngine.cpp" /Fo:"$outputDir\native_ScramEngine.obj"
 if errorlevel 1 goto :error
 for %%f in ("$root\src\native\scram\rules\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling updater sources...
 for %%f in ("$root\src\native\updater\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
+  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
   if errorlevel 1 goto :error
 )
 echo Compiling KernelSelfTest.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /w /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "$projectRoot\src\native\kernel\KernelSelfTest.cpp" /Fo:"%UL_OBJ%\KernelSelfTest.obj"
+cl.exe /MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "$projectRoot\src\native\kernel\KernelSelfTest.cpp" /Fo:"%UL_OBJ%\KernelSelfTest.obj"
 if errorlevel 1 goto :error
 echo Linking with static CRT...
 link.exe $linkArgsStr

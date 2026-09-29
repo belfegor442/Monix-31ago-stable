@@ -1,32 +1,58 @@
-# CSOP
+# Monix
 
-CSOP es un MVP de una plataforma de observabilidad para Windows con una sola ventana, telemetria pasiva y una superficie central con estetica CRT.
+Monitor de sistema nativo para Windows (Win32, C++20) con render retro-terminal
+(Vulkan/OpenGL + superficie CRT), telemetría multi-subsistema, diagnósticos de
+shader/runtime y análisis de riesgo **S.C.R.A.M.** (29 reglas).
 
-## Incluye
+Este directorio contiene el código de la aplicación, assets y el script de build.
 
-- Telemetria de CPU, RAM, disco, GPU y red del sistema.
-- Observacion de procesos con prioridad, estado, consumo y actividad de IO.
-- Registro unificado de eventos sintetizados y eventos recientes de Windows.
-- Paneles internos `LOG`, `TASKS`, `USAGE`, `NETWORK`, `S.C.R.A.M` y `SETTINGS`.
-- Motor de analisis pasivo basado en reglas para detectar anomalias y explicar el estado del sistema.
-- Superficie visual con shader CRT, scanlines, distorsion, glow, flicker, aberracion cromatica y persistencia.
+## Build
 
-## Arquitectura
+Desde la raíz del repositorio:
 
-- `src/main`: proceso principal de Electron, IPC y colectores Windows.
-- `src/renderer`: UI, charts y superficie CRT WebGL.
-- `SettingsStore`: persistencia local de configuracion en `userData`.
-- `TelemetryHub`: pipeline `Windows APIs -> log engine -> analysis engine -> renderer`.
-
-## Ejecucion
-
-```bash
-npm install
-npm start
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "Monix\Monix\build.ps1"
 ```
 
-## Limitaciones actuales
+Salida: `Monix/Monix/build/Monix.exe` (helper de temperatura `Monix.Hw.exe` en
+`build/`).
 
-- La observacion de conexiones por proceso esta implementada.
-- El ancho de banda exacto por proceso no lo expone Windows de forma trivial sin ETW/WFP o un driver adicional, por eso la tabla de red marca ese campo como no disponible.
-- El motor de IA es heuristico y local; no ejecuta acciones ni modifica el sistema.
+Requisitos: Visual Studio 2022 Build Tools (cl.exe x64, `/W4`, C++20), Windows
+SDK 10.0.26100. El build compila con **0 avisos**.
+
+## Tests
+
+```powershell
+& "Monix\Monix\build\Monix.exe" --test
+```
+
+- Core (colecciones + pipeline de eventos): **17/17**
+- Renderer (pipeline + runtime Vulkan): **19/21** — los 2 FAIL requieren
+  `slangc.exe` en PATH (ausente en este entorno; preexistente)
+
+## Layout
+
+| Path | Purpose |
+|------|---------|
+| `src/native` | App: MonixApp, UI, runtime de telemetría, scrm, updater |
+| `src/core` | Ultra Logger: colecciones, eventbus, validación, seguridad |
+| `tests/core` | Tests unitarios de core (suite `--test`) |
+| `Monix/Monix` | Fuentes de la app, assets y `build.ps1` |
+| `docs` | Arquitectura, auditorías, plan de refactor, convenciones |
+
+## Docs
+
+- `docs/ARCHITECTURE.md` — pipeline de datos, relay (`relay_enabled`),
+  detección de anomalías, trabajo futuro
+- `docs/refactor-plan.md` — plan histórico de split de main.cpp
+- `docs/naming-conventions.md` — reglas de nombres de archivos/directorios
+- `docs/BUG_AUDIT.md` — auditoría de 561 bugs (2026-09-18)
+- `docs/ERROR_AUDIT.md` — auditoría de errores de build (2026-09-17)
+
+## Configuración
+
+- `monix.ini` (raíz de la app, junto a `build/`): settings persistentes, p. ej.
+  `relay_enabled=true` habilita el relay WS `8421` + HTTP `8422` (off por
+  defecto; requiere reinicio).
+- Canal de updates: `update_server` en `monix.ini` apunta al ws-server de
+  actualización (default `https://127.0.0.1:8080`).

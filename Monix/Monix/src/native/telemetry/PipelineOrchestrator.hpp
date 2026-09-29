@@ -78,6 +78,8 @@ class PipelineOrchestrator {
     result.validated = true;
     result.validationIssues = static_cast<int>(validator_.Issues().size());
 
+    outScram = scramEngine.Evaluate(snap, prev);
+
     correlationEngine_.Observe(snap, prev, timestampMs * 1000000ULL);
     const auto& corrEvents = correlationEngine_.Events();
     result.hasCorrelation = !corrEvents.empty();

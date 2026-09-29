@@ -94,7 +94,7 @@ private:
       Issue("ramTotalBytes", ValidationLevel::Missing, "noRamInfo");
     }
     if (s.ramTotalBytes > 0 && s.ramUsedBytes > s.ramTotalBytes) {
-      Issue("ramUsedBytes", ValidationLevel::Invalid, "exceedsTotal", s.ramUsedBytes);
+      Issue("ramUsedBytes", ValidationLevel::Invalid, "exceedsTotal", static_cast<double>(s.ramUsedBytes));
     }
     if (s.commitLimitBytes > 0 && s.commitUsedBytes > s.commitLimitBytes) {
       Issue("commitUsedBytes", ValidationLevel::Suspicious, "exceedsCommitLimit");
@@ -157,7 +157,7 @@ private:
       Issue("dnsResolutionMs", ValidationLevel::Suspicious, "failedButPositive");
     }
     if (s.tcpResets > 1000) {
-      Issue("tcpResets", ValidationLevel::Suspicious, "highCount", s.tcpResets);
+      Issue("tcpResets", ValidationLevel::Suspicious, "highCount", static_cast<double>(s.tcpResets));
     }
   }
 
@@ -207,7 +207,7 @@ private:
         Issue("processCpuPct", ValidationLevel::Suspicious, "outOfRange", p.cpuPct);
       }
       if (p.ramBytes > s.ramTotalBytes && s.ramTotalBytes > 0) {
-        Issue("processRamBytes", ValidationLevel::Suspicious, "exceedsSystemTotal", p.ramBytes);
+        Issue("processRamBytes", ValidationLevel::Suspicious, "exceedsSystemTotal", static_cast<double>(p.ramBytes));
       }
     }
   }

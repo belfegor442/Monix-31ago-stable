@@ -326,7 +326,8 @@ inline void SaveConfigToFile(const std::filesystem::path& configFile, const Conf
         "show_dpi_panel","show_audio_multimedia_panel","show_performance_panel",
         "show_stability_panel","show_font_panel","show_notification_panel","show_export_panel",
         "show_intro_panel","show_authentication_panel","show_about_panel",
-        "border_image","log_buffer_size","log_max_file_bytes","user_id","font_face_index"
+        "border_image","log_buffer_size","log_max_file_bytes","user_id","font_face_index",
+        "relay_enabled"
       };
       bool isKnown = false;
       for (const auto* k : knownKeys) { if (key == k) { isKnown = true; break; } }

@@ -86,8 +86,76 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     LARGE_INTEGER freq, now;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&now);
-    monotonicNs = static_cast<std::uint64_t>(now.QuadPart) * 1000000000ULL /
+      monotonicNs = static_cast<std::uint64_t>(now.QuadPart) * 1000000000ULL /
       static_cast<std::uint64_t>(freq.QuadPart);
+  }
+
+  const auto pipelineResult = pipeline_.ProcessSnapshot(snapshot,
+    hadPrevious ? &previous : nullptr, scramEngine_, scramResult_,
+    monotonicNs / 1000000ULL, static_cast<int>(state_.session.sampleCount));
+  if (pipelineResult.validationIssues > 0 &&
+      health.GetRateLimiter(L"pipeline").Allow()) {
+    PushLog(L"PIPELINE", L"INFO",
+      L"validation issues=" + std::to_wstring(pipelineResult.validationIssues),
+      ColorRole::Kernel, L"pipeline", L"validate", L"event=pipeline_validation");
+  }
+
+  {
+    const monix::SystemSnapshot sysSnap = monix::SnapshotAdapter::FromLegacy(snapshot);
+    anomalyDetector_.RecordSnapshot(sysSnap);
+    anomalyDetector_.RecordBaseline(L"cpu.pct", sysSnap.cpu.pct);
+    anomalyDetector_.RecordBaseline(L"memory.usedPct", ComputeRamPct(snapshot));
+    if (snapshot.gpuPctValid == 1) {
+      anomalyDetector_.RecordBaseline(L"gpu.pct", sysSnap.gpu.pct);
+    }
+    if (sysSnap.gpu.tempC > 0.0) {
+      anomalyDetector_.RecordBaseline(L"gpu.tempC", sysSnap.gpu.tempC);
+    }
+    if (sysSnap.thermal.cpuCoreTempC > 0.0) {
+      anomalyDetector_.RecordBaseline(L"thermal.cpuCoreTempC", sysSnap.thermal.cpuCoreTempC);
+    }
+    if (sysSnap.network.latencyMs >= 0) {
+      anomalyDetector_.RecordBaseline(L"network.latencyMs",
+        static_cast<double>(sysSnap.network.latencyMs));
+    }
+    if (sysSnap.network.pingRttMs >= 0) {
+      anomalyDetector_.RecordBaseline(L"network.pingRttMs",
+        static_cast<double>(sysSnap.network.pingRttMs));
+    }
+    anomalyDetector_.RecordBaseline(L"storage.readBytesPerSec",
+      static_cast<double>(sysSnap.storage.readBytesPerSec));
+    anomalyDetector_.RecordBaseline(L"storage.writeBytesPerSec",
+      static_cast<double>(sysSnap.storage.writeBytesPerSec));
+    anomalyDetector_.RecordBaseline(L"processes.count",
+      static_cast<double>(sysSnap.processes.count));
+
+    if (lastAnomalyNs_.size() > 256) {
+      lastAnomalyNs_.clear();
+    }
+    for (const auto& anomaly : anomalyDetector_.Detect(sysSnap, monotonicNs)) {
+      std::wstring dedupeKey = anomaly.metricName + L"|" + anomaly.anomalyType;
+      if (anomaly.processId > 0) {
+        dedupeKey += L"|" + std::to_wstring(anomaly.processId);
+      }
+      const auto seenIt = lastAnomalyNs_.find(dedupeKey);
+      if (seenIt != lastAnomalyNs_.end() &&
+          (monotonicNs - seenIt->second) < 5000000000ULL) {
+        continue;
+      }
+      lastAnomalyNs_[dedupeKey] = monotonicNs;
+      monix::SystemEvent event;
+      event.timestampNs = monotonicNs;
+      event.category = monix::EventCategory::Diagnostic;
+      event.severity = anomaly.severity;
+      event.type = L"Anomaly";
+      event.description = anomaly.description;
+      event.subsystem = L"anomaly";
+      event.processId = anomaly.processId;
+      event.processName = anomaly.processName;
+      event.correlationId = anomaly.correlationId;
+      event.metadata = L"metric=" + anomaly.metricName + L" type=" + anomaly.anomalyType;
+      eventBus_.Emit(std::move(event));
+    }
   }
 
   auto& cpuSrc = health.GetSource(L"cpu");
@@ -148,6 +216,19 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
   health.CheckStaleness(monotonicNs);
   health.ResetAllTick();
 
+  static constexpr const wchar_t* kHealthSourceNames[] = {
+    L"cpu", L"ram", L"gpu", L"network", L"disk", L"thermal", L"process"};
+  for (const wchar_t* sourceName : kHealthSourceNames) {
+    const CollectorState currentState = health.GetSource(sourceName).state;
+    const auto previousStateIt = lastCollectorStates_.find(sourceName);
+    if (previousStateIt != lastCollectorStates_.end() &&
+        previousStateIt->second != currentState) {
+      telemetryBridge_.OnCollectorStateChange(sourceName,
+        CollectorStateName(currentState), monotonicNs);
+    }
+    lastCollectorStates_[sourceName] = currentState;
+  }
+
   if (!state_.session.initialized) {
     PushLog(L"SYSTEM", L"SUCCESS", L"Collector synchronized with native render surface.", ColorRole::Success);
     PushLog(L"KERNEL", L"INFO", L"Kernel counters and thermal matrix are online.", ColorRole::Kernel);
@@ -169,6 +250,7 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
   // --- Process lifecycle: only detect AFTER first snapshot ---
   ChangeSet processChanges;
   state_.processDetector.Detect(snapshot, hadPrevious ? &previous : nullptr, state_.session.sampleCount, processChanges);
+  telemetryBridge_.OnChangeSet(processChanges, monotonicNs);
   if (hadPrevious) {
     for (const auto& evt : processChanges.events) {
       if (evt.kind == ChangeEvent::Kind::Created) {
@@ -300,6 +382,9 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
       PushLog(L"SCRAM", sevText, msg, color, L"scram", L"risk",
         corrMeta + L"event=scram_risk_report",
         rawSeverity >= 2 ? EventType::Anomaly : EventType::Warning);
+      telemetryBridge_.OnScramFinding(msg, corrMeta + sevText,
+        static_cast<int>(effectiveRisk + 0.5), monotonicNs);
+      pipeline_.RecordScramEvent(scramResult_, monotonicNs / 1000000ULL);
     }
 
     // Resource spike: window-over-window comparison

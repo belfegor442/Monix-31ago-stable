@@ -265,6 +265,9 @@ std::wstring RegistrySettingValueText(SettingId id, const Config& config) {
         return names[static_cast<int>(config.processPriority)];
       return L"UNKNOWN";
     }
+    case SettingId::RelayEnabled: {
+      return config.relayEnabled ? L"YES" : L"NO";
+    }
     default: break;
   }
   return L"";
@@ -556,6 +559,10 @@ bool RegistrySaveSetting(SettingId id, const Config& config, std::ostream& outpu
     }
     case SettingId::ProcessPriority: {
       output << "process_priority=" << static_cast<int>(config.processPriority) << "\n";
+      return true;
+    }
+    case SettingId::RelayEnabled: {
+      output << "relay_enabled=" << (config.relayEnabled ? "true" : "false") << "\n";
       return true;
     }
     default: break;
@@ -921,6 +928,11 @@ bool RegistryLoadSetting(const std::string& key, const std::string& value, Confi
         case SettingId::ProcessPriority: {
           int v;
           if (TryParseInt(value, v)) { config.processPriority = std::clamp(v, 0, 2); return true; }
+          return false;
+        }
+        case SettingId::RelayEnabled: {
+          bool b;
+          if (TryParseBool(value, b)) { config.relayEnabled = b; return true; }
           return false;
         }
         default: break;

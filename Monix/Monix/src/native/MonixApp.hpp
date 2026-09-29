@@ -48,6 +48,10 @@
 #include "telemetry/Snapshot.hpp"
 #include "telemetry/Collectors.hpp"
 #include "telemetry/TelemetryBaselines.hpp"
+#include "telemetry/TelemetryBridge.hpp"
+#include "telemetry/PipelineOrchestrator.hpp"
+#include "core/anomaly/AnomalyDetector.hpp"
+#include "core/snapshot/SnapshotAdapter.hpp"
 #include "app/bootstrap/AppConstants.hpp"
 
 using monix::Tab;
@@ -369,4 +373,11 @@ private:
   std::unique_ptr<monix::NotificationQueue> notifQueue_;
   mutable std::recursive_mutex stateMutex_;
   AppState state_;
+  monix::EventBus eventBus_;
+  monix::TelemetryBridge telemetryBridge_{eventBus_};
+  std::map<std::wstring, monix::CollectorState> lastCollectorStates_;
+  monix::telemetry::PipelineOrchestrator pipeline_;
+  monix::ScramResult scramResult_;
+  monix::AnomalyDetector anomalyDetector_;
+  std::map<std::wstring, std::uint64_t> lastAnomalyNs_;
 };

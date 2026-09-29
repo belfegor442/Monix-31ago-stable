@@ -196,7 +196,6 @@ class WebSocketServer {
       int n = recv(fd, reinterpret_cast<char*>(header), 2, 0);
       if (n <= 0) break;
 
-      bool fin = (header[0] & 0x80) != 0;
       uint8_t opcode = header[0] & 0x0F;
       bool masked = (header[1] & 0x80) != 0;
       uint64_t payloadLen = header[1] & 0x7F;
@@ -326,7 +325,7 @@ class WebSocketServer {
 
   static std::string EncodeTextFrame(const std::string& payload) {
     std::string frame;
-    frame.push_back(0x81);
+    frame.push_back(static_cast<char>(0x81));
     EncodePayloadLength(frame, payload.size());
     frame.append(payload);
     return frame;
@@ -334,7 +333,7 @@ class WebSocketServer {
 
   static std::string EncodeBinaryFrame(const uint8_t* data, size_t len) {
     std::string frame;
-    frame.push_back(0x82);
+    frame.push_back(static_cast<char>(0x82));
     EncodePayloadLength(frame, len);
     frame.append(reinterpret_cast<const char*>(data), len);
     return frame;

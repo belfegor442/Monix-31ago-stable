@@ -525,6 +525,13 @@ const std::array<SettingDef, kSettingCount>& BuildRegistry() {
         SettingType::Enum,
         0.0, 2.0, 1.0, 0, nullptr, 3, kProcessPriorityNames
       },
+      {
+        SettingId::RelayEnabled,
+        L"Telemetry Relay",
+        "relay_enabled",
+        SettingType::Bool,
+        0, 0, 0, 0, nullptr, 0, nullptr
+      },
   }};
   return s_registry;
 }

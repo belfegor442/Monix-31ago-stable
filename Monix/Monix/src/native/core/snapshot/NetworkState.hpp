@@ -10,14 +10,9 @@
 #include <string>
 #include <vector>
 
-namespace monix {
+#include "../../telemetry/Snapshot.hpp"
 
-struct NetworkFlow {
-  std::wstring name;
-  int activeConnections = 0;
-  std::wstring remote;
-  std::wstring state;
-};
+namespace monix {
 
 struct NetworkState {
   uint64_t upBytesPerSec = 0;

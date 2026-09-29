@@ -33,7 +33,7 @@ struct SettingDef {
   const wchar_t* const* enumNames;
 };
 
-constexpr size_t kSettingCount = 71;
+constexpr size_t kSettingCount = 72;
 const std::array<SettingDef, kSettingCount>& GetSettingsRegistry();
 const SettingDef* FindSettingDef(SettingId id);
 

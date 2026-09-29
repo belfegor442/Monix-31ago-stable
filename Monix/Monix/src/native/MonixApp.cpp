@@ -112,6 +112,42 @@ MonixApp::MonixApp() : paths_(ResolveAppPaths()) {
   logManager_->SetOnSound([this]() {
     soundPlayer_->PlayLogSound();
   });
+
+  eventBus_.SubscribeAll([this](const monix::SystemEvent& e) {
+    if (e.type == L"ProcessStarted" || e.type == L"ProcessStopped" ||
+        e.type == L"ScramFindingEmitted" || e.type == L"SnapshotCollected") {
+      return;
+    }
+    ColorRole color = ColorRole::Success;
+    EventType eventType = EventType::StateChange;
+    switch (e.severity) {
+      case EventSeverity::Critical:
+        color = ColorRole::Fatal;
+        eventType = EventType::Error;
+        break;
+      case EventSeverity::High:
+        color = ColorRole::Error;
+        eventType = EventType::Error;
+        break;
+      case EventSeverity::Medium:
+        color = ColorRole::Warning;
+        eventType = EventType::Warning;
+        break;
+      case EventSeverity::Low:
+        color = ColorRole::Kernel;
+        break;
+      case EventSeverity::Info:
+        color = ColorRole::Success;
+        break;
+    }
+    std::wstring metadata = L"event=" + e.type;
+    if (!e.correlationId.empty()) {
+      metadata = L"corr=" + e.correlationId + L" " + metadata;
+    }
+    PushLog(EventCategoryName(e.category), EventSeverityName(e.severity),
+      e.description, color, e.subsystem.empty() ? L"core" : e.subsystem,
+      L"monix", metadata, eventType);
+  });
   notifQueue_->onAlertSound = [this](int level) {
     soundPlayer_->PlayAlertSound(level);
   };
@@ -142,6 +178,7 @@ MonixApp::MonixApp() : paths_(ResolveAppPaths()) {
 
 MonixApp::~MonixApp() {
   StopTelemetry();
+  pipeline_.StopRelay();
   FlushLogQueues(true);
 
   if (gdiRenderer_) {
@@ -251,6 +288,24 @@ int MonixApp::Run(HINSTANCE instance, int showCommand) {
       PushLog(L"OPENGL", L"INFO", openGl_.status, ColorRole::Primary, L"opengl", L"postprocess", L"ready=true");
     } else {
       PushLog(L"OPENGL", L"WARNING", L"Window OpenGL context is not available yet. Falling back to raw GDI.", ColorRole::Warning, L"opengl", L"bootstrap", L"ready=false");
+    }
+  }
+
+  {
+    bool relayEnabled = false;
+    {
+      std::shared_lock<std::shared_mutex> lock(configMutex_);
+      relayEnabled = config_.relayEnabled;
+    }
+    if (relayEnabled) {
+      pipeline_.InitializeRelay(monix::WsConfig{8421});
+      const bool relayOk = pipeline_.StartRelay();
+      PushLog(L"RELAY", relayOk ? L"SUCCESS" : L"ERROR",
+        relayOk
+          ? L"Telemetry relay online: ws://127.0.0.1:8421 http://127.0.0.1:8422"
+          : L"Telemetry relay failed to bind port 8421.",
+        relayOk ? ColorRole::Success : ColorRole::Error,
+        L"relay", L"startup", L"event=relay_start");
     }
   }
 

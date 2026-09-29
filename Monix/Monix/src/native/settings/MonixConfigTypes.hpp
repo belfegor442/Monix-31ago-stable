@@ -91,7 +91,8 @@ enum class SettingId {
   ThemeMode,
   FrameTargetFps,
   VSyncEnabled,
-  ProcessPriority
+  ProcessPriority,
+  RelayEnabled
 };
 
 struct SettingMutation {
@@ -189,6 +190,7 @@ struct Config {
   int frameTargetFps = 0;
   bool vSyncEnabled = true;
   int processPriority = 0;
+  bool relayEnabled = false;
   std::wstring updateServer = L"https://127.0.0.1:8080";
 };
 

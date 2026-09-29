@@ -77,7 +77,7 @@ public:
     return (it != baselines_.end()) ? it->second : BaselineEntry{};
   }
 
-  std::vector<AnomalyResult> Detect(const SystemSnapshot& current, uint64_t timestampNs) {
+  std::vector<AnomalyResult> Detect(const SystemSnapshot&, uint64_t timestampNs) {
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<AnomalyResult> anomalies;
 
@@ -105,7 +105,7 @@ private:
     if (snapshots_.empty()) return;
     const auto& snap = snapshots_.back();
 
-    auto check = [&](const std::wstring& name, double value, double warn, double crit) {
+    auto check = [&](const std::wstring& name, double value, double, double) {
       auto it = baselines_.find(name);
       if (it == baselines_.end()) return;
       const auto& b = it->second;

@@ -350,12 +350,12 @@ COLORREF ResolveColor(ColorRole role) {
       RGB(0, 255, 255),   // CYAN
   };
   static const COLORREF kAccents[] = {
-      RGB(28, 84, 42),
-      RGB(12, 56, 84),
-      RGB(84, 24, 20),
-      RGB(64, 28, 84),
-      RGB(84, 60, 0),
-      RGB(0, 84, 84),
+      RGB(37, 111, 56),
+      RGB(22, 102, 154),
+      RGB(178, 51, 42),
+      RGB(138, 60, 182),
+      RGB(128, 91, 0),
+      RGB(0, 109, 109),
   };
   static const COLORREF kDims[] = {
       RGB(118, 148, 118),
@@ -368,54 +368,25 @@ COLORREF ResolveColor(ColorRole role) {
   const int idx = std::clamp(g_accentColorPreset, 0, 5);
 
   switch (role) {
-    case ColorRole::Black: return RGB(5, 5, 5);
     case ColorRole::Primary: return kPrimaries[idx];
     case ColorRole::Success: return RGB(92, 248, 144);
     case ColorRole::Warning: return RGB(255, 176, 0);
     case ColorRole::Error: return RGB(255, 92, 74);
     case ColorRole::Network: return RGB(79, 213, 255);
-    case ColorRole::Scram: return RGB(244, 234, 200);
+    case ColorRole::Scram: return RGB(255, 105, 180);
     case ColorRole::Kernel: return RGB(255, 176, 0);
     case ColorRole::Dim: return kDims[idx];
     case ColorRole::Accent: return kAccents[idx];
-    case ColorRole::Inverse: return RGB(8, 12, 8);
-    case ColorRole::Idle: return RGB(34, 40, 34);
-    case ColorRole::Engine: return RGB(79, 213, 255);
-    case ColorRole::Security: return RGB(220, 198, 146);
-    case ColorRole::HealthScore: return RGB(154, 255, 120);
+    case ColorRole::Engine: return RGB(177, 140, 255);
+    case ColorRole::Security: return RGB(199, 205, 214);
     case ColorRole::Storage: return RGB(214, 188, 140);
     case ColorRole::CriticalScram: return RGB(255, 196, 116);
     case ColorRole::UserInput: return RGB(182, 232, 255);
-    case ColorRole::Fatal: return RGB(132, 34, 24);
-    case ColorRole::Thermal: return RGB(255, 176, 0);
+    case ColorRole::Fatal: return RGB(255, 48, 44);
+    case ColorRole::Thermal: return RGB(255, 106, 0);
     case ColorRole::White:
     default:
       return RGB(244, 236, 216);
-  }
-}
-
-COLORREF ResolveGlowColor(ColorRole role) {
-  switch (role) {
-    case ColorRole::Warning: return RGB(72, 44, 0);
-    case ColorRole::Error: return RGB(74, 16, 12);
-    case ColorRole::Network: return RGB(8, 34, 44);
-    case ColorRole::Scram: return RGB(42, 34, 18);
-    case ColorRole::Kernel: return RGB(62, 34, 0);
-    case ColorRole::Dim: return RGB(12, 28, 14);
-    case ColorRole::Idle: return RGB(10, 10, 10);
-    case ColorRole::Engine: return RGB(8, 34, 44);
-    case ColorRole::Security: return RGB(34, 28, 18);
-    case ColorRole::HealthScore: return RGB(18, 42, 18);
-    case ColorRole::Storage: return RGB(38, 30, 18);
-    case ColorRole::CriticalScram: return RGB(64, 42, 12);
-    case ColorRole::UserInput: return RGB(10, 34, 44);
-    case ColorRole::Fatal: return RGB(38, 8, 6);
-    case ColorRole::Thermal: return RGB(62, 34, 0);
-    case ColorRole::Success:
-    case ColorRole::Primary:
-    case ColorRole::White:
-    default:
-      return RGB(8, 34, 14);
   }
 }
 

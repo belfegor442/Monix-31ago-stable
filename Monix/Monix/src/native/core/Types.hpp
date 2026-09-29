@@ -15,7 +15,6 @@ enum class Tab {
 };
 
 enum class ColorRole {
-  Black,
   Primary,
   White,
   Success,
@@ -26,11 +25,8 @@ enum class ColorRole {
   Kernel,
   Dim,
   Accent,
-  Inverse,
-  Idle,
   Engine,
   Security,
-  HealthScore,
   Storage,
   CriticalScram,
   UserInput,
@@ -62,7 +58,6 @@ struct LogToolbarRect {
 };
 
 COLORREF ResolveColor(ColorRole role);
-COLORREF ResolveGlowColor(ColorRole role);
 void SetAccentColorPreset(int preset);
 void FillSolid(HDC dc, const RECT& rect, COLORREF color);
 void DrawRectOutline(HDC dc, const RECT& rect, COLORREF color);

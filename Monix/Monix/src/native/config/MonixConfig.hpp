@@ -293,6 +293,7 @@ inline Config LoadConfigFromFile(const std::filesystem::path& configFile) {
 
 inline void SaveConfigToFile(const std::filesystem::path& configFile, const Config& cfg) {
   std::vector<std::pair<std::string, std::string>> preservedExtras;
+  const auto& registry = GetSettingsRegistry();
   if (std::filesystem::exists(configFile)) {
     std::ifstream input(configFile);
     std::string line;
@@ -307,30 +308,19 @@ inline void SaveConfigToFile(const std::filesystem::path& configFile, const Conf
         s = s.substr(start);
       };
       trim(key);
-      static const char* knownKeys[] = {
-        "theme_mode","language","show_fps","vsync","crt_postprocess","crt_intensity",
-        "log_level","always_on_top","minimize_to_tray","start_with_windows",
-        "start_maximized","save_window_position","border","font_scale","window_opacity",
-        "process_priority","sound_enabled","log_milliseconds","telemetry_interval_ms",
-        "snapshot_interval_ms","log_flush_interval_ms","log_retention_days",
-        "log_plain_enabled","log_json_enabled","show_network_panel","show_ai_panel",
-        "show_scram_panel","show_kernel_panel","show_gpu_panel","show_memory_panel",
-        "show_disk_panel","show_display_panel","show_audio_panel","show_process_panel",
-        "show_security_panel","show_script_panel","show_device_panel","show_storage_panel",
-        "show_session_panel","show_registry_panel","show_reliability_panel",
-        "show_filesystem_panel","show_health_panel","show_power_panel","show_thermal_panel",
-        "show_driver_panel","show_sensor_panel","show_service_panel","show_forensic_panel",
-        "show_integrity_panel","show_quarantine_panel","show_validation_panel",
-        "show_sandbox_panel","show_source_panel","show_event_bus_panel","show_rule_engine_panel",
-        "show_threshold_panel","show_pattern_panel","show_anomaly_panel","show_baseline_panel",
-        "show_dpi_panel","show_audio_multimedia_panel","show_performance_panel",
-        "show_stability_panel","show_font_panel","show_notification_panel","show_export_panel",
-        "show_intro_panel","show_authentication_panel","show_about_panel",
-        "border_image","log_buffer_size","log_max_file_bytes","user_id","font_face_index",
-        "relay_enabled"
-      };
       bool isKnown = false;
-      for (const auto* k : knownKeys) { if (key == k) { isKnown = true; break; } }
+      for (const auto& def : registry) {
+        if (key == def.configKey) {
+          isKnown = true;
+          break;
+        }
+      }
+      // These keys are serialized outside the settings registry.
+      if (key == "border_image" || key == "log_buffer_size" ||
+          key == "log_max_file_bytes" || key == "user_id") {
+        isKnown = true;
+      }
+
       if (!isKnown) {
         std::string val = line.substr(eq + 1);
         trim(val);
@@ -345,7 +335,6 @@ inline void SaveConfigToFile(const std::filesystem::path& configFile, const Conf
   output << "; Monix runtime configuration\n";
   output << "; Settings can be edited live from the Settings tab or reloaded with F5.\n\n";
 
-  const auto& registry = GetSettingsRegistry();
   for (const auto& def : registry) {
     RegistrySaveSetting(def.id, cfg, output);
   }

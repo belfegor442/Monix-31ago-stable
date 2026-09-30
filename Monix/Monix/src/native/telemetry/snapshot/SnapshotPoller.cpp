@@ -45,7 +45,17 @@ Snapshot MonixApp::PollNativeSnapshot() {
     QueryPerformanceCounter(&qpcNow);
     snapshot.collectedAtMonotonicNs = static_cast<std::uint64_t>(qpcNow.QuadPart) * 1000000000ULL /
       static_cast<std::uint64_t>(freq.QuadPart);
-    snapshot.collectedAtWallMs = GetTickCount64();
+    FILETIME wallTime{};
+    GetSystemTimeAsFileTime(&wallTime);
+    ULARGE_INTEGER wallTime100ns{};
+    wallTime100ns.LowPart = wallTime.dwLowDateTime;
+    wallTime100ns.HighPart = wallTime.dwHighDateTime;
+    // Snapshot::collectedAtWallMs is a Unix-epoch wall-clock timestamp.
+    // GetTickCount64() is system uptime and must not be stored in this field.
+    constexpr std::uint64_t kWindowsToUnixEpoch100ns = 116444736000000000ULL;
+    snapshot.collectedAtWallMs = wallTime100ns.QuadPart >= kWindowsToUnixEpoch100ns
+      ? (wallTime100ns.QuadPart - kWindowsToUnixEpoch100ns) / 10000ULL
+      : 0ULL;
   }
   g_phase = "POLL:SNAP_CREATED";
   internal::HeapOk("SNAP_CREATED");

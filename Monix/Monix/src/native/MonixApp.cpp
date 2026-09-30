@@ -222,6 +222,28 @@ void MonixApp::LoadConfig(bool logEvent) {
     monix::SetAccentColorPreset(config_.accentColorPreset);
   }
 
+  // Apply settings that have live runtime setters. LoadConfig() also runs during
+  // construction, so each subsystem is updated only after it exists.
+  if (logManager_) {
+    logManager_->SetMinLevel(config_.logLevel);
+    logManager_->SetDeduplicate(config_.logDeduplicate);
+    logManager_->SetLogMilliseconds(config_.logMilliseconds);
+  }
+  if (notifQueue_) {
+    notifQueue_->Reconfigure(monix::NotificationQueueConfig{
+      config_.notificationsEnabled,
+      config_.notificationDurationMs,
+      config_.notificationMaxStack
+    });
+  }
+  if (soundPlayer_) {
+    soundPlayer_->SetEnabled(config_.soundEnabled);
+    soundPlayer_->SetLoggedIn(state_.loggedIn);
+  }
+  if (hwnd_) {
+    SetFrameTimer();
+  }
+
   std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   state_.intro.active = false;
 
@@ -325,8 +347,13 @@ void MonixApp::SetFrameTimer() {
   if (!hwnd_) {
     return;
   }
+  int intervalMs = 33;
+  {
+    std::shared_lock<std::shared_mutex> lock(configMutex_);
+    intervalMs = config_.frameIntervalMs;
+  }
   KillTimer(hwnd_, kFrameTimerId);
-  SetTimer(hwnd_, kFrameTimerId, config_.frameIntervalMs, nullptr);
+  SetTimer(hwnd_, kFrameTimerId, intervalMs, nullptr);
 }
 
 void MonixApp::TransitionToLoggedIn() {

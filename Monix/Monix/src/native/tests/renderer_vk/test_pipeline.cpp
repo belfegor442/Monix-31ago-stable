@@ -1,5 +1,7 @@
 #include "test_runner.hpp"
 
+#include "../../core/anomaly/AnomalyDetector.hpp"
+
 #include "../../renderer_vk/preset/SlangPresetParser.hpp"
 #include "../../renderer_vk/preset/AliasResolver.hpp"
 #include "../../renderer_vk/graph/RenderGraphBuilder.hpp"
@@ -645,6 +647,48 @@ static bool test_megadrive_graph() {
     return true;
 }
 
+static bool test_anomaly_warning_threshold_without_baseline() {
+    std::string testName = "test_anomaly_warning_threshold_without_baseline";
+    monix::AnomalyDetector detector;
+    monix::SystemSnapshot snapshot{};
+    snapshot.cpu.pct = 85.0;
+    detector.RecordSnapshot(snapshot);
+
+    const auto anomalies = detector.Detect(snapshot, 1234);
+    bool found = false;
+    for (const auto& anomaly : anomalies) {
+        if (anomaly.metricName == L"cpu.pct" &&
+            anomaly.severity == monix::EventSeverity::High &&
+            anomaly.anomalyType == L"threshold") {
+            found = true;
+            break;
+        }
+    }
+    TEST_ASSERT(found, "CPU warning threshold should fire without a warmed baseline");
+    return true;
+}
+
+static bool test_anomaly_critical_threshold_without_baseline() {
+    std::string testName = "test_anomaly_critical_threshold_without_baseline";
+    monix::AnomalyDetector detector;
+    monix::SystemSnapshot snapshot{};
+    snapshot.cpu.pct = 96.0;
+    detector.RecordSnapshot(snapshot);
+
+    const auto anomalies = detector.Detect(snapshot, 5678);
+    bool found = false;
+    for (const auto& anomaly : anomalies) {
+        if (anomaly.metricName == L"cpu.pct" &&
+            anomaly.severity == monix::EventSeverity::Critical &&
+            anomaly.anomalyType == L"threshold") {
+            found = true;
+            break;
+        }
+    }
+    TEST_ASSERT(found, "CPU critical threshold should fire without a warmed baseline");
+    return true;
+}
+
 void runCompilationPipelineTests() {
     fprintf(stdout, "\n=== Compilation Pipeline Tests ===\n");
     fflush(stdout);
@@ -665,6 +709,8 @@ void runCompilationPipelineTests() {
     RUN_VKTEST(test_reference_parse);
     RUN_VKTEST(test_cycle_detection);
     RUN_VKTEST(test_resize_graph);
+    RUN_VKTEST(test_anomaly_warning_threshold_without_baseline);
+    RUN_VKTEST(test_anomaly_critical_threshold_without_baseline);
     monix::tests::printSummary();
 }
 

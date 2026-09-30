@@ -20,6 +20,7 @@ class NotificationQueue {
   explicit NotificationQueue(const NotificationQueueConfig& config);
 
   void Queue(const LogEntry& entry);
+  void Reconfigure(const NotificationQueueConfig& config);
   void Tick();  // Remove expired notifications
   void Clear();
 

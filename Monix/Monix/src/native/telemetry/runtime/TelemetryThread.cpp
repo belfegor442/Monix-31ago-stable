@@ -38,7 +38,13 @@ void MonixApp::StopTelemetry() {
         WriteFile(h, msg, sizeof(msg) - 1, &written, nullptr);
         CloseHandle(h);
       }
-      for (int i = 0; i < 20 && WaitForSingleObject(telemetryHandle_, 500) == WAIT_TIMEOUT; ++i) {}
+        for (int i = 0; i < 20 && WaitForSingleObject(telemetryHandle_, 500) == WAIT_TIMEOUT; ++i) {}
+      // Never destroy MonixApp while the telemetry thread may still be executing.
+      // The collectors access MonixApp state, so closing the handle after the grace
+      // period without waiting for termination would permit a use-after-free.
+      if (WaitForSingleObject(telemetryHandle_, 0) == WAIT_TIMEOUT) {
+        WaitForSingleObject(telemetryHandle_, INFINITE);
+      }
     }
     CloseHandle(telemetryHandle_);
     telemetryHandle_ = nullptr;

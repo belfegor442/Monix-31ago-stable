@@ -690,6 +690,7 @@ static bool test_anomaly_critical_threshold_without_baseline() {
 }
 
 void runCompilationPipelineTests() {
+    monix::tests::clearResults();
     fprintf(stdout, "\n=== Compilation Pipeline Tests ===\n");
     fflush(stdout);
     RUN_VKTEST(test_2pass_parse);

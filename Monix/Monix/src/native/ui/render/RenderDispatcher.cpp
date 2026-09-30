@@ -10,8 +10,11 @@
 #include "ui/render/panels/settings/RenderSettings.hpp"
 
 void MonixApp::Render(HDC dc, const RECT& clientRect) {
-  // H1 FIX: Copy state snapshot under lock, then render without holding the lock.
-  // This prevents blocking the telemetry thread during the entire frame.
+  // Rendering panels retain pointers into AppState. Keeping the lock for the
+  // complete frame prevents those pointers from racing with telemetry updates.
+  // The previous implementation only locked while copying four top-level fields,
+  // then rendered directly from live state.
+  std::lock_guard<std::recursive_mutex> stateLock(stateMutex_);
   struct RenderState {
     bool loggedIn = false;
     bool introActive = false;
@@ -19,13 +22,10 @@ void MonixApp::Render(HDC dc, const RECT& clientRect) {
     bool taskMenuVisible = false;
   };
   RenderState rs;
-  {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    rs.loggedIn = state_.loggedIn;
-    rs.introActive = state_.intro.active;
-    rs.activeTab = state_.activeTab;
-    rs.taskMenuVisible = state_.taskMenu.visible;
-  }
+  rs.loggedIn = state_.loggedIn;
+  rs.introActive = state_.intro.active;
+  rs.activeTab = state_.activeTab;
+  rs.taskMenuVisible = state_.taskMenu.visible;
 
   DrawBackground(dc, clientRect);
 

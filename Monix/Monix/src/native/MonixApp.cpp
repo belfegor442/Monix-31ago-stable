@@ -224,21 +224,32 @@ void MonixApp::LoadConfig(bool logEvent) {
 
   // Apply settings that have live runtime setters. LoadConfig() also runs during
   // construction, so each subsystem is updated only after it exists.
+  Config runtimeConfig;
+  {
+    std::shared_lock<std::shared_mutex> lock(configMutex_);
+    runtimeConfig = config_;
+  }
+  bool loggedIn = false;
+  {
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+    loggedIn = state_.loggedIn;
+  }
+
   if (logManager_) {
-    logManager_->SetMinLevel(config_.logLevel);
-    logManager_->SetDeduplicate(config_.logDeduplicate);
-    logManager_->SetLogMilliseconds(config_.logMilliseconds);
+    logManager_->SetMinLevel(runtimeConfig.logLevel);
+    logManager_->SetDeduplicate(runtimeConfig.logDeduplicate);
+    logManager_->SetLogMilliseconds(runtimeConfig.logMilliseconds);
   }
   if (notifQueue_) {
     notifQueue_->Reconfigure(monix::NotificationQueueConfig{
-      config_.notificationsEnabled,
-      config_.notificationDurationMs,
-      config_.notificationMaxStack
+      runtimeConfig.notificationsEnabled,
+      runtimeConfig.notificationDurationMs,
+      runtimeConfig.notificationMaxStack
     });
   }
   if (soundPlayer_) {
-    soundPlayer_->SetEnabled(config_.soundEnabled);
-    soundPlayer_->SetLoggedIn(state_.loggedIn);
+    soundPlayer_->SetEnabled(runtimeConfig.soundEnabled);
+    soundPlayer_->SetLoggedIn(loggedIn);
   }
   if (hwnd_) {
     SetFrameTimer();

@@ -169,7 +169,7 @@ foreach ($f in $nativeCpps) {
   $linkArgsStr += " `"$nativeObj`""
 }
 # Also add explicitly compiled files
-$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker","native_SnapshotChangeDetector","native_CorrelationEngine","native_StateStore")
+$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker")
 foreach ($name in $extraObjFiles) {
   $linkArgsStr += " `"$outputDir\$name.obj`""
 }
@@ -322,15 +322,6 @@ cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOM
 if errorlevel 1 goto :error
 echo Compiling telemetry/state/EntityTracker.cpp...
 cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\EntityTracker.cpp" /Fo:"$outputDir\native_EntityTracker.obj"
-if errorlevel 1 goto :error
-echo Compiling telemetry/state/SnapshotChangeDetector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\SnapshotChangeDetector.cpp" /Fo:"$outputDir\native_SnapshotChangeDetector.obj"
-if errorlevel 1 goto :error
-echo Compiling telemetry/correlation/CorrelationEngine.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\correlation\CorrelationEngine.cpp" /Fo:"$outputDir\native_CorrelationEngine.obj"
-if errorlevel 1 goto :error
-echo Compiling telemetry/state/StateStore.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\StateStore.cpp" /Fo:"$outputDir\native_StateStore.obj"
 if errorlevel 1 goto :error
 echo Compiling CrashHandling.cpp...
 cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$root\src\native\crash\CrashHandling.cpp" /Fo:"$outputDir\native_CrashHandling.obj"

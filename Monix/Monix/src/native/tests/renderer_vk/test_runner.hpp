@@ -24,6 +24,10 @@ inline std::vector<TestResult>& allResults() {
     return results;
 }
 
+inline void clearResults() {
+    allResults().clear();
+}
+
 inline void reportResult(const std::string& name, bool passed, const std::string& error = "") {
     allResults().push_back({name, passed, error});
     if (passed) {

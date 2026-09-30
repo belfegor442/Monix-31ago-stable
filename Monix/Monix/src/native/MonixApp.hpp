@@ -173,7 +173,9 @@ class MonixApp {
   void StopTelemetry();
 public:
   void TelemetryLoop();
-  const Config& GetConfig() const {
+  // Return a snapshot of the configuration. Returning a reference after releasing
+  // configMutex_ creates a data race with live configuration reloads/mutations.
+  Config GetConfig() const {
     std::shared_lock<std::shared_mutex> lock(configMutex_);
     return config_;
   }

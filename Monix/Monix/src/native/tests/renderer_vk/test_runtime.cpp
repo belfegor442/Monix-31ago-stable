@@ -670,6 +670,7 @@ static bool test_two_pass_pixels(VulkanRenderer& vk, const fs::path& rootDir) {
 // Test runner
 // ============================================================================
 int runVulkanRuntimeTests(HINSTANCE instance) {
+    monix::tests::clearResults();
     fprintf(stdout, "\n=== Vulkan Runtime Tests ===\n");
     fflush(stdout);
 

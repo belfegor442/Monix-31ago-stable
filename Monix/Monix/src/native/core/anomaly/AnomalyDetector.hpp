@@ -105,32 +105,46 @@ private:
     if (snapshots_.empty()) return;
     const auto& snap = snapshots_.back();
 
-    auto check = [&](const std::wstring& name, double value, double, double) {
+    auto check = [&](const std::wstring& name, double value,
+                      double warningThreshold, double criticalThreshold) {
       auto it = baselines_.find(name);
       if (it == baselines_.end()) return;
       const auto& b = it->second;
       if (b.count < 10) return;
+      if (!std::isfinite(value)) return;
 
-      double mean = b.Mean();
+      const double mean = b.Mean();
       double stddev = b.Stddev();
       if (stddev < 0.001) stddev = 1.0;
 
-      double deviation = (value - mean) / stddev;
+      const double deviation = (value - mean) / stddev;
+      const bool statisticalAnomaly = deviation > 3.0 || deviation < -3.0;
+      const bool warningExceeded = warningThreshold > 0.0 && value >= warningThreshold;
+      const bool criticalExceeded = criticalThreshold > 0.0 && value >= criticalThreshold;
 
-      if (deviation > 3.0 || deviation < -3.0) {
+      // The per-metric thresholds are part of each call's contract; do not
+      // silently discard them and rely only on baseline deviation.
+      if (statisticalAnomaly || warningExceeded) {
         AnomalyResult r;
         r.metricName = name;
-        r.anomalyType = (deviation > 3.0) ? L"spike" : L"drop";
+        r.anomalyType = warningExceeded ? L"threshold" :
+          ((deviation > 3.0) ? L"spike" : L"drop");
         r.currentValue = value;
         r.baselineMean = mean;
         r.baselineStddev = stddev;
         r.deviationScore = deviation;
         r.timestampNs = tsNs;
-        r.severity = (deviation > 4.0 || deviation < -4.0) ?
+        r.severity = (criticalExceeded || deviation > 4.0 || deviation < -4.0) ?
           EventSeverity::Critical : EventSeverity::High;
         r.correlationId = L"ANOM-" + name + L"-" + std::to_wstring(tsNs);
-        r.description = name + L" " + r.anomalyType + L": " +
-          std::to_wstring(static_cast<int>(deviation)) + L"σ from mean";
+        if (warningExceeded) {
+          r.description = name + L" exceeded threshold: " +
+            std::to_wstring(value) +
+            (criticalExceeded ? L" (critical)" : L" (warning)");
+        } else {
+          r.description = name + L" " + r.anomalyType + L": " +
+            std::to_wstring(static_cast<int>(deviation)) + L"σ from mean";
+        }
         results.push_back(std::move(r));
       }
     };

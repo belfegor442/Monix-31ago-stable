@@ -1,0 +1,39 @@
+# Monix Stabilization Audit
+
+## Scope
+
+This branch is a stabilization pass over the native Windows runtime. New product features and the auto-updater are intentionally out of scope.
+
+## Fixed in this pass
+
+- MonixApp::GetConfig() now returns a configuration snapshot by value. The previous implementation returned a reference after releasing configMutex_, which allowed a concurrent reload/mutation to race with telemetry/UI readers.
+- Telemetry shutdown now waits for the worker to actually terminate before closing its handle and allowing MonixApp destruction to continue. This closes a use-after-free path after the previous 10-second grace period.
+- Telemetry startup now detects _beginthreadex failure and records an explicit runtime error instead of leaving the application in a running-without-worker state.
+- Snapshot::collectedAtWallMs now stores Unix wall-clock milliseconds derived from GetSystemTimeAsFileTime. It previously stored GetTickCount64() (system uptime) under a wall-clock field name.
+- Removed an empty per-process handle-count query whose result was discarded.
+- Removed obsolete telemetry implementations that were not part of the active runtime path:
+  - SnapshotStubs.cpp (duplicate legacy PollSnapshot() implementation)
+  - ThresholdDetector
+  - SnapshotChangeDetector
+  - StateStore
+  - CorrelationEngine
+- Removed the corresponding build-script compilation/link entries.
+- Kept EntityTracker because ProcessChangeDetector actively owns and uses it.
+
+## Deliberately not claimed yet
+
+The branch has not been compiled with the Windows Visual Studio toolchain in this environment. The changes therefore require a real Windows build and test run before being treated as release-ready.
+
+## Next audit targets
+
+1. Telemetry collector validity/staleness semantics.
+2. AppState synchronization between UI and telemetry threads.
+3. Renderer resource lifecycle and shutdown ordering.
+4. Configuration serialization/defaults versus runtime settings.
+5. Error paths that silently fall back to stale snapshot values.
+6. End-to-end test coverage for startup, telemetry loss, configuration reload, renderer fallback, and shutdown.
+7. Build-script source/object consistency.
+
+## Dead-code rule
+
+A component is removed when it is not on the active runtime/build path, duplicates an active implementation, and has no demonstrated unique behavior worth restoring. Components with a unique useful behavior are integrated and tested before being retained.

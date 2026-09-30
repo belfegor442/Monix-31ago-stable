@@ -20,7 +20,14 @@ unsigned __stdcall monix::runtime::TelemetryThreadProc(void* param) {
 
 void MonixApp::StartTelemetry() {
   running_ = true;
-  telemetryHandle_ = reinterpret_cast<HANDLE>(_beginthreadex(nullptr, 8 * 1024 * 1024, monix::runtime::TelemetryThreadProc, this, 0, nullptr));
+  telemetryHandle_ = reinterpret_cast<HANDLE>(
+      _beginthreadex(nullptr, 8 * 1024 * 1024, monix::runtime::TelemetryThreadProc, this, 0, nullptr));
+  if (!telemetryHandle_) {
+    running_ = false;
+    PushLog(L"TELEMETRY", L"ERROR",
+      L"Telemetry thread could not be created.",
+      ColorRole::Error, L"telemetry", L"runtime", L"event=telemetry_thread_create_failed");
+  }
 }
 
 void MonixApp::StopTelemetry() {

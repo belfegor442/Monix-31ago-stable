@@ -29,6 +29,12 @@ inline void clearResults() {
 }
 
 inline void reportResult(const std::string& name, bool passed, const std::string& error = "") {
+    // TEST_ASSERT already records a detailed failure before returning false.
+    // The outer test runner must not add a second, empty failure for the same test.
+    if (!passed && error.empty() && !allResults().empty()) {
+        const auto& last = allResults().back();
+        if (last.name == name && !last.passed && !last.error.empty()) return;
+    }
     allResults().push_back({name, passed, error});
     if (passed) {
         fprintf(stdout, "  [PASS] %s\n", name.c_str());

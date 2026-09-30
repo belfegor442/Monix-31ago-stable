@@ -716,6 +716,7 @@ void runCompilationPipelineTests() {
 }
 
 void runMegadrivePresetTests() {
+    monix::tests::clearResults();
     fprintf(stdout, "\n=== Mega Drive Preset Tests ===\n");
     fflush(stdout);
     RUN_VKTEST(test_megadrive_parse);

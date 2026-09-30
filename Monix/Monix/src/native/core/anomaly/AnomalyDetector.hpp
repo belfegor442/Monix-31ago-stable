@@ -107,46 +107,50 @@ private:
 
     auto check = [&](const std::wstring& name, double value,
                       double warningThreshold, double criticalThreshold) {
-      auto it = baselines_.find(name);
-      if (it == baselines_.end()) return;
-      const auto& b = it->second;
-      if (b.count < 10) return;
       if (!std::isfinite(value)) return;
 
-      const double mean = b.Mean();
-      double stddev = b.Stddev();
-      if (stddev < 0.001) stddev = 1.0;
-
-      const double deviation = (value - mean) / stddev;
-      const bool statisticalAnomaly = deviation > 3.0 || deviation < -3.0;
       const bool warningExceeded = warningThreshold > 0.0 && value >= warningThreshold;
       const bool criticalExceeded = criticalThreshold > 0.0 && value >= criticalThreshold;
 
-      // The per-metric thresholds are part of each call's contract; do not
-      // silently discard them and rely only on baseline deviation.
-      if (statisticalAnomaly || warningExceeded) {
-        AnomalyResult r;
-        r.metricName = name;
-        r.anomalyType = warningExceeded ? L"threshold" :
-          ((deviation > 3.0) ? L"spike" : L"drop");
-        r.currentValue = value;
-        r.baselineMean = mean;
-        r.baselineStddev = stddev;
-        r.deviationScore = deviation;
-        r.timestampNs = tsNs;
-        r.severity = (criticalExceeded || deviation > 4.0 || deviation < -4.0) ?
-          EventSeverity::Critical : EventSeverity::High;
-        r.correlationId = L"ANOM-" + name + L"-" + std::to_wstring(tsNs);
-        if (warningExceeded) {
-          r.description = name + L" exceeded threshold: " +
-            std::to_wstring(value) +
-            (criticalExceeded ? L" (critical)" : L" (warning)");
-        } else {
-          r.description = name + L" " + r.anomalyType + L": " +
-            std::to_wstring(static_cast<int>(deviation)) + L"σ from mean";
-        }
-        results.push_back(std::move(r));
+      // Absolute safety thresholds must work from the first sample; they must
+      // not depend on a statistical baseline being present or warmed up.
+      double mean = 0.0;
+      double stddev = 0.0;
+      double deviation = 0.0;
+      bool statisticalAnomaly = false;
+      const auto it = baselines_.find(name);
+      if (it != baselines_.end() && it->second.count >= 10) {
+        const auto& baseline = it->second;
+        mean = baseline.Mean();
+        stddev = baseline.Stddev();
+        if (stddev < 0.001) stddev = 1.0;
+        deviation = (value - mean) / stddev;
+        statisticalAnomaly = deviation > 3.0 || deviation < -3.0;
       }
+
+      if (!statisticalAnomaly && !warningExceeded) return;
+
+      AnomalyResult r;
+      r.metricName = name;
+      r.anomalyType = warningExceeded ? L"threshold" :
+        ((deviation > 3.0) ? L"spike" : L"drop");
+      r.currentValue = value;
+      r.baselineMean = mean;
+      r.baselineStddev = stddev;
+      r.deviationScore = deviation;
+      r.timestampNs = tsNs;
+      r.severity = (criticalExceeded || deviation > 4.0 || deviation < -4.0) ?
+        EventSeverity::Critical : EventSeverity::High;
+      r.correlationId = L"ANOM-" + name + L"-" + std::to_wstring(tsNs);
+      if (warningExceeded) {
+        r.description = name + L" exceeded threshold: " +
+          std::to_wstring(value) +
+          (criticalExceeded ? L" (critical)" : L" (warning)");
+      } else {
+        r.description = name + L" " + r.anomalyType + L": " +
+          std::to_wstring(static_cast<int>(deviation)) + L"σ from mean";
+      }
+      results.push_back(std::move(r));
     };
 
     double memUsedPct = (snap.memory.totalBytes > 0) ?

@@ -37,6 +37,19 @@ void NotificationQueue::Queue(const LogEntry& entry) {
   }
 }
 
+void NotificationQueue::Reconfigure(const NotificationQueueConfig& config) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  config_ = config;
+  if (!config_.enabled) {
+    items_.clear();
+  } else if (config_.maxStack <= 0) {
+    items_.clear();
+  } else if (static_cast<int>(items_.size()) > config_.maxStack) {
+    items_.erase(items_.begin(),
+                 items_.end() - config_.maxStack);
+  }
+}
+
 void NotificationQueue::Tick() {
   std::lock_guard<std::mutex> lock(mutex_);
   const ULONGLONG now = GetTickCount64();

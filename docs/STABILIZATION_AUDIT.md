@@ -11,6 +11,7 @@ This branch is a stabilization pass over the native Windows runtime. New product
 - Telemetry startup now detects _beginthreadex failure and records an explicit runtime error instead of leaving the application in a running-without-worker state.
 - Snapshot::collectedAtWallMs now stores Unix wall-clock milliseconds derived from GetSystemTimeAsFileTime. It previously stored GetTickCount64() (system uptime) under a wall-clock field name.
 - Removed an empty per-process handle-count query whose result was discarded.
+- Serialized normal UI event handling with stateMutex_ so input/render paths cannot race the telemetry worker over AppState containers; WM_DESTROY remains outside the lock because shutdown waits for the worker.
 - Removed obsolete telemetry implementations that were not part of the active runtime path:
   - SnapshotStubs.cpp (duplicate legacy PollSnapshot() implementation)
   - ThresholdDetector
@@ -30,9 +31,9 @@ The branch has not been compiled with the Windows Visual Studio toolchain in thi
 2. AppState synchronization between UI and telemetry threads.
 3. Renderer resource lifecycle and shutdown ordering.
 4. Configuration serialization/defaults versus runtime settings.
-5. Error paths that silently fall back to stale snapshot values.
-6. End-to-end test coverage for startup, telemetry loss, configuration reload, renderer fallback, and shutdown.
-7. Build-script source/object consistency.
+6. Error paths that silently fall back to stale snapshot values.
+7. End-to-end test coverage for startup, telemetry loss, configuration reload, renderer fallback, and shutdown.
+8. Build-script source/object consistency.
 
 ## Dead-code rule
 

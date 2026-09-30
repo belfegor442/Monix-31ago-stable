@@ -102,32 +102,10 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
 
   {
     const monix::SystemSnapshot sysSnap = monix::SnapshotAdapter::FromLegacy(snapshot);
+    // Keep the current sample out of its own baseline so sudden changes
+    // are evaluated against prior observations, not a baseline already
+    // shifted by the value being checked.
     anomalyDetector_.RecordSnapshot(sysSnap);
-    anomalyDetector_.RecordBaseline(L"cpu.pct", sysSnap.cpu.pct);
-    anomalyDetector_.RecordBaseline(L"memory.usedPct", ComputeRamPct(snapshot));
-    if (snapshot.gpuPctValid == 1) {
-      anomalyDetector_.RecordBaseline(L"gpu.pct", sysSnap.gpu.pct);
-    }
-    if (sysSnap.gpu.tempC > 0.0) {
-      anomalyDetector_.RecordBaseline(L"gpu.tempC", sysSnap.gpu.tempC);
-    }
-    if (sysSnap.thermal.cpuCoreTempC > 0.0) {
-      anomalyDetector_.RecordBaseline(L"thermal.cpuCoreTempC", sysSnap.thermal.cpuCoreTempC);
-    }
-    if (sysSnap.network.latencyMs >= 0) {
-      anomalyDetector_.RecordBaseline(L"network.latencyMs",
-        static_cast<double>(sysSnap.network.latencyMs));
-    }
-    if (sysSnap.network.pingRttMs >= 0) {
-      anomalyDetector_.RecordBaseline(L"network.pingRttMs",
-        static_cast<double>(sysSnap.network.pingRttMs));
-    }
-    anomalyDetector_.RecordBaseline(L"storage.readBytesPerSec",
-      static_cast<double>(sysSnap.storage.readBytesPerSec));
-    anomalyDetector_.RecordBaseline(L"storage.writeBytesPerSec",
-      static_cast<double>(sysSnap.storage.writeBytesPerSec));
-    anomalyDetector_.RecordBaseline(L"processes.count",
-      static_cast<double>(sysSnap.processes.count));
 
     if (lastAnomalyNs_.size() > 256) {
       lastAnomalyNs_.clear();
@@ -156,6 +134,34 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
       event.metadata = L"metric=" + anomaly.metricName + L" type=" + anomaly.anomalyType;
       eventBus_.Emit(std::move(event));
     }
+
+    // Update baselines only after anomaly evaluation, using this sample for
+    // future comparisons rather than letting it dilute its own deviation.
+    anomalyDetector_.RecordBaseline(L"cpu.pct", sysSnap.cpu.pct);
+    anomalyDetector_.RecordBaseline(L"memory.usedPct", ComputeRamPct(snapshot));
+    if (snapshot.gpuPctValid == 1) {
+      anomalyDetector_.RecordBaseline(L"gpu.pct", sysSnap.gpu.pct);
+    }
+    if (sysSnap.gpu.tempC > 0.0) {
+      anomalyDetector_.RecordBaseline(L"gpu.tempC", sysSnap.gpu.tempC);
+    }
+    if (sysSnap.thermal.cpuCoreTempC > 0.0) {
+      anomalyDetector_.RecordBaseline(L"thermal.cpuCoreTempC", sysSnap.thermal.cpuCoreTempC);
+    }
+    if (sysSnap.network.latencyMs >= 0) {
+      anomalyDetector_.RecordBaseline(L"network.latencyMs",
+        static_cast<double>(sysSnap.network.latencyMs));
+    }
+    if (sysSnap.network.pingRttMs >= 0) {
+      anomalyDetector_.RecordBaseline(L"network.pingRttMs",
+        static_cast<double>(sysSnap.network.pingRttMs));
+    }
+    anomalyDetector_.RecordBaseline(L"storage.readBytesPerSec",
+      static_cast<double>(sysSnap.storage.readBytesPerSec));
+    anomalyDetector_.RecordBaseline(L"storage.writeBytesPerSec",
+      static_cast<double>(sysSnap.storage.writeBytesPerSec));
+    anomalyDetector_.RecordBaseline(L"processes.count",
+      static_cast<double>(sysSnap.processes.count));
   }
 
   auto& cpuSrc = health.GetSource(L"cpu");

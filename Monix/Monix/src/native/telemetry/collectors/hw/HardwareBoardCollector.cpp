@@ -20,6 +20,10 @@
 namespace monix {
 
 void CollectHardwareBoardData(Snapshot& snapshot) {
+  // Firmware table queries can fail independently; do not expose hashes from
+  // a previous collection as if the current firmware read succeeded.
+  snapshot.smbiosHash = 0;
+  snapshot.acpiHash = 0;
   const DWORD kSmbiosSignature = static_cast<DWORD>('R') | (static_cast<DWORD>('S') << 8) | (static_cast<DWORD>('M') << 16) | (static_cast<DWORD>('B') << 24);
   DWORD smbiosSize = GetSystemFirmwareTable(kSmbiosSignature, 0, nullptr, 0);
   if (smbiosSize > 0) {

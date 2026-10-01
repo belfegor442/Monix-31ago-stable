@@ -6,6 +6,9 @@ This branch is a stabilization pass over the native Windows runtime. New product
 
 ## Fixed in this pass
 
+- Security collector outputs are reset before collection, preventing stale values on API failures and preventing `uacConsentProcesses` from accumulating across calls.
+- OS/kernel collector outputs (driver inventory, handle/object counts, page-fault delta and I/O counters) are reset before queries so failed native API calls do not publish values copied from a prior snapshot.
+
 - MonixApp::GetConfig() now returns a configuration snapshot by value. The previous implementation returned a reference after releasing configMutex_, which allowed a concurrent reload/mutation to race with telemetry/UI readers.
 - Telemetry shutdown now waits for the worker to actually terminate before closing its handle and allowing MonixApp destruction to continue. This closes a use-after-free path after the previous 10-second grace period.
 - Telemetry startup now detects _beginthreadex failure and records an explicit runtime error instead of leaving the application in a running-without-worker state.

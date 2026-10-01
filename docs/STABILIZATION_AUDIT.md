@@ -6,6 +6,8 @@ This branch is a stabilization pass over the native Windows runtime. New product
 
 ## Fixed in this pass
 
+- Restored the complete legacy `Snapshot` schema after a validity-marker change had accidentally removed its fields and struct preamble; the validity markers are now additive rather than destructive.
+
 - Security collector outputs are reset before collection, preventing stale values on API failures and preventing `uacConsentProcesses` from accumulating across calls.
 - OS/kernel collector outputs (driver inventory, handle/object counts, page-fault delta and I/O counters) are reset before queries so failed native API calls do not publish values copied from a prior snapshot.
 

@@ -1,6 +1,7 @@
 #include "NotificationQueue.hpp"
 
 #include <algorithm>
+#include <cstddef>
 
 namespace monix {
 

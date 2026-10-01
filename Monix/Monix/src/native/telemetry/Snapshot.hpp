@@ -50,6 +50,7 @@ struct Snapshot {
   int gpuPctValid = 0;
   std::wstring gpuPctState = L"UNKNOWN";
   std::wstring thermalState = L"UNKNOWN";
+  // True only when the thermal collector actually ran for this snapshot.\n  // Thermal data is intentionally sampled less often than CPU/RAM.\n  bool thermalSampled = false;
   std::wstring selfMemoryState = L"UNKNOWN";
   std::uint64_t diskReadBytesPerSec = 0;
   std::uint64_t diskWriteBytesPerSec = 0;

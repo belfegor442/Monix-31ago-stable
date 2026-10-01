@@ -180,6 +180,7 @@ void CollectNetworkDiagnostics(Snapshot& snapshot) {
     snapshot.proxyEnabled = static_cast<int>(proxyEnabled);
     RegCloseKey(hKey);
   }
+  snapshot.networkSampleValid = adapterQuerySucceeded || snapshot.pingRttMs >= 0 || snapshot.dnsResolutionMs >= 0;
 }
 
 std::uint64_t CountTcpTeardownStates() {
@@ -199,7 +200,6 @@ std::uint64_t CountTcpTeardownStates() {
     }
   }
   return count;
-  snapshot.networkSampleValid = adapterQuerySucceeded || snapshot.pingRttMs >= 0 || snapshot.dnsResolutionMs >= 0;
 
 }
 

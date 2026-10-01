@@ -21,10 +21,9 @@ This branch is a stabilization pass over the native Windows runtime. New product
   - SnapshotStubs.cpp (duplicate legacy PollSnapshot() implementation)
   - ThresholdDetector
   - SnapshotChangeDetector
-  - StateStore
-  - CorrelationEngine
-- Removed the corresponding build-script compilation/link entries.
+- Removed only the corresponding build-script entries for those removed implementations.
 - Kept EntityTracker because ProcessChangeDetector actively owns and uses it.
+- Kept CorrelationEngine and StateStore because PipelineOrchestrator actively uses them; they must not be classified as dead code.
 
 ## Deliberately not claimed yet
 

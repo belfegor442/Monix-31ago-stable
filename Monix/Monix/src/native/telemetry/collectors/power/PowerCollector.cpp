@@ -22,6 +22,18 @@
 namespace monix {
 
 void CollectPowerData(Snapshot& snapshot) {
+  // Reset collector-owned values so a failed power/WMI query does not reuse
+  // measurements from the previous snapshot.
+  snapshot.acLineStatus = 0xFF;
+  snapshot.batteryFlag = 0xFF;
+  snapshot.batteryLifePercent = 0xFF;
+  snapshot.batteryLifeTimeSec = -1;
+  snapshot.batteryChargePercent = -1;
+  snapshot.powerPlanGuid = GUID{};
+  snapshot.powerSaverActive = 0;
+  snapshot.highPerfActive = 0;
+  snapshot.balancedActive = 0;
+  snapshot.powerPlanIndex = -1;
   SYSTEM_POWER_STATUS sps = {};
   if (GetSystemPowerStatus(&sps)) {
     snapshot.acLineStatus = sps.ACLineStatus;

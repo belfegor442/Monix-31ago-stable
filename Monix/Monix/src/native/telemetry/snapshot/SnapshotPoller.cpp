@@ -35,10 +35,12 @@ Snapshot MonixApp::PollNativeSnapshot() {
   Snapshot& snapshot = *snapshotPtr;
   bool hasPreviousSnapshot = false;
   int previousThreadCount = 0;
+  int sampleCount = 0;
   {
     // Polling runs outside the state lock, while the UI reads state under it.
     // Take the previous-snapshot values atomically to avoid racing ConsumeSnapshot.
     std::lock_guard<std::recursive_mutex> stateLock(stateMutex_);
+    sampleCount = state_.session.sampleCount;
     hasPreviousSnapshot = state_.hasPreviousSnapshot;
     if (hasPreviousSnapshot) {
       snapshot = state_.snapshot;
@@ -538,7 +540,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
       } else {
         snapshot.gpuPctValid = -1;
         snapshot.gpuPctState = L"UNAVAILABLE";
-        if (gpuRetryCount < kMaxGpuRetries && sc % kGpuRetryInterval == 0) {
+        if (gpuRetryCount < kMaxGpuRetries && sampleCount % kGpuRetryInterval == 0) {
           PdhCloseQuery(gpuQuery);
           gpuQuery = nullptr;
           gpuRetryCount++;
@@ -559,7 +561,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
   CollectAudioData(snapshot);
   g_phase = "POLL:AUDIO_DONE";
 
-  if (sc % 4 == 0) {
+  if (sampleCount % 4 == 0) {
     CollectOsKernelData(snapshot);
     g_phase = "POLL:OS_DONE";
     CollectPowerData(snapshot);
@@ -569,14 +571,14 @@ Snapshot MonixApp::PollNativeSnapshot() {
   }
   LhmApply(snapshot);
   g_phase = "POLL:LHM_DONE";
-  if (sc % 5 == 0) {
+  if (sampleCount % 5 == 0) {
     CollectSecurityData(snapshot);
     g_phase = "POLL:SECURITY_DONE";
     CollectHardwareBoardData(snapshot);
     g_phase = "POLL:HW_DONE";
     internal::HeapOk("SEC_HW_DONE");
   }
-  if (sc % 10 == 0) {
+  if (sampleCount % 10 == 0) {
     CollectFilesystemData(snapshot);
     g_phase = "POLL:FS_DONE";
     CollectRegistryData(snapshot);

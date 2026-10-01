@@ -258,21 +258,21 @@ void MonixApp::LoadConfig(bool logEvent) {
   std::lock_guard<std::recursive_mutex> lock(stateMutex_);
   state_.intro.active = false;
 
-  TrimHistoryBuffers();
-  if (!config_.notificationsEnabled) {
+  TrimHistoryBuffers(runtimeConfig.historyCapacity);
+  if (!runtimeConfig.notificationsEnabled || runtimeConfig.notificationMaxStack <= 0) {
     state_.notifState.items.clear();
-  } else if (static_cast<int>(state_.notifState.items.size()) > config_.notificationMaxStack) {
-    state_.notifState.items.resize(config_.notificationMaxStack);
+  } else if (static_cast<int>(state_.notifState.items.size()) > runtimeConfig.notificationMaxStack) {
+    state_.notifState.items.resize(runtimeConfig.notificationMaxStack);
   }
 
   if (logEvent) {
     PushLog(
       L"CONFIG",
       L"INFO",
-      L"Live parameters reloaded. Delay=" + std::to_wstring(config_.telemetryIntervalMs) +
-        L"ms, font scale=" + FormatDecimal(config_.fontScale) +
-        L", log lines=" + std::to_wstring(config_.logVisibleLines) +
-        L", view=" + LogViewModeText(config_.logViewMode),
+      L"Live parameters reloaded. Delay=" + std::to_wstring(runtimeConfig.telemetryIntervalMs) +
+        L"ms, font scale=" + FormatDecimal(runtimeConfig.fontScale) +
+        L", log lines=" + std::to_wstring(runtimeConfig.logVisibleLines) +
+        L", view=" + LogViewModeText(runtimeConfig.logViewMode),
       ColorRole::UserInput,
       L"config",
       L"runtime",
@@ -286,10 +286,10 @@ void MonixApp::SaveConfig() const {
   monix::SaveConfigToFile(paths_.configFile, config_);
 }
 
-void MonixApp::TrimHistoryBuffers() {
-  const auto trim = [this](std::vector<double>& values) {
-    if (config_.historyCapacity > 0 && static_cast<int>(values.size()) > config_.historyCapacity) {
-      values.erase(values.begin(), values.begin() + (values.size() - config_.historyCapacity));
+void MonixApp::TrimHistoryBuffers(int historyCapacity) {
+  const auto trim = [historyCapacity](std::vector<double>& values) {
+    if (historyCapacity > 0 && static_cast<int>(values.size()) > historyCapacity) {
+      values.erase(values.begin(), values.begin() + (values.size() - historyCapacity));
     }
   };
 

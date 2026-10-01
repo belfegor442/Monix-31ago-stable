@@ -272,10 +272,6 @@ Snapshot MonixApp::PollNativeSnapshot() {
             totalWriteBytes += sample.writeBytes;
           }
 
-          DWORD handleCount = 0;
-          if (GetProcessHandleCount(handle, &handleCount)) {
-          }
-
           const DWORD priority = GetPriorityClass(handle);
           switch (priority) {
             case HIGH_PRIORITY_CLASS: process.priority = L"HIGH"; break;

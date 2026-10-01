@@ -26,6 +26,23 @@
 namespace monix {
 
 void CollectSecurityData(Snapshot& snapshot) {
+  // SnapshotPoller seeds each tick from the previous snapshot. Reset fields
+  // owned by this collector before attempting APIs so failures cannot publish
+  // stale security state, and counters describe this sample rather than accrue.
+  snapshot.selfExePath.clear();
+  snapshot.selfSignatureValid = 0;
+  snapshot.selfHashComputed = 0;
+  snapshot.uacConsentProcesses = 0;
+  snapshot.unsignedDriverCount = 0;
+  snapshot.unsignedDriverNames.clear();
+  snapshot.suspiciousScriptHosts = 0;
+  snapshot.suspiciousModules.clear();
+  snapshot.lsassAccessCount = 0;
+  snapshot.debugPortActive = 0;
+  snapshot.vmIndicators = 0;
+  snapshot.hookModulesDetected = 0;
+  snapshot.peHeaderTamper = 0;
+  snapshot.processPaths.clear();
   wchar_t exePath[MAX_PATH] = {};
   GetModuleFileNameW(nullptr, exePath, MAX_PATH);
   snapshot.selfExePath = exePath;

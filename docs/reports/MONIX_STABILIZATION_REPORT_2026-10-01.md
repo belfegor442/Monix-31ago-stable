@@ -208,3 +208,8 @@ Mantener la integración pendiente hasta ejecutar build y tests, revisar el diff
 - Confirmar estado de conflictos y CI sobre el commit final, no sobre una revisión anterior.
 - Documentar fallos, skips y herramientas ausentes sin ocultarlos.
 - **Validación actual:** pendiente.
+
+
+## Ronda ampliada de auditoría
+
+Registro estructurado de 200 candidatos de bug para comprobación y reproducción: [MONIX_AUDIT_BATCH_001_200_2026-10-01.md](MONIX_AUDIT_BATCH_001_200_2026-10-01.md). Los candidatos no se consideran bugs confirmados hasta que exista evidencia específica; las incidencias confirmadas deben incorporarse a este informe con el formato acordado.

@@ -82,5 +82,7 @@ LRESULT MonixApp::WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
       HandlePaint(hwnd);
       return 0;
     }
+  }
+
   return DefWindowProcW(hwnd, message, wParam, lParam);
 }

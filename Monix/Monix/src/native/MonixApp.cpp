@@ -243,7 +243,7 @@ void MonixApp::LoadConfig(bool logEvent) {
   if (notifQueue_) {
     notifQueue_->Reconfigure(monix::NotificationQueueConfig{
       runtimeConfig.notificationsEnabled,
-      runtimeConfig.notificationDurationMs,
+      static_cast<int>(runtimeConfig.notificationDurationMs),
       runtimeConfig.notificationMaxStack
     });
   }

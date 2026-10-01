@@ -13,8 +13,6 @@
 #include <vector>
 
 #include "telemetry/state/ProcessChangeDetector.hpp"
-#include "telemetry/state/ThresholdDetector.hpp"
-#include "telemetry/state/SnapshotChangeDetector.hpp"
 #include "telemetry/state/UeoCorrelator.hpp"
 
 using namespace monix;

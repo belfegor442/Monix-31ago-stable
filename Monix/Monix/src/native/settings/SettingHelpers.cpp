@@ -69,7 +69,7 @@ void MonixApp::CommitSettingMutation(const SettingMutation& mutation) {
     }
   }
   if (mutation.trimHistory) {
-    TrimHistoryBuffers();
+    TrimHistoryBuffers(config_.historyCapacity);
   }
 
   if (mutation.id == SettingId::LogLevel && logManager_) {

@@ -17,6 +17,8 @@ This branch is a stabilization pass over the native Windows runtime. New product
 - Live config reload now reapplies supported runtime settings to the log manager, notification queue, sound player, and frame timer instead of only replacing the Config struct.
 - Config reload and config save use a copied `Config` snapshot; history trimming receives the copied capacity rather than reading `config_` without synchronization.
 - Snapshot polling reads `session.sampleCount`, `hasPreviousSnapshot`, and the previous thread count under `stateMutex_`, then uses those local values for the polling cycle.
+- The process list is cleared before each enumeration; without this, copying the previous snapshot and appending the current process list would duplicate entries on every poll.
+- CPU, RAM, disk, network, and process samples now reset per-tick validity markers before collection; the consumer uses those markers for collector health. Network diagnostics mark validity only when adapter enumeration or ping/DNS probing succeeds.
 - Thermal telemetry now carries an explicit `thermalSampled` marker. Health, anomaly baselines, risk scoring, and threshold-crossing alerts no longer treat a value copied from the previous snapshot as a freshly collected thermal sample.
 - Notification queue settings are normalized; a non-positive stack size disables queued notifications, invalid short durations are clamped, and overflowing stacks retain the newest alerts.
 - Removed an empty per-process handle-count query whose result was discarded.

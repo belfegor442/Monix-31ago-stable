@@ -83,6 +83,19 @@ typedef struct _SYSTEM_PERFORMANCE_INFORMATION {
 #endif
 
 void CollectOsKernelData(Snapshot& snapshot) {
+  // The incoming snapshot may contain the prior poll's values. Clear all
+  // outputs owned here before OS queries so unavailable APIs do not look fresh.
+  snapshot.systemTime100ns = 0;
+  snapshot.uptimeMs = 0;
+  snapshot.bootPhase = 0;
+  snapshot.currentSessionId = 0;
+  snapshot.driverCount = 0;
+  snapshot.driverNames.clear();
+  snapshot.totalHandles = 0;
+  snapshot.totalObjects = 0;
+  snapshot.pageFaultsDelta = 0;
+  snapshot.ioReadBytesDelta = 0;
+  snapshot.ioWriteBytesDelta = 0;
   FILETIME ft = {};
   GetSystemTimeAsFileTime(&ft);
   unsigned long long now100ns = (static_cast<unsigned long long>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;

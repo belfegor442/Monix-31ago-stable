@@ -198,7 +198,7 @@ private:
   void SeedReferenceState();
   void RequestRefresh();
   void SetToast(const std::wstring& message);
-  void TrimHistoryBuffers();
+  void TrimHistoryBuffers(int historyCapacity);
   SettingMutation AdjustSetting(SettingId id, int direction);
   void CommitSettingMutation(const SettingMutation& mutation);
   std::wstring SettingLabel(SettingId id) const;

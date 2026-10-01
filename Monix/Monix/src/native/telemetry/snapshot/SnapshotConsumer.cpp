@@ -39,7 +39,7 @@ static double ComputeRiskScore(const Snapshot& cur, const Snapshot* prev) {
   }
 
   // Thermal stress (0-15 points)
-  if (cur.cpuCoreTempC > 0.0) {
+  if (cur.thermalSampled && cur.cpuCoreTempC > 0.0) {
     if (cur.cpuCoreTempC > 90.0) risk += 15.0;
     else if (cur.cpuCoreTempC > 80.0) risk += 10.0;
     else if (cur.cpuCoreTempC > 70.0) risk += 5.0;
@@ -143,7 +143,7 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     if (sysSnap.gpu.tempC > 0.0) {
       anomalyDetector_.RecordBaseline(L"gpu.tempC", sysSnap.gpu.tempC);
     }
-    if (sysSnap.thermal.cpuCoreTempC > 0.0) {
+    if (snapshot.thermalSampled && sysSnap.thermal.cpuCoreTempC > 0.0) {
       anomalyDetector_.RecordBaseline(L"thermal.cpuCoreTempC", sysSnap.thermal.cpuCoreTempC);
     }
     if (sysSnap.network.latencyMs >= 0) {

@@ -14,6 +14,7 @@ This branch is a stabilization pass over the native Windows runtime. New product
 - Live config reload now reapplies supported runtime settings to the log manager, notification queue, sound player, and frame timer instead of only replacing the Config struct.
 - Config reload and config save use a copied `Config` snapshot; history trimming receives the copied capacity rather than reading `config_` without synchronization.
 - Snapshot polling reads `session.sampleCount`, `hasPreviousSnapshot`, and the previous thread count under `stateMutex_`, then uses those local values for the polling cycle.
+- Thermal telemetry now carries an explicit `thermalSampled` marker. Health, anomaly baselines, risk scoring, and threshold-crossing alerts no longer treat a value copied from the previous snapshot as a freshly collected thermal sample.
 - Notification queue settings are normalized; a non-positive stack size disables queued notifications, invalid short durations are clamped, and overflowing stacks retain the newest alerts.
 - Removed an empty per-process handle-count query whose result was discarded.
 - Serialized normal UI event handling with stateMutex_ so input/render paths cannot race the telemetry worker over AppState containers; WM_DESTROY remains outside the lock because shutdown waits for the worker.
@@ -31,7 +32,7 @@ The branch has not been compiled with the Windows Visual Studio toolchain in thi
 
 ## Next audit targets
 
-1. Telemetry collector validity/staleness semantics.
+1. Telemetry collector validity/staleness semantics beyond the thermal cadence fix.
 2. AppState synchronization between UI and telemetry threads.
 3. Renderer resource lifecycle and shutdown ordering.
 4. Configuration serialization/defaults versus runtime settings.

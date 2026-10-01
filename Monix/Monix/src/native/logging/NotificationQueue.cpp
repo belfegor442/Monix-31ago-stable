@@ -51,8 +51,6 @@ void NotificationQueue::Reconfigure(const NotificationQueueConfig& config) {
   config_.durationMs = std::max(250, config_.durationMs);
   if (!config_.enabled || config_.maxStack <= 0) {
     items_.clear();
-  } else if (config_.maxStack <= 0) {
-    items_.clear();
   } else if (static_cast<int>(items_.size()) > config_.maxStack) {
     items_.erase(items_.begin(),
                  items_.end() - config_.maxStack);

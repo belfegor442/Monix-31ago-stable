@@ -1,201 +1,210 @@
-# Monix — Informe de auditoría y estabilización
+# Monix — Registro de bugs y correcciones
 
 **Fecha:** 2026-10-01  
 **Repositorio:** `belfegor442/Monix-31ago-stable`  
-**Rama auditada:** `fix/anomaly-thresholds`  
-**Rama base:** `master`  
-**PR de referencia:** [#6 — Stabilize telemetry, configuration, UI synchronization, and legacy runtime paths](https://github.com/belfegor442/Monix-31ago-stable/pull/6)  
-**Issue principal:** [#7 — Telemetría: validar frescura y errores en todos los recolectores](https://github.com/belfegor442/Monix-31ago-stable/issues/7)
+**Rama:** `fix/anomaly-thresholds`  
+**PR:** [#6](https://github.com/belfegor442/Monix-31ago-stable/pull/6)  
+**Issue de seguimiento:** [#7 — Telemetría: frescura y errores](https://github.com/belfegor442/Monix-31ago-stable/issues/7)
 
-> **Estado ejecutivo:** se han aplicado correcciones de estabilización en la rama, pero no existe todavía validación de compilación y ejecución en Windows en este entorno. Este informe no declara el PR listo para integrar ni la aplicación lista para distribuir.
+> La inspección del código no equivale a validación de ejecución. La compilación y las pruebas en Windows siguen pendientes; no se marcan como superadas.
 
-## 1. Objetivo y alcance
+## #001 — Esquema de Snapshot incompleto
 
-El objetivo de esta intervención es reducir errores de concurrencia, estado obsoleto, contaminación entre muestras y discrepancias entre configuración persistida y configuración en ejecución. La auditoría se centra en el runtime nativo de Windows, el pipeline de telemetría, el consumidor de snapshots, la sincronización de la UI, la gestión de configuración y las rutas de cierre.
+**Detail**  
+Una edición previa de `Snapshot.hpp` había eliminado parte del preámbulo y campos históricos de la estructura compartida. Los productores y consumidores podían dejar de compilar o perder compatibilidad con el contrato de datos existente.
 
-Quedan fuera de alcance las nuevas funcionalidades de producto y la validación end-to-end del auto-updater. La existencia de issues de arquitectura o herramientas se documenta, pero no se considera resuelta por esta rama salvo que exista una modificación y una comprobación específica.
+**Solution**  
+Restaurar el esquema histórico completo y añadir los indicadores de validez como campos aditivos: `thermalSampled`, `cpuSampleValid`, `ramSampleValid`, `diskSampleValid`, `networkSampleValid` y `processSampleValid`.
 
-## 2. Resumen de estado
+**Rules and validation parameters of fixes**
+- No eliminar ni renombrar campos existentes sin migrar todos los consumidores.
+- Los nuevos indicadores deben ser aditivos y tener valores iniciales explícitos.
+- Comparar el esquema completo con los consumidores y compilar todos los objetivos nativos en Windows.
+- **Validación actual:** inspección del archivo; compilación pendiente.
 
-| Área | Resultado de la revisión | Validación |
-|---|---|---|
-| Integridad de `Snapshot.hpp` | Esquema completo restaurado; los marcadores de validez son aditivos | Inspección del archivo en la rama |
-| Ciclo de snapshots | Se vacían listas de procesos y flujos antes de reconstruirlas | Inspección del código; falta prueba en ejecución |
-| Validez de telemetría | Marcadores explícitos para CPU, RAM, disco, red, procesos y temperatura | Inspección del productor y consumidor |
-| Recolectores de sistema | Reinicio de campos propios antes de consultas susceptibles de fallar | Inspección de los recolectores modificados |
-| Configuración | Copias sincronizadas y reaplicación de ajustes compatibles en recarga | Inspección del código |
-| Concurrencia y cierre | Se sincronizan rutas de UI y se espera al fin del hilo de telemetría | Inspección del código; falta prueba de estrés |
-| Tests y build de Windows | No ejecutados desde este entorno | Pendiente |
-| Pull request | Abierto en borrador; requiere revisión y validación | Estado de GitHub consultado durante esta auditoría |
+## #002 — Acumulación de procesos y flujos entre snapshots
 
-## 3. Hallazgos técnicos y cambios realizados
+**Detail**  
+El poller parte de un snapshot anterior. Si las listas se vuelven a poblar sin vaciarlas, procesos o flujos pueden duplicarse en cada ciclo y mostrar datos que ya no pertenecen a la muestra actual.
 
-### 3.1 Integridad del modelo Snapshot
+**Solution**  
+Vaciar `snapshot.processes` antes de enumerar procesos y `snapshot.flows` antes de reconstruir los flujos de red.
 
-Se detectó que una modificación anterior del esquema había eliminado accidentalmente el preámbulo de la estructura y campos de `Snapshot`. Esto podía causar errores de compilación y romper consumidores que dependen de campos históricos. Se restauró el esquema completo y se mantuvieron los nuevos indicadores como campos adicionales.
+**Rules and validation parameters of fixes**
+- Toda colección reconstruida íntegramente en cada ciclo debe limpiarse antes de insertar resultados.
+- Diferenciar una enumeración válida sin resultados de un fallo de consulta.
+- Ejecutar múltiples ciclos con listas variables y comprobar que el tamaño coincide con la enumeración actual, sin crecimiento artificial.
+- **Validación actual:** cambio inspeccionado; prueba de ejecución pendiente.
 
-Archivo: `Monix/Monix/src/native/telemetry/Snapshot.hpp`
+## #003 — Datos heredados presentados como una muestra nueva
 
-Indicadores añadidos:
-- `thermalSampled`
-- `cpuSampleValid`
-- `ramSampleValid`
-- `diskSampleValid`
-- `networkSampleValid`
-- `processSampleValid`
+**Detail**  
+Al copiar el snapshot anterior, un recolector que no ejecuta o falla puede dejar valores anteriores en el objeto actual. El consumidor puede interpretar esos valores como telemetría recién obtenida y reportar una salud incorrecta.
 
-**Criterio de diseño:** un marcador de validez debe complementar los datos existentes, no reemplazar ni eliminar parte del contrato compartido.
+**Solution**  
+Añadir y reiniciar indicadores de validez por muestra para CPU, RAM, disco, red y procesos. Marcar la validez únicamente cuando la consulta correspondiente haya producido un resultado utilizable. Reiniciar los campos propios de los recolectores antes de consultar el sistema.
 
-### 3.2 Contaminación entre muestras
+**Rules and validation parameters of fixes**
+- Cada métrica debe distinguir entre valor válido, fallo de consulta y ciclo no muestreado.
+- No usar un valor numérico heredado como prueba de éxito.
+- No asumir que cero siempre significa fallo: definirlo según el significado de cada campo.
+- Probar éxito, cero válido, fallo de API y recuperación posterior.
+- **Validación actual:** cambios inspeccionados en poller y recolectores; pruebas de fallos simulados pendientes.
 
-El poller inicializa cada muestra a partir del snapshot anterior. Esto exige que las colecciones y campos que se reconstruyen en cada ciclo se reinicien antes de volver a poblarse.
+## #004 — Frecuencia térmica distinta de la frecuencia general
 
-Cambios realizados en `SnapshotPoller.cpp`:
-- Se limpia `snapshot.processes` antes de enumerar procesos.
-- Se limpia `snapshot.flows` antes de reconstruir los flujos de red.
-- Se reinician los indicadores de validez de las muestras que deben producirse en cada ciclo.
-- Se captura bajo `stateMutex_` el contador de muestras, la existencia de muestra previa y el número de hilos anterior; el ciclo usa esas copias locales.
-- Se calcula `collectedAtWallMs` con hora de pared de Windows convertida a milisegundos Unix, en vez de almacenar el uptime de `GetTickCount64()` bajo un campo que representa hora de pared.
-- Se elimina una consulta vacía de recuento de handles de proceso cuyo resultado se descartaba.
+**Detail**  
+La telemetría térmica se recoge con menor frecuencia. Evaluar la línea base, el riesgo o las alertas en ciclos sin una nueva muestra puede tratar una lectura antigua como actual.
 
-**Riesgo residual:** las pruebas deben comprobar que las colecciones no crecen artificialmente, que una muestra vacía real se distingue de un fallo de enumeración y que los deltas de contadores siguen siendo correctos en el primer ciclo y tras un fallo intermedio.
+**Solution**  
+Usar `thermalSampled` para identificar cuándo se obtuvo una muestra térmica nueva y condicionar a ese indicador la actualización de la línea base, la evaluación de riesgo y las alertas térmicas.
 
-### 3.3 Semántica de validez y frescura
+**Rules and validation parameters of fixes**
+- Actualizar baselines térmicas solo tras una muestra nueva y válida.
+- No emitir una alerta nueva basándose únicamente en una lectura retenida de un ciclo anterior.
+- Verificar ciclos intermedios sin muestreo, fallo térmico y recuperación.
+- **Validación actual:** lógica inspeccionada; prueba en runtime pendiente.
 
-El consumidor usa los indicadores de validez para registrar éxito o fallo de CPU, RAM, disco, red y procesos. La temperatura dispone de `thermalSampled`, ya que el recolector térmico se ejecuta con menor frecuencia que otros recolectores.
+## #005 — Hora de pared confundida con tiempo de actividad
 
-Cambios realizados:
-- La línea base térmica solo se actualiza cuando se ha realizado una muestra térmica.
-- La evaluación de riesgo y las alertas térmicas respetan el indicador de muestra.
-- La salud de los recolectores de CPU/RAM/disco/red/procesos no se marca como correcta basándose exclusivamente en valores numéricos heredados.
-- Los diagnósticos de red solo se marcan como válidos cuando la enumeración de adaptadores o las sondas de ping/DNS indican una consulta utilizable.
+**Detail**  
+`GetTickCount64()` representa tiempo de actividad del sistema, no una marca temporal Unix. Guardarlo en un campo que representa hora de pared produce timestamps incompatibles con consumidores que esperan tiempo real.
 
-**Riesgo residual:** la política de validez necesita pruebas específicas para resultados parciales. Un resultado de cero puede ser válido en algunos campos y significar “dato ausente” en otros; no se debe imponer una interpretación uniforme sin considerar cada métrica. También debe definirse claramente cómo se propaga la antigüedad del último valor válido cuando un recolector no se ejecuta en un ciclo.
+**Solution**  
+Calcular `collectedAtWallMs` desde la hora de pared de Windows y convertirla a milisegundos Unix.
 
-### 3.4 Recolectores del sistema y valores obsoletos
+**Rules and validation parameters of fixes**
+- Los campos de hora de pared deben usar una época documentada y unidades consistentes.
+- Reservar contadores monotónicos como `GetTickCount64()` para intervalos y medición de duración.
+- Verificar que el timestamp se aproxima a la hora Unix actual y que los deltas monotónicos siguen usando la fuente adecuada.
+- **Validación actual:** implementación inspeccionada; comprobación de runtime pendiente.
 
-Se revisaron campos que podían conservar datos del snapshot anterior cuando una llamada del sistema fallaba.
+## #006 — Umbrales absolutos bloqueados por una línea base estadística fría
 
-| Archivo | Cambio documentado |
-|---|---|
-| `SchedulerCollector.cpp` | Los contadores absolutos y los estados de hilos se reinician antes de volver a calcularlos; evita sumar contadores absolutos sobre una copia previa. |
-| `NetworkCollectors.cpp` | Se limpian campos de adaptadores, velocidades, gateways, proxy y listas asociadas antes de las consultas. |
-| `SecurityCollector.cpp` | Se reinician los resultados de seguridad; se evita que `uacConsentProcesses` se acumule entre llamadas y que `selfHashComputed` permanezca activo tras un fallo. |
-| `OsKernelCollector.cpp` | Se reinician inventario de drivers y contadores de kernel antes de las consultas nativas. |
-| `RegistryCollector.cpp` | Se reinician resultados de registro antes de consultar; se separan los contadores del entorno de usuario y se limpia el hash de PATH si falla la lectura. |
-| `PowerCollector.cpp` | Se reinician los campos del plan energético y de batería antes de consultar Windows/WMI; se evita conservar valores previos cuando la consulta falla o devuelve un sentinel de desconocido. |
-| `HardwareBoardCollector.cpp` | Se reinician los hashes SMBIOS y ACPI antes de consultar las tablas de firmware. |
+**Detail**  
+Si los umbrales de advertencia y criticidad dependen de que la línea base estadística ya esté caliente, una métrica puede superar un límite absoluto sin generar la alerta correspondiente durante el arranque.
 
-La política de reinicio debe mantenerse alineada con el contrato de cada campo. Si una pantalla necesita mostrar el último valor válido durante un fallo transitorio, ese comportamiento debe implementarse explícitamente con antigüedad/estado de obsolescencia, no dejando accidentalmente un valor anterior en el objeto actual.
+**Solution**  
+Evaluar los umbrales absolutos independientemente de la disponibilidad de una línea base estadística. Ignorar valores no finitos y mantener el requisito mínimo de muestras para la detección estadística. Evaluar la muestra actual antes de incorporarla a la línea base.
 
-### 3.5 Anomalías y línea base estadística
+**Rules and validation parameters of fixes**
+- Los umbrales absolutos deben funcionar desde la primera muestra válida.
+- La detección estadística debe exigir un mínimo de 10 muestras de baseline.
+- Ignorar valores NaN e infinitos.
+- La muestra actual no debe diluir su propia desviación antes de ser evaluada.
+- Se añadieron casos para CPU al 85 % (advertencia) y 96 % (crítico) sin baseline caliente.
+- **Validación actual:** casos añadidos al código de tests; ejecución en Windows pendiente.
 
-Se ajustó el detector para que los umbrales absolutos de advertencia y criticidad puedan evaluarse antes de que la línea base estadística esté caliente. Los valores no finitos se ignoran y la detección estadística sigue requiriendo muestras suficientes. La muestra actual se evalúa antes de actualizar la línea base para que no diluya su propia desviación.
+## #007 — Acceso concurrente a la configuración
 
-Se añadieron casos de prueba para umbrales de CPU de advertencia y criticidad sin una línea base caliente. **Los casos están escritos en el repositorio, pero no se afirma que se hayan ejecutado en Windows en esta intervención.**
+**Detail**  
+Devolver una referencia a configuración compartida después de liberar el bloqueo permite que otros hilos la modifiquen mientras el llamador la lee. Guardar o aplicar ajustes desde lecturas inconsistentes puede causar carreras y diferencias entre configuración persistida y configuración activa.
 
-### 3.6 Concurrencia, configuración y ciclo de vida
+**Solution**  
+Hacer que `GetConfig()` devuelva una copia protegida por `configMutex_`. Usar snapshots locales al guardar, recargar o ajustar temporizadores; proteger por separado las lecturas del estado compartido y reaplicar la configuración recargada a los subsistemas compatibles.
 
-Cambios documentados en la rama:
-- `GetConfig()` devuelve una copia de la configuración bajo bloqueo, no una referencia cuyo bloqueo ya se ha liberado.
-- El guardado y la recarga trabajan con snapshots de configuración para evitar lecturas concurrentes inconsistentes.
-- La recarga reaplica ajustes compatibles a logging, notificaciones, sonido y temporizador de frames.
-- El recorte de historial recibe la capacidad copiada en vez de leer configuración compartida sin sincronización.
-- El inicio del hilo de telemetría detecta fallos de `_beginthreadex`.
-- El cierre espera a que el worker termine antes de permitir que se destruya el objeto propietario.
-- El manejo normal de eventos de ventana se sincroniza con el estado compartido; `WM_DESTROY` queda fuera del bloqueo porque el cierre espera al worker.
+**Rules and validation parameters of fixes**
+- No exponer referencias a estado mutable compartido fuera del alcance de su bloqueo.
+- Mantener un orden de bloqueo coherente y evitar operaciones de espera dentro de bloqueos que puedan necesitar otros hilos.
+- Comprobar que guardar, recargar, reiniciar y volver a leer produce valores coherentes en UI y runtime.
+- Ejecutar pruebas repetidas de recarga bajo actividad; buscar deadlocks y carreras.
+- **Validación actual:** cambios inspeccionados; pruebas de estrés pendientes.
 
-Estos cambios reducen riesgos evidentes de carrera y uso después de liberar recursos, pero requieren pruebas de estrés de arranque, recarga, interacción UI y cierre durante telemetría activa.
+## #008 — Cierre con worker de telemetría aún activo
 
-### 3.7 Configuración persistida y notificaciones
+**Detail**  
+Un cierre que abandona la espera del hilo de telemetría tras un timeout puede permitir que el worker continúe usando el objeto propietario después de su destrucción.
 
-- El guardado deriva las claves administradas a partir de `GetSettingsRegistry()`, evitando depender de una lista fija desactualizada.
-- Se normalizan los límites de configuración de la cola de notificaciones.
-- Una pila desbordada conserva las alertas más recientes.
-- Una duración inválida se limita a un mínimo y una capacidad no positiva puede deshabilitar la cola.
+**Solution**  
+Detectar fallos al crear el hilo mediante `_beginthreadex` y esperar a que el worker termine antes de destruir el objeto propietario.
 
-La revisión funcional pendiente debe comprobar que los valores guardados, los valores mostrados en la UI y los valores aplicados al runtime coinciden tras guardar, reiniciar y recargar.
+**Rules and validation parameters of fixes**
+- No destruir el estado compartido mientras un worker pueda acceder a él.
+- Cada ruta de inicio debe contemplar el fallo de creación del hilo.
+- Probar el cierre durante una consulta lenta, durante actividad de UI y después de múltiples ciclos de inicio/cierre.
+- **Validación actual:** lógica inspeccionada; prueba de estrés en Windows pendiente.
 
-### 3.8 Código obsoleto y límites de eliminación
+## #009 — Campos obsoletos en recolectores del sistema
 
-Se eliminaron implementaciones consideradas duplicadas o fuera del camino de ejecución activo:
-- `SnapshotStubs.cpp`
-- `ThresholdDetector`
-- `SnapshotChangeDetector`
-- sus entradas correspondientes en los scripts de build.
+**Detail**  
+Varios recolectores conservaban campos del snapshot previo si una consulta fallaba o devolvía un resultado incompleto. Esto podía publicar inventarios, contadores, valores de energía o hashes antiguos como si fueran actuales.
 
-Se conservaron deliberadamente:
-- `EntityTracker`, utilizado por `ProcessChangeDetector`.
-- `CorrelationEngine` y `StateStore`, utilizados por `PipelineOrchestrator`.
+**Solution**  
+Reiniciar los campos que cada recolector posee antes de consultar el sistema y utilizar estados desconocidos o indicadores de validez cuando corresponda. Se aplicaron cambios en scheduler, red, seguridad, kernel/OS, registro, energía y firmware/placa base.
 
-La eliminación de código debe continuar siguiendo esta regla: confirmar que está fuera de la ruta activa o duplica una implementación vigente y que no aporta comportamiento único útil. Las decisiones de arquitectura pendientes se mantienen separadas de esta estabilización.
+**Rules and validation parameters of fixes**
+- Cada recolector debe definir los campos que posee y reiniciar sus resultados antes de reconstruirlos.
+- No convertir un fallo de consulta en un cero válido ni mantener silenciosamente un dato antiguo como dato actual.
+- Si el producto necesita conservar el último valor válido para mostrarlo, debe acompañarse de estado de obsolescencia y antigüedad explícitos.
+- Simular fallos parciales por recolector y verificar que no sobreviven resultados antiguos sin señalizar.
+- **Validación actual:** cambios inspeccionados; matriz completa de fallo/recuperación pendiente.
 
-## 4. Issues y seguimiento
+## #010 — Validez de diagnóstico de red ambigua
 
-### Issue principal
+**Detail**  
+Los diagnósticos de red combinan consultas de adaptadores y tablas/conectividad. Sin registrar si las consultas útiles tuvieron éxito, los consumidores pueden tratar resultados parciales como una muestra completa.
 
-[#7 — Telemetría: validar frescura y errores en todos los recolectores](https://github.com/belfegor442/Monix-31ago-stable/issues/7)
+**Solution**  
+Reiniciar los campos de diagnóstico al inicio de la recolección y calcular `networkSampleValid` a partir del resultado de las consultas relevantes, en lugar de inferir éxito solo por valores heredados.
 
-Debe permanecer abierto hasta que se comprueben los casos de fallo parcial, la semántica de muestras no ejecutadas y las regresiones en Windows.
+**Rules and validation parameters of fixes**
+- Documentar qué consultas son obligatorias y cuáles permiten un resultado parcial válido.
+- Una respuesta parcial debe distinguirse de un fallo total.
+- Probar fallo de enumeración de adaptadores, fallo de tabla TCP, ausencia real de interfaces y recuperación.
+- **Validación actual:** cambios inspeccionados; pruebas de escenarios parciales pendientes.
 
-### Issues relacionados que no se consideran resueltos por este informe
+## #011 — Límites y sincronización de la cola de notificaciones
 
-- [#2 — Tests bloqueados por herramientas ausentes](https://github.com/belfegor442/Monix-31ago-stable/issues/2): la incidencia registra `slangc.exe` ausente y `rcedit.exe` no disponible. La suite debe distinguir los fallos reales de las pruebas que dependen de herramientas externas.
-- [#3 — Capa core v2 sin conectar](https://github.com/belfegor442/Monix-31ago-stable/issues/3): necesita una decisión de arquitectura explícita (conectar, retirar o congelar/documentar).
-- [#5 — Fuentes duplicadas/stubs en el build](https://github.com/belfegor442/Monix-31ago-stable/issues/5): quedan verificaciones de consistencia del build separadas de las eliminaciones efectuadas en esta rama.
-- [#1 — Validación E2E del auto-updater](https://github.com/belfegor442/Monix-31ago-stable/issues/1): queda fuera del alcance de este informe.
+**Detail**  
+Valores de configuración inválidos o una cola desbordada pueden provocar una pila de notificaciones fuera de los límites esperados, duración no válida o retención de alertas antiguas.
 
-## 5. Estado del repositorio en la revisión
+**Solution**  
+Añadir reconfiguración explícita de la cola, normalizar capacidad y duración, limpiar cuando se deshabilita o la configuración es inválida y descartar las alertas más antiguas al desbordarse para conservar las recientes.
 
-En la consulta de GitHub realizada para este informe:
-- La rama `fix/anomaly-thresholds` estaba 86 commits por delante y 0 por detrás de `master`.
-- El diff de la rama incluía 29 archivos cambiados.
-- El PR #6 seguía abierto y en borrador.
-- La comprobación de mergeabilidad no era positiva en esa consulta; debe revisarse de nuevo después de los cambios y antes de integrar.
-- No se obtuvieron estados de CI asociados al commit consultado.
+**Rules and validation parameters of fixes**
+- La capacidad debe ser no negativa y la duración debe tener un mínimo de 250 ms.
+- La configuración deshabilitada o inválida no debe dejar una cola en estado inconsistente.
+- Probar capacidad cero, duración inferior al mínimo, desbordamiento y recarga de configuración.
+- **Validación actual:** lógica inspeccionada; ejecución de pruebas pendiente.
 
-Estos datos son una fotografía del momento de la consulta y pueden cambiar con nuevos commits o ejecuciones de CI.
+## #012 — Código duplicado o stubs en rutas de build
 
-## 6. Plan de validación obligatorio
+**Detail**  
+Los stubs y detectores duplicados aumentan la ambigüedad sobre qué implementación se compila y ejecuta, y pueden ocultar rutas de código obsoletas.
 
-### P0 — Antes de considerar la rama integrable
-- [ ] Ejecutar `Monix/Monix/build.ps1` en un entorno Windows con Visual Studio y Windows SDK.
-- [ ] Ejecutar `Monix.exe --test` y conservar la salida completa.
-- [ ] Resolver o clasificar correctamente los tests que dependen de `slangc.exe` y `rcedit.exe`; no ocultar fallos como éxitos.
-- [ ] Revisar el diff completo de `Snapshot.hpp` y los consumidores para confirmar compatibilidad de todos los campos.
-- [ ] Volver a comprobar el estado del PR, los conflictos y los checks de CI.
+**Solution**  
+Eliminar `SnapshotStubs.cpp`, `ThresholdDetector`, `SnapshotChangeDetector` y las entradas de build correspondientes. Conservar `EntityTracker`, `CorrelationEngine` y `StateStore` porque siguen teniendo consumidores activos identificados.
 
-### P1 — Regresión de telemetría
-- [ ] Ejecutar muchos ciclos y confirmar que `processes` y `flows` no se duplican.
-- [ ] Probar primera muestra, muestra vacía válida, fallo de API y recuperación posterior.
-- [ ] Simular fallos de consultas de red, registro, energía y firmware; confirmar que no se publican valores antiguos como si fueran nuevos.
-- [ ] Verificar deltas de CPU, red, disco y scheduler en secuencias normales y tras fallos.
-- [ ] Verificar que los recolectores de menor frecuencia no generan alertas o baselines a partir de datos térmicos retenidos.
-- [ ] Verificar límites de notificaciones, recarga de configuración y persistencia.
+**Rules and validation parameters of fixes**
+- Eliminar código solo tras confirmar que no aporta comportamiento único ni tiene consumidores activos.
+- Mantener sincronizados los archivos fuente y las listas del sistema de build.
+- Compilar todos los objetivos y revisar referencias residuales antes de cerrar el hallazgo.
+- **Validación actual:** cambios inspeccionados; compilación y revisión completa del build pendientes.
 
-### P1 — Concurrencia y recursos
-- [ ] Cerrar la aplicación mientras el worker está activo y durante un ciclo de consulta lento.
-- [ ] Repetir inicio/cierre y recarga de configuración para detectar carreras o deadlocks.
-- [ ] Revisar la vida útil de recursos del renderer y sus rutas de fallback.
-- [ ] Confirmar que los bloqueos no se mantienen durante operaciones que puedan esperar al worker.
+## #013 — Dependencias de pruebas no disponibles
 
-### P2 — Calidad y mantenimiento
-- [ ] Completar el inventario de recolectores con una matriz de campo, frecuencia, validez, antigüedad y comportamiento ante error.
-- [ ] Revisar consistencia de fuentes y objetos incluidos por `build.ps1`.
-- [ ] Decidir y documentar el alcance de la arquitectura core v2.
-- [ ] Añadir pruebas automatizadas para la semántica `sampled / valid / stale`.
+**Detail**  
+La validación de algunas rutas depende de herramientas externas como `slangc.exe` y `rcedit.exe`, que no estaban disponibles en el entorno registrado por el issue correspondiente.
 
-## 7. Criterios de cierre
+**Solution**  
+Mantener la incidencia de tooling documentada y clasificar cada prueba según si puede ejecutarse, necesita una dependencia o falla realmente. No presentar un test bloqueado como aprobado.
 
-La auditoría de telemetría puede considerarse cerrada cuando:
-1. Cada campo de telemetría tenga un comportamiento definido para consulta correcta, fallo parcial y ciclo no muestreado.
-2. Los consumidores distingan un cero válido de un dato ausente y de un valor obsoleto.
-3. Las pruebas demuestren que los snapshots no duplican colecciones ni acumulan contadores absolutos accidentalmente.
-4. La compilación y la suite se hayan ejecutado en Windows, con fallos, skips y dependencias documentados.
-5. El PR se haya revisado sobre su diff final y el estado de integración/CI sea conocido.
-6. Los issues que quedan fuera de alcance sigan abiertos o tengan una resolución independiente documentada.
+**Rules and validation parameters of fixes**
+- Registrar comandos, entorno, dependencias, resultado y salida relevante.
+- Separar explícitamente PASS, FAIL y BLOCKED/SKIPPED.
+- Ejecutar `Monix/Monix/build.ps1` y `Monix.exe --test` en un entorno Windows preparado.
+- **Validación actual:** no ejecutada en este entorno; permanece pendiente.
 
-## 8. Historial de cambios del informe
+## #014 — Validación de integración incompleta
 
-- **2026-10-01:** consolidación de los hallazgos de estabilidad de snapshots, validez de telemetría, recolectores, configuración, sincronización y cierre; enlace al issue #7 y al PR #6.
-- Este documento debe actualizarse en cada nueva tanda de auditoría, junto con `docs/STABILIZATION_AUDIT.md` y los issues relacionados.
+**Detail**  
+El PR #6 sigue sujeto a revisión y no se dispone en este informe de una ejecución verificada de compilación y tests de Windows. La inspección estática por sí sola no demuestra que el conjunto de cambios sea integrable ni que no existan regresiones.
+
+**Solution**  
+Mantener la integración pendiente hasta ejecutar build y tests, revisar el diff final, comprobar los estados de CI y resolver o clasificar los fallos encontrados.
+
+**Rules and validation parameters of fixes**
+- No declarar el PR listo para merge o distribución sin evidencia de build y tests.
+- Confirmar estado de conflictos y CI sobre el commit final, no sobre una revisión anterior.
+- Documentar fallos, skips y herramientas ausentes sin ocultarlos.
+- **Validación actual:** pendiente.

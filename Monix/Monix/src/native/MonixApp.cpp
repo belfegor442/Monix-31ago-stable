@@ -283,7 +283,9 @@ void MonixApp::LoadConfig(bool logEvent) {
 }
 
 void MonixApp::SaveConfig() const {
-  monix::SaveConfigToFile(paths_.configFile, config_);
+  // Persist a coherent snapshot; config_ can be reloaded or changed by UI actions.
+  const Config configSnapshot = GetConfig();
+  monix::SaveConfigToFile(paths_.configFile, configSnapshot);
 }
 
 void MonixApp::TrimHistoryBuffers(int historyCapacity) {

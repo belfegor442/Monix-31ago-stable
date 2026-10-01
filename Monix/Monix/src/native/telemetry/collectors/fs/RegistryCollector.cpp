@@ -42,6 +42,29 @@ unsigned long HashRegistryValues(HKEY hKey) {
 }
 
 void CollectRegistryData(Snapshot& snapshot) {
+  // A poll starts from the prior Snapshot. Clear every registry-owned output
+  // before querying so inaccessible keys cannot retain old values.
+  snapshot.regKeyCountRun = snapshot.regValueCountRun = 0; snapshot.regHashRun = 0;
+  snapshot.regKeyCountRunOnce = snapshot.regValueCountRunOnce = 0; snapshot.regHashRunOnce = 0;
+  snapshot.regKeyCountShell = snapshot.regValueCountShell = 0; snapshot.regHashShell = 0;
+  snapshot.regKeyCountPolicies = snapshot.regValueCountPolicies = 0; snapshot.regHashPolicies = 0;
+  snapshot.regKeyCountServices = snapshot.regValueCountServices = 0; snapshot.regHashServices = 0;
+  snapshot.regKeyCountDrivers = snapshot.regValueCountDrivers = 0; snapshot.regHashDrivers = 0;
+  snapshot.regKeyCountFirewall = snapshot.regValueCountFirewall = 0; snapshot.regHashFirewall = 0;
+  snapshot.regKeyCountUac = snapshot.regValueCountUac = 0; snapshot.regHashUac = 0;
+  snapshot.regKeyCountTaskSched = snapshot.regValueCountTaskSched = 0; snapshot.regHashTaskSched = 0;
+  snapshot.regKeyCountCom = snapshot.regValueCountCom = 0; snapshot.regHashCom = 0;
+  snapshot.regKeyCountTelemetry = snapshot.regValueCountTelemetry = 0; snapshot.regHashTelemetry = 0;
+  snapshot.regKeyCountAudit = snapshot.regValueCountAudit = 0; snapshot.regHashAudit = 0;
+  snapshot.regKeyCountEnv = snapshot.regValueCountEnv = 0; snapshot.regHashEnv = 0;
+  snapshot.regKeyCountPath = snapshot.regValueCountPath = 0; snapshot.regHashPath = 0;
+  snapshot.regKeyCountAppAssoc = snapshot.regValueCountAppAssoc = 0; snapshot.regHashAppAssoc = 0;
+  snapshot.regKeyCountShellExt = snapshot.regValueCountShellExt = 0; snapshot.regHashShellExt = 0;
+  snapshot.regKeyCountDefApp = snapshot.regValueCountDefApp = 0; snapshot.regHashDefApp = 0;
+  snapshot.regKeyCountFileAssoc = snapshot.regValueCountFileAssoc = 0; snapshot.regHashFileAssoc = 0;
+  snapshot.regHashEnvPath = 0;
+  snapshot.startupFolderCount = 0;
+  snapshot.envVarCount = 0;
   struct RegMonKey {
     const wchar_t* subKey;
     int* outKeyCount;
@@ -62,7 +85,6 @@ void CollectRegistryData(Snapshot& snapshot) {
     { L"SOFTWARE\\Classes\\CLSID", &snapshot.regKeyCountCom, &snapshot.regValueCountCom, &snapshot.regHashCom },
     { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack", &snapshot.regKeyCountTelemetry, &snapshot.regValueCountTelemetry, &snapshot.regHashTelemetry },
     { L"SYSTEM\\CurrentControlSet\\Control\\Lsa", &snapshot.regKeyCountAudit, &snapshot.regValueCountAudit, &snapshot.regHashAudit },
-    { L"Environment", &snapshot.regKeyCountEnv, &snapshot.regValueCountEnv, &snapshot.regHashEnv },
     { L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", &snapshot.regKeyCountPath, &snapshot.regValueCountPath, &snapshot.regHashPath },
     { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts", &snapshot.regKeyCountAppAssoc, &snapshot.regValueCountAppAssoc, &snapshot.regHashAppAssoc },
     { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved", &snapshot.regKeyCountShellExt, &snapshot.regValueCountShellExt, &snapshot.regHashShellExt },
@@ -88,9 +110,10 @@ void CollectRegistryData(Snapshot& snapshot) {
 
   HKEY hEnv;
   if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0, KEY_READ, &hEnv) == ERROR_SUCCESS) {
-    DWORD valueCount = 0;
-    RegQueryInfoKeyW(hEnv, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &valueCount, nullptr, nullptr, nullptr, nullptr);
-    snapshot.regKeyCountEnv = static_cast<int>(valueCount);
+    DWORD subKeyCount = 0, valueCount = 0;
+    RegQueryInfoKeyW(hEnv, nullptr, nullptr, nullptr, &subKeyCount, nullptr, nullptr, &valueCount, nullptr, nullptr, nullptr, nullptr);
+    snapshot.regKeyCountEnv = static_cast<int>(subKeyCount);
+    snapshot.regValueCountEnv = static_cast<int>(valueCount);
     snapshot.regHashEnv = HashRegistryValues(hEnv);
     RegCloseKey(hEnv);
   }

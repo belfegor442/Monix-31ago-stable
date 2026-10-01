@@ -27,10 +27,12 @@ void NotificationQueue::Queue(const LogEntry& entry) {
     item.level = entry.level;
     item.eventId = entry.eventId;
     item.expiresAtMs = GetTickCount64() + config_.durationMs;
-    // M6 FIX: Use O(1) push_back instead of O(n) insert at front.
+    // Append in O(1), then discard the oldest entries if the stack is full.
+    // resize(maxStack) would keep the oldest items and silently discard this new alert.
     items_.push_back(std::move(item));
     if (static_cast<int>(items_.size()) > config_.maxStack) {
-      items_.resize(config_.maxStack);
+      const auto excess = items_.size() - static_cast<std::size_t>(config_.maxStack);
+      items_.erase(items_.begin(), items_.begin() + static_cast<std::ptrdiff_t>(excess));
     }
     if (onAlertSound) {
       shouldPlaySound = true;

@@ -5,14 +5,19 @@
 namespace monix {
 
 NotificationQueue::NotificationQueue(const NotificationQueueConfig& config)
-    : config_(config) {}
+    : config_(config) {
+  // A non-positive stack size disables queued notifications. Clamp duration
+  // so invalid config values cannot create immediately-expired toast entries.
+  config_.maxStack = std::max(0, config_.maxStack);
+  config_.durationMs = std::max(250, config_.durationMs);
+}
 
 void NotificationQueue::Queue(const LogEntry& entry) {
   bool shouldPlaySound = false;
   int soundLevel = 0;
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!config_.enabled) return;
+    if (!config_.enabled || config_.maxStack <= 0) return;
     if (entry.level != LogLevel::Error && entry.level != LogLevel::Critical) return;
 
     NotificationItem item;
@@ -40,7 +45,9 @@ void NotificationQueue::Queue(const LogEntry& entry) {
 void NotificationQueue::Reconfigure(const NotificationQueueConfig& config) {
   std::lock_guard<std::mutex> lock(mutex_);
   config_ = config;
-  if (!config_.enabled) {
+  config_.maxStack = std::max(0, config_.maxStack);
+  config_.durationMs = std::max(250, config_.durationMs);
+  if (!config_.enabled || config_.maxStack <= 0) {
     items_.clear();
   } else if (config_.maxStack <= 0) {
     items_.clear();

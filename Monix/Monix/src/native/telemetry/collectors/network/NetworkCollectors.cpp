@@ -111,12 +111,14 @@ void CollectNetworkDiagnostics(Snapshot& snapshot) {
   snapshot.dnsResolutionOk = (snapshot.dnsResolutionMs >= 0) ? 1 : 0;
   snapshot.routeTableHash = ComputeRouteTableHash();
 
+  bool adapterQuerySucceeded = false;
   ULONG aaSize = 0;
   GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX, nullptr, nullptr, &aaSize);
   if (aaSize > 0) {
     std::vector<BYTE> aaBuf(aaSize);
     auto* aa = reinterpret_cast<PIP_ADAPTER_ADDRESSES>(aaBuf.data());
     if (GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_INCLUDE_PREFIX, nullptr, aa, &aaSize) == NO_ERROR) {
+      adapterQuerySucceeded = true;
       snapshot.netAdapterCount = 0;
       snapshot.netAdapterOperStatuses.clear();
       snapshot.netAdapterTypes.clear();
@@ -197,6 +199,8 @@ std::uint64_t CountTcpTeardownStates() {
     }
   }
   return count;
+  snapshot.networkSampleValid = adapterQuerySucceeded || snapshot.pingRttMs >= 0 || snapshot.dnsResolutionMs >= 0;
+
 }
 
 }

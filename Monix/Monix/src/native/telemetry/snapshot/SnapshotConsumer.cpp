@@ -284,13 +284,13 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
   }
 
   // --- Thermal alerts (immediate, crossing threshold) ---
-  if (snapshot.cpuCoreTempC > 85.0 && (!hadPrevious || previous.cpuCoreTempC <= 85.0)) {
+  if (snapshot.thermalSampled && snapshot.cpuCoreTempC > 85.0 && (!hadPrevious || previous.cpuCoreTempC <= 85.0)) {
     state_.ueoCorrelator.AddSignal({L"thermal", L"CPU " + std::to_wstring(static_cast<int>(snapshot.cpuCoreTempC)) + L"C", snapshot.cpuCoreTempC, monotonicNs});
     PushLog(L"THERMAL", L"WARNING",
       L"CPU temp " + std::to_wstring(static_cast<int>(snapshot.cpuCoreTempC)) + L"C",
       ColorRole::Warning, L"thermal", L"cpu", L"event=thermal_cpu_high");
   }
-  if (snapshot.cpuCoreTempC > 95.0 && (!hadPrevious || previous.cpuCoreTempC <= 95.0)) {
+  if (snapshot.thermalSampled && snapshot.cpuCoreTempC > 95.0 && (!hadPrevious || previous.cpuCoreTempC <= 95.0)) {
     state_.ueoCorrelator.AddSignal({L"thermal", L"CPU CRITICAL " + std::to_wstring(static_cast<int>(snapshot.cpuCoreTempC)) + L"C", snapshot.cpuCoreTempC, monotonicNs});
     PushLog(L"THERMAL", L"CRITICAL",
       L"CPU CRITICAL " + std::to_wstring(static_cast<int>(snapshot.cpuCoreTempC)) + L"C",

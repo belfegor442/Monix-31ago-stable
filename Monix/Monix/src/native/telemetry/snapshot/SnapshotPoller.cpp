@@ -31,11 +31,21 @@ Snapshot MonixApp::PollSnapshot() {
 Snapshot MonixApp::PollNativeSnapshot() {
   g_phase = "POLL:ENTER";
   internal::HeapOk("ENTER");
-  const int sc = state_.session.sampleCount;
   auto snapshotPtr = std::make_unique<Snapshot>();
   Snapshot& snapshot = *snapshotPtr;
-  if (state_.hasPreviousSnapshot) {
-    snapshot = state_.snapshot;
+  bool hasPreviousSnapshot = false;
+  int previousThreadCount = 0;
+  {
+    // Polling runs outside the state lock, while the UI reads state under it.
+    // Take the previous-snapshot values atomically to avoid racing ConsumeSnapshot.
+    std::lock_guard<std::recursive_mutex> stateLock(stateMutex_);
+    hasPreviousSnapshot = state_.hasPreviousSnapshot;
+    if (hasPreviousSnapshot) {
+      snapshot = state_.snapshot;
+      previousThreadCount = state_.snapshot.threadCount;
+    } else {
+      previousThreadCount = snapshot.threadCount;
+    }
   }
   static std::uint64_t s_nextSnapshotId = 1;
   snapshot.snapshotId = s_nextSnapshotId++;
@@ -481,8 +491,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
       std::max(0, snapshot.readyThreadCount - static_cast<int>(snapshot.cpuLogicalCpus)) : 0;
     snapshot.systemCallsPerSec = -1;
 
-    const int prevThreadCount = state_.hasPreviousSnapshot ? state_.snapshot.threadCount : snapshot.threadCount;
-    snapshot.threadCountDelta = snapshot.threadCount - prevThreadCount;
+    snapshot.threadCountDelta = snapshot.threadCount - previousThreadCount;
     snapshot.threadCreationDelta = snapshot.threadCountDelta > 0 ? snapshot.threadCountDelta : 0;
     snapshot.threadTerminationDelta = snapshot.threadCountDelta < 0 ? -snapshot.threadCountDelta : 0;
   } else {

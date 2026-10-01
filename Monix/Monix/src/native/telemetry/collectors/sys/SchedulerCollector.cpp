@@ -105,6 +105,19 @@ struct SYSTEM_PROCESS_INFORMATION {
 };
 
 void CollectSchedulerData(Snapshot& snapshot) {
+  // PollNativeSnapshot starts from the previous snapshot. These fields are
+  // absolute/current counters, not deltas, so never accumulate into the copy.
+  snapshot.processorCount = 0;
+  snapshot.totalContextSwitches = 0;
+  snapshot.totalInterruptCount = 0;
+  snapshot.totalDpcCount = 0;
+  snapshot.totalIsrCount = 0;
+  snapshot.suspendedThreadCount = 0;
+  snapshot.readyThreadCount = 0;
+  snapshot.waitingThreadCount = 0;
+  snapshot.realtimeThreadCount = 0;
+  snapshot.highPriorityThreadCount = 0;
+
   auto ntQuery = GetNtQuerySystemInfo();
   if (!ntQuery) return;
 

@@ -94,6 +94,18 @@ std::uint64_t ComputeRouteTableHash() {
 }
 
 void CollectNetworkDiagnostics(Snapshot& snapshot) {
+  // The caller seeds Snapshot from the previous poll. Clear diagnostic fields
+  // that this collector owns so a failed OS query cannot publish stale state.
+  snapshot.netAdapterCount = 0;
+  snapshot.netPrimaryLinkSpeedBps = 0;
+  snapshot.proxyEnabled = 0;
+  snapshot.netAdapterAddresses.clear();
+  snapshot.netAdapterGateways.clear();
+  snapshot.netAdapterSpeeds.clear();
+  snapshot.netAdapterOperStatuses.clear();
+  snapshot.netAdapterTypes.clear();
+  snapshot.vpnAdapterDescriptions.clear();
+
   snapshot.pingRttMs = IcmpPingGateway();
   snapshot.dnsResolutionMs = ProbeDnsResolution();
   snapshot.dnsResolutionOk = (snapshot.dnsResolutionMs >= 0) ? 1 : 0;

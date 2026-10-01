@@ -12,6 +12,9 @@ This branch is a stabilization pass over the native Windows runtime. New product
 - Snapshot::collectedAtWallMs now stores Unix wall-clock milliseconds derived from GetSystemTimeAsFileTime. It previously stored GetTickCount64() (system uptime) under a wall-clock field name.
 - Config saving now derives the set of registry-owned keys from GetSettingsRegistry() instead of a stale hard-coded allowlist, preventing duplicate registry settings from being preserved as unknown extras.
 - Live config reload now reapplies supported runtime settings to the log manager, notification queue, sound player, and frame timer instead of only replacing the Config struct.
+- Config reload and config save use a copied `Config` snapshot; history trimming receives the copied capacity rather than reading `config_` without synchronization.
+- Snapshot polling reads `session.sampleCount`, `hasPreviousSnapshot`, and the previous thread count under `stateMutex_`, then uses those local values for the polling cycle.
+- Notification queue settings are normalized; a non-positive stack size disables queued notifications, invalid short durations are clamped, and overflowing stacks retain the newest alerts.
 - Removed an empty per-process handle-count query whose result was discarded.
 - Serialized normal UI event handling with stateMutex_ so input/render paths cannot race the telemetry worker over AppState containers; WM_DESTROY remains outside the lock because shutdown waits for the worker.
 - Removed obsolete telemetry implementations that were not part of the active runtime path:
@@ -33,9 +36,9 @@ The branch has not been compiled with the Windows Visual Studio toolchain in thi
 2. AppState synchronization between UI and telemetry threads.
 3. Renderer resource lifecycle and shutdown ordering.
 4. Configuration serialization/defaults versus runtime settings.
-6. Error paths that silently fall back to stale snapshot values.
-7. End-to-end test coverage for startup, telemetry loss, configuration reload, renderer fallback, and shutdown.
-8. Build-script source/object consistency.
+5. Error paths that silently fall back to stale snapshot values.
+6. End-to-end test coverage for startup, telemetry loss, configuration reload, renderer fallback, and shutdown.
+7. Build-script source/object consistency.
 
 ## Dead-code rule
 

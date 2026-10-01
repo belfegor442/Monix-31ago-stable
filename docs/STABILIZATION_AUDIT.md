@@ -1,5 +1,7 @@
 # Monix Stabilization Audit
 
+**Detailed report:** [MONIX_STABILIZATION_REPORT_2026-10-01.md](reports/MONIX_STABILIZATION_REPORT_2026-10-01.md). This report consolidates findings, applied changes, issue tracking, residual risks, and required validation steps.
+
 ## Scope
 
 This branch is a stabilization pass over the native Windows runtime. New product features and the auto-updater are intentionally out of scope.

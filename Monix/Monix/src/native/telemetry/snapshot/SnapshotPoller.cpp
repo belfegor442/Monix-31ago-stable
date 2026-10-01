@@ -366,6 +366,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
   lastNetworkInBytes_ = totalNetIn;
   lastNetworkOutBytes_ = totalNetOut;
 
+  snapshot.flows.clear();
   std::map<int, NetworkFlow> flowByPid;
   auto flowName = [&](DWORD pid) {
     const auto name = processNames.find(static_cast<int>(pid));

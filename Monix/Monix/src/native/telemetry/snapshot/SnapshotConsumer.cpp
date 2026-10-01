@@ -21,7 +21,11 @@
   auto& cpuSrc = health.GetSource(L"cpu");
   cpuSrc.name = L"cpu";
   cpuSrc.staleAfterNs = 3000000000ULL;
-  cpuSrc.RecordSuccess(monotonicNs);
+  if (snapshot.cpuSampleValid) {
+    cpuSrc.RecordSuccess(monotonicNs);
+  } else {
+    cpuSrc.RecordFailure(monotonicNs, L"CPU sample invalid");
+  }
 
   auto& ramSrc = health.GetSource(L"ram");
   ramSrc.name = L"ram";
@@ -62,7 +66,7 @@
   auto& thermalSrc = health.GetSource(L"thermal");
   thermalSrc.name = L"thermal";
   thermalSrc.staleAfterNs = 10000000000ULL;
-  if (snapshot.cpuCoreTempC > 0.0 || snapshot.gpuTempC > 0.0) {
+  if (snapshot.thermalSampled && (snapshot.cpuCoreTempC > 0.0 || snapshot.gpuTempC > 0.0)) {
     thermalSrc.RecordSuccess(monotonicNs);
   } else {
     thermalSrc.RecordFailure(monotonicNs, L"no thermal data");

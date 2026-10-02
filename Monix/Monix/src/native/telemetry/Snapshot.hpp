@@ -59,6 +59,7 @@ struct Snapshot {
   bool diskSampleValid = false;
   bool networkSampleValid = false;
   bool processSampleValid = false;
+  bool tcpTableValid = false;
   std::wstring selfMemoryState = L"UNKNOWN";
   std::uint64_t diskReadBytesPerSec = 0;
   std::uint64_t diskWriteBytesPerSec = 0;

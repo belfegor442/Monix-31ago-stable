@@ -67,7 +67,10 @@ void MonixApp::DrawNetworkView(HDC dc, const RECT& clientRect) {
   DrawSparkline(dc, upSpark, state_.history.netUpload, historyMax(state_.history.netUpload, 4.0), ColorRole::Primary);
   DrawSparkline(dc, latencySpark, state_.history.latency, historyMax(state_.history.latency, 25.0), ColorRole::UserInput);
 
-  DrawTextLine(dc, detailPanel.left + 18, detailPanel.top + 252, detailPanel.right - detailPanel.left - 36, L"DNS estimator: " + std::to_wstring(state_.snapshot.dnsPseudo) + L"/s", ColorRole::Engine, smallFont_);
+  const std::wstring dnsLabel = state_.snapshot.dnsPseudo >= 0
+    ? std::to_wstring(state_.snapshot.dnsPseudo) + L" ms"
+    : L"n/a";
+  DrawTextLine(dc, detailPanel.left + 18, detailPanel.top + 252, detailPanel.right - detailPanel.left - 36, L"DNS estimator: " + dnsLabel, ColorRole::Engine, smallFont_);
   DrawTextLine(dc, detailPanel.left + 18, detailPanel.top + 282, detailPanel.right - detailPanel.left - 36, L"Tracked process count: " + std::to_wstring(static_cast<int>(state_.snapshot.flows.size())), ColorRole::Dim, smallFont_);
   DrawTextLine(dc, detailPanel.left + 18, detailPanel.top + 312, detailPanel.right - detailPanel.left - 36, L"Collector: TCP inventory grouped by owning process", ColorRole::Dim, smallFont_);
   DrawTextRect(dc, RECT { detailPanel.left + 18, detailPanel.top + 346, detailPanel.right - 18, detailPanel.bottom - 18 }, L"Charts are stable and non-reactive: traffic, latency and noise do not alter the CRT treatment. Only the data changes, never the display personality.", ColorRole::Dim, smallFont_, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);

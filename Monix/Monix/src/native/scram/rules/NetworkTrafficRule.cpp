@@ -12,38 +12,41 @@ void NetworkTrafficRule::Evaluate(const Snapshot& current,
                                   std::vector<ScramFinding>& findings) {
   if (!previous) return;
   const Snapshot& prev = *previous;
+  const bool tcpOk = current.tcpTableValid && prev.tcpTableValid;
 
-  const int inboundDelta = (current.inboundConnections > prev.inboundConnections) ?
-    static_cast<int>(current.inboundConnections - prev.inboundConnections) :
-    -static_cast<int>(prev.inboundConnections - current.inboundConnections);
-  if (inboundDelta > 20) {
-    findings.push_back({
-      L"Inbound connection burst detected.",
-      L"Anomalous increase in inbound socket count.",
-      L"Inbound connection burst: +" + std::to_wstring(inboundDelta) + L" sockets.",
-      6
-    });
-  }
+  if (tcpOk) {
+    const int inboundDelta = (current.inboundConnections > prev.inboundConnections) ?
+      static_cast<int>(current.inboundConnections - prev.inboundConnections) :
+      -static_cast<int>(prev.inboundConnections - current.inboundConnections);
+    if (inboundDelta > 20) {
+      findings.push_back({
+        L"Inbound connection burst detected.",
+        L"Anomalous increase in inbound socket count.",
+        L"Inbound connection burst: +" + std::to_wstring(inboundDelta) + L" sockets.",
+        6
+      });
+    }
 
-  const int outboundDelta = (current.outboundConnections > prev.outboundConnections) ?
-    static_cast<int>(current.outboundConnections - prev.outboundConnections) :
-    -static_cast<int>(prev.outboundConnections - current.outboundConnections);
-  if (outboundDelta > 30) {
-    findings.push_back({
-      L"Outbound connection burst detected.",
-      L"Anomalous increase in outbound socket count.",
-      L"Outbound connection burst: +" + std::to_wstring(outboundDelta) + L" sockets.",
-      8
-    });
-  }
+    const int outboundDelta = (current.outboundConnections > prev.outboundConnections) ?
+      static_cast<int>(current.outboundConnections - prev.outboundConnections) :
+      -static_cast<int>(prev.outboundConnections - current.outboundConnections);
+    if (outboundDelta > 30) {
+      findings.push_back({
+        L"Outbound connection burst detected.",
+        L"Anomalous increase in outbound socket count.",
+        L"Outbound connection burst: +" + std::to_wstring(outboundDelta) + L" sockets.",
+        8
+      });
+    }
 
-  if (outboundDelta < -30) {
-    findings.push_back({
-      L"Connection teardown spike detected.",
-      L"Large number of outbound connections closed.",
-      L"Connection teardown spike: " + std::to_wstring(outboundDelta) + L" sockets.",
-      4
-    });
+    if (outboundDelta < -30) {
+      findings.push_back({
+        L"Connection teardown spike detected.",
+        L"Large number of outbound connections closed.",
+        L"Connection teardown spike: " + std::to_wstring(outboundDelta) + L" sockets.",
+        4
+      });
+    }
   }
 
   if (current.tcpResets > prev.tcpResets && prev.tcpResets > 0) {
@@ -88,17 +91,19 @@ void NetworkTrafficRule::Evaluate(const Snapshot& current,
     prevBandwidthSaturation_ = saturated;
   }
 
-  const int udpDelta = current.udpConnectionCount - prev.udpConnectionCount;
-  if (udpDelta < -40) {
-    findings.push_back({
-      L"UDP loss spike detected.",
-      L"Significant drop in active UDP connections.",
-      L"UDP connections dropped by " + std::to_wstring(-udpDelta) + L".",
-      10
-    });
+  if (current.udpConnectionCount >= 0 && prev.udpConnectionCount >= 0) {
+    const int udpDelta = current.udpConnectionCount - prev.udpConnectionCount;
+    if (udpDelta < -40) {
+      findings.push_back({
+        L"UDP loss spike detected.",
+        L"Significant drop in active UDP connections.",
+        L"UDP connections dropped by " + std::to_wstring(-udpDelta) + L".",
+        10
+      });
+    }
   }
 
-  if (current.outboundConnections < prev.outboundConnections * 0.5 && prev.outboundConnections > 20) {
+  if (tcpOk && current.outboundConnections < prev.outboundConnections * 0.5 && prev.outboundConnections > 20) {
     findings.push_back({
       L"Firewall drop event detected.",
       L"Established connections dropped sharply without local action.",
@@ -107,27 +112,30 @@ void NetworkTrafficRule::Evaluate(const Snapshot& current,
     });
   }
 
-  std::set<std::wstring> currentRemotePorts;
-  for (const auto& flow : current.flows) {
-    if (flow.state == L"ACTIVE") {
-      auto colon = flow.remote.find(L':');
-      if (colon != std::wstring::npos) {
-        currentRemotePorts.insert(flow.remote.substr(0, colon));
+  if (tcpOk) {
+    std::set<std::wstring> currentRemotePorts;
+    for (const auto& flow : current.flows) {
+      if (flow.state == L"ACTIVE") {
+        auto colon = flow.remote.find(L':');
+        if (colon != std::wstring::npos) {
+          currentRemotePorts.insert(flow.remote.substr(0, colon));
+        }
       }
     }
+    const bool portScan = currentRemotePorts.size() > 8;
+    if (portScan && !prevPortScan_) {
+      findings.push_back({
+        L"Port scan pattern detected.",
+        L"Abnormally many unique remote endpoints contacted.",
+        L"Port scan pattern: " + std::to_wstring(currentRemotePorts.size()) + L" unique remote endpoints.",
+        8
+      });
+    }
+    prevPortScan_ = portScan;
   }
-  const bool portScan = currentRemotePorts.size() > 8;
-  if (portScan && !prevPortScan_) {
-    findings.push_back({
-      L"Port scan pattern detected.",
-      L"Abnormally many unique remote endpoints contacted.",
-      L"Port scan pattern: " + std::to_wstring(currentRemotePorts.size()) + L" unique remote endpoints.",
-      8
-    });
-  }
-  prevPortScan_ = portScan;
 
-  const bool networkPressure = current.latencyMs >= 45 || current.outboundConnections >= 180;
+  const bool networkPressure = current.latencyMs >= 45 ||
+    (current.tcpTableValid && current.outboundConnections >= 180);
   if (networkPressure && !prevNetworkPressure_) {
     findings.push_back({
       L"Network latency or socket fan-out is above the nominal baseline.",

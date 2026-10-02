@@ -102,10 +102,11 @@ Snapshot MonixApp::PollNativeSnapshot() {
 
   PERFORMANCE_INFORMATION performance {};
   performance.cb = sizeof(performance);
-  GetPerformanceInfo(&performance, sizeof(performance));
-  snapshot.handleCount = static_cast<int>(performance.HandleCount);
-  snapshot.processCount = static_cast<int>(performance.ProcessCount);
-  snapshot.threadCount = static_cast<int>(performance.ThreadCount);
+  if (GetPerformanceInfo(&performance, sizeof(performance))) {
+    snapshot.handleCount = static_cast<int>(performance.HandleCount);
+    snapshot.processCount = static_cast<int>(performance.ProcessCount);
+    snapshot.threadCount = static_cast<int>(performance.ThreadCount);
+  }
   g_phase = "POLL:PERF_DONE";
   internal::HeapOk("PERF_DONE");
 
@@ -144,13 +145,14 @@ Snapshot MonixApp::PollNativeSnapshot() {
     cpu_identify(&cpuBaseline_);
     g_phase = "POLL:CPUID_DONE";
     cpuBaselineCaptured_ = true;
-    CpuMeta meta;
+    CpuMeta meta {};
     g_phase = "POLL:CPU_META_START";
     hw_read_cpu_meta(&meta);
     g_phase = "POLL:CPU_META_DONE2";
     hw_estimate_base_clock(&meta);
     g_phase = "POLL:BASE_CLOCK_DONE";
-    cpuBaseTscPerSec_ = meta.tscPerSec;
+    snapshot.cpuTscPerSec = meta.tscPerSec;
+    snapshot.cpuBaseClockMhz = static_cast<double>(meta.tscPerSec) / 1000000.0;
   }
   g_phase = "POLL:BASELINE_DONE";
 
@@ -173,8 +175,9 @@ Snapshot MonixApp::PollNativeSnapshot() {
 
   {
     uint64_t tsc = cpu_read_tsc();
-    snapshot.cpuTscDelta = tsc >= baseline_.cpuTsc ? tsc - baseline_.cpuTsc : 0;
+    snapshot.cpuTscDelta = (tscBaselineCaptured_ && tsc >= baseline_.cpuTsc) ? (tsc - baseline_.cpuTsc) : 0;
     baseline_.cpuTsc = tsc;
+    tscBaselineCaptured_ = true;
 
     if (cpuTimesInitialized_ && elapsedSeconds > 1e-6 && snapshot.cpuTscDelta > 0) {
       snapshot.estimatedFrequencyMhz = static_cast<double>(snapshot.cpuTscDelta) / (elapsedSeconds * 1000000.0);
@@ -230,7 +233,6 @@ Snapshot MonixApp::PollNativeSnapshot() {
     PROCESSENTRY32W entry {};
     entry.dwSize = sizeof(entry);
     if (Process32FirstW(processSnapshot, &entry)) {
-      processEnumerationSucceeded = true;
       do {
         if (entry.th32ProcessID == 0 || entry.th32ProcessID == GetCurrentProcessId()) {
           continue;
@@ -305,6 +307,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
 
         snapshot.processes.push_back(std::move(process));
       } while (Process32NextW(processSnapshot, &entry));
+      processEnumerationSucceeded = (GetLastError() == ERROR_NO_MORE_FILES);
     }
     CloseHandle(processSnapshot);
   }
@@ -312,12 +315,22 @@ Snapshot MonixApp::PollNativeSnapshot() {
   g_phase = "POLL:PROC_ENUM_DONE";
   internal::HeapOk("PROC_ENUM_DONE");
 
-  if (nativeBaselineReady_ && elapsedSeconds > 0.0) {
-    snapshot.diskReadBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalReadBytes - std::min(totalReadBytes, lastDiskReadBytes_)) / elapsedSeconds);
-    snapshot.diskWriteBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalWriteBytes - std::min(totalWriteBytes, lastDiskWriteBytes_)) / elapsedSeconds);
+  if (snapshot.processSampleValid && (totalReadBytes > 0 || totalWriteBytes > 0)) {
+    if (lastDiskSampleOk_ && nativeBaselineReady_ && elapsedSeconds > 0.0) {
+      snapshot.diskReadBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalReadBytes - std::min(totalReadBytes, lastDiskReadBytes_)) / elapsedSeconds);
+      snapshot.diskWriteBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalWriteBytes - std::min(totalWriteBytes, lastDiskWriteBytes_)) / elapsedSeconds);
+    } else {
+      snapshot.diskReadBytesPerSec = 0;
+      snapshot.diskWriteBytesPerSec = 0;
+    }
+    lastDiskReadBytes_ = totalReadBytes;
+    lastDiskWriteBytes_ = totalWriteBytes;
+    lastDiskSampleOk_ = true;
+  } else {
+    snapshot.diskReadBytesPerSec = 0;
+    snapshot.diskWriteBytesPerSec = 0;
+    lastDiskSampleOk_ = false;
   }
-  lastDiskReadBytes_ = totalReadBytes;
-  lastDiskWriteBytes_ = totalWriteBytes;
 
   StorageInfo storInfo;
   hw_read_storage_info(&storInfo);
@@ -348,12 +361,14 @@ Snapshot MonixApp::PollNativeSnapshot() {
 
   std::uint64_t totalNetIn = 0;
   std::uint64_t totalNetOut = 0;
+  bool ifTableOk = false;
   ULONG ifTableSize = 0;
   GetIfTable(nullptr, &ifTableSize, FALSE);
   if (ifTableSize > 0) {
     std::vector<BYTE> ifBuffer(ifTableSize);
     auto* ifTable = reinterpret_cast<MIB_IFTABLE*>(ifBuffer.data());
     if (GetIfTable(ifTable, &ifTableSize, FALSE) == NO_ERROR) {
+      ifTableOk = true;
       for (DWORD i = 0; i < ifTable->dwNumEntries; ++i) {
         const auto& row = ifTable->table[i];
         if (row.dwOperStatus == IF_OPER_STATUS_OPERATIONAL && row.dwType != IF_TYPE_SOFTWARE_LOOPBACK) {
@@ -363,12 +378,22 @@ Snapshot MonixApp::PollNativeSnapshot() {
       }
     }
   }
-  if (nativeBaselineReady_ && elapsedSeconds > 0.0) {
-    snapshot.netDownBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalNetIn - std::min(totalNetIn, lastNetworkInBytes_)) / elapsedSeconds);
-    snapshot.netUpBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalNetOut - std::min(totalNetOut, lastNetworkOutBytes_)) / elapsedSeconds);
+  if (ifTableOk && (totalNetIn > 0 || totalNetOut > 0)) {
+    if (lastNetSampleOk_ && nativeBaselineReady_ && elapsedSeconds > 0.0) {
+      snapshot.netDownBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalNetIn - std::min(totalNetIn, lastNetworkInBytes_)) / elapsedSeconds);
+      snapshot.netUpBytesPerSec = static_cast<std::uint64_t>(static_cast<double>(totalNetOut - std::min(totalNetOut, lastNetworkOutBytes_)) / elapsedSeconds);
+    } else {
+      snapshot.netDownBytesPerSec = 0;
+      snapshot.netUpBytesPerSec = 0;
+    }
+    lastNetworkInBytes_ = totalNetIn;
+    lastNetworkOutBytes_ = totalNetOut;
+    lastNetSampleOk_ = true;
+  } else {
+    snapshot.netDownBytesPerSec = 0;
+    snapshot.netUpBytesPerSec = 0;
+    lastNetSampleOk_ = false;
   }
-  lastNetworkInBytes_ = totalNetIn;
-  lastNetworkOutBytes_ = totalNetOut;
 
   snapshot.flows.clear();
   std::map<int, NetworkFlow> flowByPid;
@@ -382,43 +407,52 @@ Snapshot MonixApp::PollNativeSnapshot() {
 
   snapshot.outboundConnections = 0;
   snapshot.inboundConnections = 0;
+  snapshot.tcpTableValid = false;
   DWORD tableSize = 0;
   GetExtendedTcpTable(nullptr, &tableSize, FALSE, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0);
-  if (tableSize > 0) {
+  for (int tcpAttempt = 0; tcpAttempt < 3 && tableSize > 0; ++tcpAttempt) {
     std::vector<BYTE> buffer(tableSize);
     auto* tcpTable = reinterpret_cast<MIB_TCPTABLE_OWNER_PID*>(buffer.data());
-    if (GetExtendedTcpTable(tcpTable, &tableSize, FALSE, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0) == NO_ERROR) {
-      for (DWORD i = 0; i < tcpTable->dwNumEntries; ++i) {
-        const auto& row = tcpTable->table[i];
-        if (row.dwOwningPid == GetCurrentProcessId()) {
-          continue;
+    const DWORD tcpError = GetExtendedTcpTable(tcpTable, &tableSize, FALSE, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0);
+    if (tcpError != NO_ERROR) {
+      if (tcpError == ERROR_INSUFFICIENT_BUFFER) {
+        continue;
+      }
+      break;
+    }
+    snapshot.tcpTableValid = true;
+    for (DWORD i = 0; i < tcpTable->dwNumEntries; ++i) {
+      const auto& row = tcpTable->table[i];
+      if (row.dwOwningPid == GetCurrentProcessId()) {
+        continue;
+      }
+      NetworkFlow& flow = flowByPid[static_cast<int>(row.dwOwningPid)];
+      flow.name = flowName(row.dwOwningPid);
+      if (row.dwState == MIB_TCP_STATE_ESTAB) {
+        ++flow.activeConnections;
+        ++snapshot.outboundConnections;
+        flow.state = L"ACTIVE";
+        const std::wstring remote = FormatIpv4(row.dwRemoteAddr) + L":" + std::to_wstring(ntohs(static_cast<u_short>(row.dwRemotePort)));
+        if (flow.remote.empty()) {
+          flow.remote = remote;
+        } else if (flow.remote.size() < 120 && flow.remote.find(remote) == std::wstring::npos) {
+          flow.remote += L", " + remote;
         }
-        NetworkFlow& flow = flowByPid[static_cast<int>(row.dwOwningPid)];
-        flow.name = flowName(row.dwOwningPid);
-        if (row.dwState == MIB_TCP_STATE_ESTAB) {
-          ++flow.activeConnections;
-          ++snapshot.outboundConnections;
-          flow.state = L"ACTIVE";
-          const std::wstring remote = FormatIpv4(row.dwRemoteAddr) + L":" + std::to_wstring(ntohs(static_cast<u_short>(row.dwRemotePort)));
-          if (flow.remote.empty()) {
-            flow.remote = remote;
-          } else if (flow.remote.size() < 120 && flow.remote.find(remote) == std::wstring::npos) {
-            flow.remote += L", " + remote;
-          }
-        } else if (row.dwState == MIB_TCP_STATE_LISTEN) {
-          ++snapshot.inboundConnections;
-          if (flow.remote.empty()) {
-            flow.remote = L"listening :" + std::to_wstring(ntohs(static_cast<u_short>(row.dwLocalPort)));
-          }
-          if (flow.state.empty()) {
-            flow.state = L"LISTEN";
-          }
+      } else if (row.dwState == MIB_TCP_STATE_LISTEN) {
+        ++snapshot.inboundConnections;
+        if (flow.remote.empty()) {
+          flow.remote = L"listening :" + std::to_wstring(ntohs(static_cast<u_short>(row.dwLocalPort)));
+        }
+        if (flow.state.empty()) {
+          flow.state = L"LISTEN";
         }
       }
     }
+    break;
   }
 
   tableSize = 0;
+  snapshot.udpConnectionCount = -1;
   GetExtendedUdpTable(nullptr, &tableSize, FALSE, AF_INET, UDP_TABLE_OWNER_PID, 0);
   if (tableSize > 0) {
     std::vector<BYTE> buffer(tableSize);
@@ -467,6 +501,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
   snapshot.tcpResets = CountTcpTeardownStates();
 
   MIB_TCPSTATS tcpStats {};
+  snapshot.tcpRetransmits = 0;
   if (GetTcpStatistics(&tcpStats) == NO_ERROR) {
     snapshot.tcpRetransmits = tcpStats.dwRetransSegs;
   }
@@ -482,7 +517,8 @@ Snapshot MonixApp::PollNativeSnapshot() {
     snapshot.dnsPseudo = std::clamp(snapshot.dnsResolutionMs, 0, 96);
   }
 
-  if (nativeBaselineReady_ && elapsedSeconds > 0.0) {
+  const bool schedulerOk = snapshot.totalContextSwitches > 0 || snapshot.totalInterruptCount > 0;
+  if (nativeBaselineReady_ && elapsedSeconds > 0.0 && schedulerOk) {
     const uint64_t csDelta = snapshot.totalContextSwitches >= baseline_.totalContextSwitches ?
       snapshot.totalContextSwitches - baseline_.totalContextSwitches : 0;
     const double csRate = static_cast<double>(csDelta) / elapsedSeconds;
@@ -495,13 +531,17 @@ Snapshot MonixApp::PollNativeSnapshot() {
     snapshot.interruptsPerSec = (irqRate > 500000.0 || irqRate < 0.0) ?
       -1 : static_cast<int>(irqRate);
 
+    const double schedulerCeiling = static_cast<double>(std::max(1u, snapshot.cpuLogicalCpus)) * 1.0e7;
+
     const uint64_t dpcDelta = snapshot.totalDpcCount >= baseline_.totalDpcCount ?
       snapshot.totalDpcCount - baseline_.totalDpcCount : 0;
-    snapshot.dpcTimePerSec = static_cast<uint64_t>(static_cast<double>(dpcDelta) / elapsedSeconds);
+    const double dpcRate = static_cast<double>(dpcDelta) / elapsedSeconds;
+    snapshot.dpcTimePerSec = dpcRate > schedulerCeiling ? 0 : static_cast<uint64_t>(dpcRate);
 
     const uint64_t isrDelta = snapshot.totalIsrCount >= baseline_.totalIsrCount ?
       snapshot.totalIsrCount - baseline_.totalIsrCount : 0;
-    snapshot.isrTimePerSec = static_cast<uint64_t>(static_cast<double>(isrDelta) / elapsedSeconds);
+    const double isrRate = static_cast<double>(isrDelta) / elapsedSeconds;
+    snapshot.isrTimePerSec = isrRate > schedulerCeiling ? 0 : static_cast<uint64_t>(isrRate);
 
     snapshot.processorQueueLength = snapshot.readyThreadCount > 0 ?
       std::max(0, snapshot.readyThreadCount - static_cast<int>(snapshot.cpuLogicalCpus)) : 0;
@@ -516,14 +556,18 @@ Snapshot MonixApp::PollNativeSnapshot() {
     snapshot.contextSwitchesPerSec = -1;
     snapshot.systemCallsPerSec = -1;
     snapshot.interruptsPerSec = -1;
+    snapshot.dpcTimePerSec = 0;
+    snapshot.isrTimePerSec = 0;
     snapshot.threadCountDelta = 0;
     snapshot.threadCreationDelta = 0;
     snapshot.threadTerminationDelta = 0;
   }
-  baseline_.totalContextSwitches = snapshot.totalContextSwitches;
-  baseline_.totalInterruptCount = snapshot.totalInterruptCount;
-  baseline_.totalDpcCount = snapshot.totalDpcCount;
-  baseline_.totalIsrCount = snapshot.totalIsrCount;
+  if (schedulerOk) {
+    baseline_.totalContextSwitches = snapshot.totalContextSwitches;
+    baseline_.totalInterruptCount = snapshot.totalInterruptCount;
+    baseline_.totalDpcCount = snapshot.totalDpcCount;
+    baseline_.totalIsrCount = snapshot.totalIsrCount;
+  }
   snapshot.uptimeSeconds = hw_get_uptime_ms() / 1000ull;
   snapshot.uptimeMs = GetTickCount64();
 
@@ -565,10 +609,8 @@ Snapshot MonixApp::PollNativeSnapshot() {
       snapshot.gpuPctValid = -1;
       snapshot.gpuPctState = L"UNAVAILABLE";
     }
-  if (snapshot.gpuPctValid == 1) {
     snapshot.gpuTempC = 0.0;
     snapshot.gpuTempEstimated = false;
-  }
   }
 
   CollectGpuDisplayInfo(snapshot);

@@ -517,7 +517,7 @@ Snapshot MonixApp::PollNativeSnapshot() {
     snapshot.dnsPseudo = std::clamp(snapshot.dnsResolutionMs, 0, 96);
   }
 
-  const bool schedulerOk = snapshot.totalContextSwitches > 0 || snapshot.totalInterruptCount > 0;
+  const bool schedulerOk = snapshot.schedulerSampleValid;
   if (nativeBaselineReady_ && elapsedSeconds > 0.0 && schedulerOk) {
     const uint64_t csDelta = snapshot.totalContextSwitches >= baseline_.totalContextSwitches ?
       snapshot.totalContextSwitches - baseline_.totalContextSwitches : 0;
@@ -543,8 +543,9 @@ Snapshot MonixApp::PollNativeSnapshot() {
     const double isrRate = static_cast<double>(isrDelta) / elapsedSeconds;
     snapshot.isrTimePerSec = isrRate > schedulerCeiling ? 0 : static_cast<uint64_t>(isrRate);
 
-    snapshot.processorQueueLength = snapshot.readyThreadCount > 0 ?
-      std::max(0, snapshot.readyThreadCount - static_cast<int>(snapshot.cpuLogicalCpus)) : 0;
+    snapshot.processorQueueLength = snapshot.threadCountsSampleValid ?
+      (snapshot.readyThreadCount > 0 ?
+        std::max(0, snapshot.readyThreadCount - static_cast<int>(snapshot.cpuLogicalCpus)) : 0) : -1;
     snapshot.systemCallsPerSec = -1;
 
     const int prevThreadCount = previousThreadCount;

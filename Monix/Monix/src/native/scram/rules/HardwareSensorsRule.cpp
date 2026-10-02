@@ -158,7 +158,8 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   }
 
   // 14. TPM state change
-  if (current.tpmReady != prev.tpmReady && prev.tpmPresent == 1) {
+  if (current.tpmPresent >= 0 && current.tpmReady >= 0 && prev.tpmReady >= 0 &&
+      current.tpmReady != prev.tpmReady && prev.tpmPresent == 1) {
     findings.push_back({
       L"TPM state change detected.",
       L"Trusted Platform Module readiness state has changed.",

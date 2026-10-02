@@ -143,7 +143,7 @@ void CollectPowerData(Snapshot& snapshot) {
               VariantClear(&vt);
             }
             if (SUCCEEDED(pObj->Get(L"Temperature", 0, &vt, nullptr, nullptr))) {
-              if (vt.vt != VT_NULL) snapshot.batteryTemperature = static_cast<int>(vt.lVal) / 10;
+              if (vt.vt != VT_NULL) snapshot.batteryTemperature = static_cast<int>(static_cast<double>(vt.lVal) / 10.0 - 273.15);
               VariantClear(&vt);
             }
             pObj->Release();

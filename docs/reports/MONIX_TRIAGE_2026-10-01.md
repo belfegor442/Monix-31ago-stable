@@ -110,3 +110,16 @@
 | 033 | aplicado — Detect recibe `snapshot.collectedAtMonotonicNs` (QPC ns) en vez de `sampleCount`; alineado con el precedente de StateStore.cpp:9 |
 | 174 | aplicado — `AppendHistoryPoint` usa snapshot `GetConfig()` (copia bajo `shared_lock`) para `analyticsHistoryEnabled` y `historyCapacity` |
 | 184 | aplicado — `MonixApp::AdjustSetting` muta `config_` bajo `unique_lock<shared_mutex>(configMutex_)` (patrón Hotkeys.cpp:129); lock liberado antes de `CommitSettingMutation`/`SaveConfig` (sin deadlock: ningún llamante sostiene `configMutex_` y `AdjustSetting.hpp` no toma locks internos) |
+
+### Batch 3 — aplicado (build 0 avisos W4; tests 19/19 pipeline+anomaly, megadrive 2/4 por `slangc.exe` preexistente)
+| # | Estado |
+|---|--------|
+| 082 | aplicado — uint64 extremo a extremo: `netAdapterSpeeds`/`adapterSpeeds` ahora `std::set<uint64_t>` en Snapshot, TelemetryBaselines y NetworkState; `speed = a->TransmitLinkSpeed` sin cast a DWORD |
+| 085 | aplicado — `snapshot.fanCount = 0` añadido al bloque reset de ThermalCollector |
+| 096 | aplicado (opción "sentinels") — `hardware.c` publica `smartHealthOk=-1`, `diskQueueLength/readLatencyMs/writeLatencyMs=-1.0` en vez de fabricar `1`/`0`; defaults de Snapshot alineados a `-1.0`; Validator ignora el centinela `-1` exacto en los tres checks `negative`. Las reglas no necesitan gate (todos sus thresholds son `>`/`>=` superiores o `==0`, que excluyen `-1`). Nota: IOPS/bytes siguen en 0 (uint64 no admite -1) y solo producen falsos negativos; implementar queries reales queda como mejora opción B |
+| 105 | aplicado — grow-retry en SchedulerCollector para class8 y class5 (reintento ×8 ante `STATUS_INFO_LENGTH_MISMATCH=0xC0000004`, tope 64 MB) + validez por etapa `schedulerSampleValid`/`threadCountsSampleValid`; `SnapshotPoller.schedulerOk` ahora usa el flag (dejó de ser heurística `>0`); `processorQueueLength=-1` cuando la etapa de hilos es inválida (gates automáticos vía `<0` en ThreadSchedulingRule/CpuPressureRule) + gate explícito en OsKernelRule #22 y ThreadSchedulingRule #23 |
+| 116 | aplicado — reset de `selfSignatureValid` a `-1` (contrato tri-estado de Snapshot.hpp) |
+| 126 | aplicado — flag `driverListSampleValid` (false en reset, true solo con `EnumDeviceDrivers` exitoso) + gates en OsKernelRule checks 2/3/4/5/24 (ambos lados) |
+| 136 | aplicado — returns de `RegOpenKeyExW`/`RegQueryInfoKeyW` verificados en las 17 hives + `HKCU\Environment`; bit `regHiveValidBits` (enum `RegHiveBit`, 18 bits) por hive; `FILE_NOT_FOUND` = clave ausente legítima → válida con ceros; cualquier otro error → bit apagado; `hiveOk()` gatea los 15 checks de RegistryConfigRule (current y prev). Fuera de alcance (no citados): `regHashEnvPath` (write-on-success ya existe), `envVarCount`, `startupFolderCount` |
+| 153 | aplicado — Kelvin→Celsius `lVal/10.0 - 273.15` (WMI `Win32_Battery.Temperature` es deciKelvin); `Normalizer` ya recorta `< -1` a `-1` |
+| 156 | aplicado — `tpmPresent/Ready/Version` a `-1` en reset (tri-state); query WMI sin instancia → `tpmPresent=0` (comprobado, ausente); `tpmReady` solo `0/1` con `VT_BOOL`; gate en HardwareSensorsRule #14 exige ambos lados comprobados; #15 no necesita gate porque `==0/==1` ya implican "comprobado" |

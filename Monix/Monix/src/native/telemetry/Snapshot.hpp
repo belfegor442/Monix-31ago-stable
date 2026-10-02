@@ -36,6 +36,27 @@ struct NetworkFlow {
   std::wstring state;
 };
 
+enum RegHiveBit : unsigned {
+  kRegHiveRun       = 1u << 0,
+  kRegHiveRunOnce   = 1u << 1,
+  kRegHiveShell     = 1u << 2,
+  kRegHivePolicies  = 1u << 3,
+  kRegHiveServices  = 1u << 4,
+  kRegHiveDrivers   = 1u << 5,
+  kRegHiveFirewall  = 1u << 6,
+  kRegHiveUac       = 1u << 7,
+  kRegHiveTaskSched = 1u << 8,
+  kRegHiveCom       = 1u << 9,
+  kRegHiveTelemetry = 1u << 10,
+  kRegHiveAudit     = 1u << 11,
+  kRegHivePath      = 1u << 12,
+  kRegHiveAppAssoc  = 1u << 13,
+  kRegHiveShellExt  = 1u << 14,
+  kRegHiveDefApp    = 1u << 15,
+  kRegHiveFileAssoc = 1u << 16,
+  kRegHiveEnv       = 1u << 17,
+};
+
 struct Snapshot {
   std::uint64_t snapshotId = 0;
   std::uint64_t collectedAtMonotonicNs = 0;
@@ -60,6 +81,9 @@ struct Snapshot {
   bool networkSampleValid = false;
   bool processSampleValid = false;
   bool tcpTableValid = false;
+  bool driverListSampleValid = false;
+  bool schedulerSampleValid = false;
+  bool threadCountsSampleValid = false;
   std::wstring selfMemoryState = L"UNKNOWN";
   std::uint64_t diskReadBytesPerSec = 0;
   std::uint64_t diskWriteBytesPerSec = 0;
@@ -126,9 +150,9 @@ struct Snapshot {
   std::uint64_t diskTotalBytes = 0;
   std::uint64_t diskFreeBytes = 0;
   double diskPctUsed = 0.0;
-  double diskQueueLength = 0.0;
-  double diskReadLatencyMs = 0.0;
-  double diskWriteLatencyMs = 0.0;
+  double diskQueueLength = -1.0;
+  double diskReadLatencyMs = -1.0;
+  double diskWriteLatencyMs = -1.0;
   std::uint64_t diskReadIops = 0;
   std::uint64_t diskWriteIops = 0;
   std::uint64_t previousDiskReadBytesPerSec = 0;
@@ -140,7 +164,7 @@ struct Snapshot {
   std::uint64_t previousDiskWriteIops = 0;
   std::set<std::wstring> netAdapterAddresses;
   std::set<std::wstring> netAdapterGateways;
-  std::set<DWORD> netAdapterSpeeds;
+  std::set<std::uint64_t> netAdapterSpeeds;
   std::set<DWORD> netAdapterOperStatuses;
   std::set<DWORD> netAdapterTypes;
   uint64_t netPrimaryLinkSpeedBps = 0;
@@ -305,6 +329,7 @@ struct Snapshot {
   int fsCorruptionWarnings = 0;
   int fsChkdskPending = 0;
 
+  unsigned regHiveValidBits = 0;
   int regKeyCountRun = 0;
   int regValueCountRun = 0;
   unsigned long regHashRun = 0;

@@ -63,6 +63,7 @@ void CollectRegistryData(Snapshot& snapshot) {
   snapshot.regKeyCountDefApp = snapshot.regValueCountDefApp = 0; snapshot.regHashDefApp = 0;
   snapshot.regKeyCountFileAssoc = snapshot.regValueCountFileAssoc = 0; snapshot.regHashFileAssoc = 0;
   snapshot.regHashEnvPath = 0;
+  snapshot.regHiveValidBits = 0;
   snapshot.startupFolderCount = 0;
   snapshot.envVarCount = 0;
   struct RegMonKey {
@@ -70,52 +71,63 @@ void CollectRegistryData(Snapshot& snapshot) {
     int* outKeyCount;
     int* outValueCount;
     unsigned long* outHash;
+    unsigned validBit;
   };
 
   const RegMonKey keys[] = {
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", &snapshot.regKeyCountRun, &snapshot.regValueCountRun, &snapshot.regHashRun },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce", &snapshot.regKeyCountRunOnce, &snapshot.regValueCountRunOnce, &snapshot.regHashRunOnce },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\Run", &snapshot.regKeyCountShell, &snapshot.regValueCountShell, &snapshot.regHashShell },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies", &snapshot.regKeyCountPolicies, &snapshot.regValueCountPolicies, &snapshot.regHashPolicies },
-    { L"SYSTEM\\CurrentControlSet\\Services", &snapshot.regKeyCountServices, &snapshot.regValueCountServices, &snapshot.regHashServices },
-    { L"SYSTEM\\CurrentControlSet\\Services", &snapshot.regKeyCountDrivers, &snapshot.regValueCountDrivers, &snapshot.regHashDrivers },
-    { L"SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy", &snapshot.regKeyCountFirewall, &snapshot.regValueCountFirewall, &snapshot.regHashFirewall },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", &snapshot.regKeyCountUac, &snapshot.regValueCountUac, &snapshot.regHashUac },
-    { L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache", &snapshot.regKeyCountTaskSched, &snapshot.regValueCountTaskSched, &snapshot.regHashTaskSched },
-    { L"SOFTWARE\\Classes\\CLSID", &snapshot.regKeyCountCom, &snapshot.regValueCountCom, &snapshot.regHashCom },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack", &snapshot.regKeyCountTelemetry, &snapshot.regValueCountTelemetry, &snapshot.regHashTelemetry },
-    { L"SYSTEM\\CurrentControlSet\\Control\\Lsa", &snapshot.regKeyCountAudit, &snapshot.regValueCountAudit, &snapshot.regHashAudit },
-    { L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", &snapshot.regKeyCountPath, &snapshot.regValueCountPath, &snapshot.regHashPath },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts", &snapshot.regKeyCountAppAssoc, &snapshot.regValueCountAppAssoc, &snapshot.regHashAppAssoc },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved", &snapshot.regKeyCountShellExt, &snapshot.regValueCountShellExt, &snapshot.regHashShellExt },
-    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace", &snapshot.regKeyCountDefApp, &snapshot.regValueCountDefApp, &snapshot.regHashDefApp },
-    { L"SOFTWARE\\Classes", &snapshot.regKeyCountFileAssoc, &snapshot.regValueCountFileAssoc, &snapshot.regHashFileAssoc },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", &snapshot.regKeyCountRun, &snapshot.regValueCountRun, &snapshot.regHashRun, kRegHiveRun },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce", &snapshot.regKeyCountRunOnce, &snapshot.regValueCountRunOnce, &snapshot.regHashRunOnce, kRegHiveRunOnce },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\Run", &snapshot.regKeyCountShell, &snapshot.regValueCountShell, &snapshot.regHashShell, kRegHiveShell },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies", &snapshot.regKeyCountPolicies, &snapshot.regValueCountPolicies, &snapshot.regHashPolicies, kRegHivePolicies },
+    { L"SYSTEM\\CurrentControlSet\\Services", &snapshot.regKeyCountServices, &snapshot.regValueCountServices, &snapshot.regHashServices, kRegHiveServices },
+    { L"SYSTEM\\CurrentControlSet\\Services", &snapshot.regKeyCountDrivers, &snapshot.regValueCountDrivers, &snapshot.regHashDrivers, kRegHiveDrivers },
+    { L"SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy", &snapshot.regKeyCountFirewall, &snapshot.regValueCountFirewall, &snapshot.regHashFirewall, kRegHiveFirewall },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", &snapshot.regKeyCountUac, &snapshot.regValueCountUac, &snapshot.regHashUac, kRegHiveUac },
+    { L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache", &snapshot.regKeyCountTaskSched, &snapshot.regValueCountTaskSched, &snapshot.regHashTaskSched, kRegHiveTaskSched },
+    { L"SOFTWARE\\Classes\\CLSID", &snapshot.regKeyCountCom, &snapshot.regValueCountCom, &snapshot.regHashCom, kRegHiveCom },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack", &snapshot.regKeyCountTelemetry, &snapshot.regValueCountTelemetry, &snapshot.regHashTelemetry, kRegHiveTelemetry },
+    { L"SYSTEM\\CurrentControlSet\\Control\\Lsa", &snapshot.regKeyCountAudit, &snapshot.regValueCountAudit, &snapshot.regHashAudit, kRegHiveAudit },
+    { L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", &snapshot.regKeyCountPath, &snapshot.regValueCountPath, &snapshot.regHashPath, kRegHivePath },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts", &snapshot.regKeyCountAppAssoc, &snapshot.regValueCountAppAssoc, &snapshot.regHashAppAssoc, kRegHiveAppAssoc },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Approved", &snapshot.regKeyCountShellExt, &snapshot.regValueCountShellExt, &snapshot.regHashShellExt, kRegHiveShellExt },
+    { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace", &snapshot.regKeyCountDefApp, &snapshot.regValueCountDefApp, &snapshot.regHashDefApp, kRegHiveDefApp },
+    { L"SOFTWARE\\Classes", &snapshot.regKeyCountFileAssoc, &snapshot.regValueCountFileAssoc, &snapshot.regHashFileAssoc, kRegHiveFileAssoc },
   };
 
   for (const auto& mon : keys) {
     HKEY hKey;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, mon.subKey, 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+    LONG rc = RegOpenKeyExW(HKEY_LOCAL_MACHINE, mon.subKey, 0, KEY_READ, &hKey);
+    if (rc == ERROR_SUCCESS) {
       DWORD subKeyCount = 0, valueCount = 0, maxSubKeyLen = 0, maxValueNameLen = 0, maxDataLen = 0;
-      RegQueryInfoKeyW(hKey, nullptr, nullptr, nullptr, &subKeyCount, &maxSubKeyLen, nullptr, &valueCount, &maxValueNameLen, &maxDataLen, nullptr, nullptr);
-      *mon.outKeyCount = static_cast<int>(subKeyCount);
-      *mon.outValueCount = static_cast<int>(valueCount);
-      if (valueCount <= 256) {
-        *mon.outHash = HashRegistryValues(hKey);
-      } else {
-        *mon.outHash = valueCount * 2654435761u;
+      if (RegQueryInfoKeyW(hKey, nullptr, nullptr, nullptr, &subKeyCount, &maxSubKeyLen, nullptr, &valueCount, &maxValueNameLen, &maxDataLen, nullptr, nullptr) == ERROR_SUCCESS) {
+        *mon.outKeyCount = static_cast<int>(subKeyCount);
+        *mon.outValueCount = static_cast<int>(valueCount);
+        if (valueCount <= 256) {
+          *mon.outHash = HashRegistryValues(hKey);
+        } else {
+          *mon.outHash = valueCount * 2654435761u;
+        }
+        snapshot.regHiveValidBits |= mon.validBit;
       }
       RegCloseKey(hKey);
+    } else if (rc == ERROR_FILE_NOT_FOUND) {
+      snapshot.regHiveValidBits |= mon.validBit;
     }
   }
 
   HKEY hEnv;
-  if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0, KEY_READ, &hEnv) == ERROR_SUCCESS) {
+  LONG envRc = RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0, KEY_READ, &hEnv);
+  if (envRc == ERROR_SUCCESS) {
     DWORD subKeyCount = 0, valueCount = 0;
-    RegQueryInfoKeyW(hEnv, nullptr, nullptr, nullptr, &subKeyCount, nullptr, nullptr, &valueCount, nullptr, nullptr, nullptr, nullptr);
-    snapshot.regKeyCountEnv = static_cast<int>(subKeyCount);
-    snapshot.regValueCountEnv = static_cast<int>(valueCount);
-    snapshot.regHashEnv = HashRegistryValues(hEnv);
+    if (RegQueryInfoKeyW(hEnv, nullptr, nullptr, nullptr, &subKeyCount, nullptr, nullptr, &valueCount, nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS) {
+      snapshot.regKeyCountEnv = static_cast<int>(subKeyCount);
+      snapshot.regValueCountEnv = static_cast<int>(valueCount);
+      snapshot.regHashEnv = HashRegistryValues(hEnv);
+      snapshot.regHiveValidBits |= kRegHiveEnv;
+    }
     RegCloseKey(hEnv);
+  } else if (envRc == ERROR_FILE_NOT_FOUND) {
+    snapshot.regHiveValidBits |= kRegHiveEnv;
   }
 
   wchar_t pathBuf[32768];

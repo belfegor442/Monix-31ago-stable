@@ -91,6 +91,7 @@ void CollectOsKernelData(Snapshot& snapshot) {
   snapshot.currentSessionId = 0;
   snapshot.driverCount = 0;
   snapshot.driverNames.clear();
+  snapshot.driverListSampleValid = false;
   snapshot.totalHandles = 0;
   snapshot.totalObjects = 0;
   snapshot.pageFaultsDelta = 0;
@@ -122,6 +123,7 @@ void CollectOsKernelData(Snapshot& snapshot) {
           snapshot.driverNames.insert(nameBuf);
         }
       }
+      snapshot.driverListSampleValid = true;
     }
   }
 

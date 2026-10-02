@@ -19,7 +19,7 @@ struct TelemetryBaselines {
   // --- Network Adapter / Routing ---
   std::set<std::wstring> netAdapterAddresses;
   std::set<std::wstring> netAdapterGateways;
-  std::set<DWORD> netAdapterSpeeds;
+  std::set<std::uint64_t> netAdapterSpeeds;
   std::set<DWORD> netAdapterOperStatuses;
   std::set<DWORD> netAdapterTypes;
   std::uint64_t routeTableHash = 0;

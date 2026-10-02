@@ -117,14 +117,25 @@ void CollectSchedulerData(Snapshot& snapshot) {
   snapshot.waitingThreadCount = 0;
   snapshot.realtimeThreadCount = 0;
   snapshot.highPriorityThreadCount = 0;
+  snapshot.schedulerSampleValid = false;
+  snapshot.threadCountsSampleValid = false;
 
   auto ntQuery = GetNtQuerySystemInfo();
   if (!ntQuery) return;
 
-  ULONG procInfoSize = sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION) * 64;
-  std::vector<BYTE> procBuf(procInfoSize);
+  ULONG procInfoSize = static_cast<ULONG>(sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION) * 64);
+  std::vector<BYTE> procBuf;
   ULONG retLen = 0;
-  long status = ntQuery(8, procBuf.data(), procInfoSize, &retLen);
+  long status = -1;
+  for (int attempt = 0; attempt < 8; ++attempt) {
+    procBuf.resize(procInfoSize);
+    retLen = 0;
+    status = ntQuery(8, procBuf.data(), procInfoSize, &retLen);
+    if (status >= 0) break;
+    if (static_cast<unsigned long>(status) != 0xC0000004ul) break;
+    if (procInfoSize > 64ul * 1024 * 1024) break;
+    procInfoSize *= 2;
+  }
   if (status >= 0) {
     auto* infos = reinterpret_cast<SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION*>(procBuf.data());
     int numProcs = static_cast<int>(retLen / sizeof(SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION));
@@ -135,14 +146,23 @@ void CollectSchedulerData(Snapshot& snapshot) {
       snapshot.totalDpcCount += static_cast<std::uint64_t>(infos[i].DpcTime.QuadPart);
       snapshot.totalIsrCount += static_cast<std::uint64_t>(infos[i].InterruptTime.QuadPart);
     }
+    snapshot.schedulerSampleValid = true;
   }
 
   ULONG procListSize = 0;
   status = ntQuery(5, nullptr, 0, &procListSize);
   if (procListSize == 0) return;
   procListSize += 8192;
-  std::vector<BYTE> procListBuf(procListSize);
-  status = ntQuery(5, procListBuf.data(), procListSize, &retLen);
+  std::vector<BYTE> procListBuf;
+  for (int attempt = 0; attempt < 8; ++attempt) {
+    procListBuf.resize(procListSize);
+    retLen = 0;
+    status = ntQuery(5, procListBuf.data(), procListSize, &retLen);
+    if (status >= 0) break;
+    if (static_cast<unsigned long>(status) != 0xC0000004ul) break;
+    if (procListSize > 64ul * 1024 * 1024) break;
+    procListSize *= 2;
+  }
   if (status < 0) return;
 
   BYTE* basePtr = procListBuf.data();
@@ -186,6 +206,7 @@ void CollectSchedulerData(Snapshot& snapshot) {
   snapshot.waitingThreadCount = totalWaiting;
   snapshot.realtimeThreadCount = rtCount;
   snapshot.highPriorityThreadCount = hiCount;
+  snapshot.threadCountsSampleValid = true;
 }
 
 }

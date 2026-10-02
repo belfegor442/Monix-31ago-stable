@@ -54,9 +54,9 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
   snapshot.biosManufacturer.clear();
   snapshot.biosMajorVer = 0;
   snapshot.biosMinorVer = 0;
-  snapshot.tpmPresent = 0;
-  snapshot.tpmReady = 0;
-  snapshot.tpmVersion = 0;
+  snapshot.tpmPresent = -1;
+  snapshot.tpmReady = -1;
+  snapshot.tpmVersion = -1;
   snapshot.voltage12V = 0.0;
   snapshot.voltage5V = 0.0;
   snapshot.voltage33V = 0.0;
@@ -173,6 +173,8 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
               VariantClear(&vt);
             }
             pObj->Release();
+          } else {
+            snapshot.tpmPresent = 0;
           }
           pEnumerator->Release();
         }

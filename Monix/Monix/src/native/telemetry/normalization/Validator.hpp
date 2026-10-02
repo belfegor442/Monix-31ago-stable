@@ -129,13 +129,13 @@ private:
     if (s.diskTotalBytes > 0 && s.diskFreeBytes > s.diskTotalBytes) {
       Issue("diskFreeBytes", ValidationLevel::Invalid, "exceedsTotal");
     }
-    if (s.diskQueueLength < 0.0) {
+    if (s.diskQueueLength < 0.0 && s.diskQueueLength != -1.0) {
       Issue("diskQueueLength", ValidationLevel::Invalid, "negative", s.diskQueueLength);
     }
-    if (s.diskReadLatencyMs < 0.0) {
+    if (s.diskReadLatencyMs < 0.0 && s.diskReadLatencyMs != -1.0) {
       Issue("diskReadLatencyMs", ValidationLevel::Invalid, "negative");
     }
-    if (s.diskWriteLatencyMs < 0.0) {
+    if (s.diskWriteLatencyMs < 0.0 && s.diskWriteLatencyMs != -1.0) {
       Issue("diskWriteLatencyMs", ValidationLevel::Invalid, "negative");
     }
     if (s.smartHealthOk == 0) {

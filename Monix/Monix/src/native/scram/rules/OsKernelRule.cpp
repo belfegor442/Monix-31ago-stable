@@ -23,31 +23,36 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 2. Driver load event
-  for (const auto& drv : current.driverNames) {
-    if (prev.driverNames.find(drv) == prev.driverNames.end()) {
-      findings.push_back({
-        L"Driver load event: " + drv,
-        L"A new kernel driver has been loaded into memory.",
-        L"Driver loaded: " + drv,
-        10
-      });
+  if (current.driverListSampleValid && prev.driverListSampleValid) {
+    for (const auto& drv : current.driverNames) {
+      if (prev.driverNames.find(drv) == prev.driverNames.end()) {
+        findings.push_back({
+          L"Driver load event: " + drv,
+          L"A new kernel driver has been loaded into memory.",
+          L"Driver loaded: " + drv,
+          10
+        });
+      }
     }
   }
 
   // 3. Driver unload event
-  for (const auto& drv : prev.driverNames) {
-    if (current.driverNames.find(drv) == current.driverNames.end()) {
-      findings.push_back({
-        L"Driver unload event: " + drv,
-        L"A kernel driver has been unloaded from memory.",
-        L"Driver unloaded: " + drv,
-        6
-      });
+  if (current.driverListSampleValid && prev.driverListSampleValid) {
+    for (const auto& drv : prev.driverNames) {
+      if (current.driverNames.find(drv) == current.driverNames.end()) {
+        findings.push_back({
+          L"Driver unload event: " + drv,
+          L"A kernel driver has been unloaded from memory.",
+          L"Driver unloaded: " + drv,
+          6
+        });
+      }
     }
   }
 
   // 4. Driver count surge (proxy for callback registration)
-  if (current.driverCount > prev.driverCount + 3 && prev.driverCount > 0) {
+  if (current.driverListSampleValid && prev.driverListSampleValid &&
+      current.driverCount > prev.driverCount + 3 && prev.driverCount > 0) {
     findings.push_back({
       L"Driver count surge detected.",
       L"Multiple drivers loaded in short interval, possibly kernel callback registration burst.",
@@ -57,7 +62,8 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 5. Driver count collapse
-  if (prev.driverCount > current.driverCount + 5 && prev.driverCount > 0) {
+  if (current.driverListSampleValid && prev.driverListSampleValid &&
+      prev.driverCount > current.driverCount + 5 && prev.driverCount > 0) {
     findings.push_back({
       L"Driver unload burst detected.",
       L"Multiple drivers unloaded simultaneously, possibly kernel callback failure.",
@@ -292,7 +298,7 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 22. Bugcheck precursor (high DPC + high ISR + long scheduling delay)
-  if (current.readyThreadCount > 500 && current.cpuPct >= 90.0 && current.contextSwitchesPerSec > 50000) {
+  if (current.threadCountsSampleValid && current.readyThreadCount > 500 && current.cpuPct >= 90.0 && current.contextSwitchesPerSec > 50000) {
     findings.push_back({
       L"Bugcheck precursor detected.",
       L"High ready thread count with extreme CPU and context switches may precede a bugcheck.",
@@ -315,7 +321,8 @@ void OsKernelRule::Evaluate(const Snapshot& current,
   }
 
   // 24. Device stack change (driver count delta — only significant changes to avoid flaky registry reads)
-  if (current.driverCount > prev.driverCount && current.driverCount - prev.driverCount > 5) {
+  if (current.driverListSampleValid && prev.driverListSampleValid &&
+      current.driverCount > prev.driverCount && current.driverCount - prev.driverCount > 5) {
     findings.push_back({
       L"Device stack change detected.",
       L"Significant driver count change, possibly new device drivers loaded.",

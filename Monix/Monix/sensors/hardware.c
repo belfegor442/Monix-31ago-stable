@@ -592,5 +592,8 @@ void hw_read_storage_info(StorageInfo* out)
 
 
 
-    out->health.smartHealthOk = 1;
+    out->health.smartHealthOk = -1;
+    out->performance.diskQueueLength = -1.0;
+    out->performance.readLatencyMs = -1.0;
+    out->performance.writeLatencyMs = -1.0;
 }

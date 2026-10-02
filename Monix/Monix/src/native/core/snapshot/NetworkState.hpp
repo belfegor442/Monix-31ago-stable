@@ -34,7 +34,7 @@ struct NetworkState {
   uint64_t primaryLinkSpeedBps = 0;
   std::set<std::wstring> adapterAddresses;
   std::set<std::wstring> adapterGateways;
-  std::set<DWORD> adapterSpeeds;
+  std::set<uint64_t> adapterSpeeds;
   std::set<DWORD> adapterOperStatuses;
   std::set<DWORD> adapterTypes;
   std::set<std::wstring> vpnAdapterDescriptions;

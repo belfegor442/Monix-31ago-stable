@@ -28,6 +28,7 @@ void CollectThermalData(Snapshot& snapshot) {
   snapshot.cpuThrottleTempC = 0.0;
   snapshot.cpuThrottling = 0;
   snapshot.fanSpeeds.clear();
+  snapshot.fanCount = 0;
   snapshot.pumpSpeed = 0;
   snapshot.pumpPresent = 0;
   snapshot.thermalSensorCount = 0;

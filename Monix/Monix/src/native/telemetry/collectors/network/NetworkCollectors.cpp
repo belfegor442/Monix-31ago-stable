@@ -144,7 +144,7 @@ void CollectNetworkDiagnostics(Snapshot& snapshot) {
             snapshot.vpnAdapterDescriptions.insert(a->FriendlyName ? a->FriendlyName : L"VPN");
           }
         }
-        DWORD speed = static_cast<DWORD>(a->TransmitLinkSpeed);
+        const std::uint64_t speed = a->TransmitLinkSpeed;
         snapshot.netAdapterSpeeds.insert(speed);
         if (speed > snapshot.netPrimaryLinkSpeedBps) {
           snapshot.netPrimaryLinkSpeedBps = speed;

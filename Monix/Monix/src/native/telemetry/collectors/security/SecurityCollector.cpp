@@ -30,7 +30,7 @@ void CollectSecurityData(Snapshot& snapshot) {
   // owned by this collector before attempting APIs so failures cannot publish
   // stale security state, and counters describe this sample rather than accrue.
   snapshot.selfExePath.clear();
-  snapshot.selfSignatureValid = 0;
+  snapshot.selfSignatureValid = -1;
   snapshot.selfHashComputed = 0;
   snapshot.uacConsentProcesses = 0;
   snapshot.unsignedDriverCount = 0;

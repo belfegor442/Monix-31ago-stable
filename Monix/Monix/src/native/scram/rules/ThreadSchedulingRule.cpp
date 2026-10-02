@@ -20,7 +20,7 @@ void ThreadSchedulingRule::Evaluate(const Snapshot& current,
     });
   }
 
-  if (current.readyThreadCount > 500 && current.cpuPct < 30.0 && current.processorQueueLength >= 3) {
+  if (current.threadCountsSampleValid && current.readyThreadCount > 500 && current.cpuPct < 30.0 && current.processorQueueLength >= 3) {
     findings.push_back({
       L"Priority inversion pattern detected.",
       L"Many ready threads with low CPU utilization and deep queue suggests priority inversion.",

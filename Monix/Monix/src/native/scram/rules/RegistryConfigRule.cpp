@@ -12,8 +12,12 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   if (!previous) return;
   const auto& prev = *previous;
 
+  const auto hiveOk = [&](unsigned bit) {
+    return (current.regHiveValidBits & bit) != 0 && (prev.regHiveValidBits & bit) != 0;
+  };
+
   // 1. Registry key create
-  if (current.regKeyCountRun > prev.regKeyCountRun + 1) {
+  if (hiveOk(kRegHiveRun) && current.regKeyCountRun > prev.regKeyCountRun + 1) {
     findings.push_back({
       L"Registry key creation in Run.",
       L"New subkeys detected under the Run key, indicating persistence addition.",
@@ -23,7 +27,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 2. Registry key delete
-  if (current.regKeyCountRun < prev.regKeyCountRun - 1) {
+  if (hiveOk(kRegHiveRun) && current.regKeyCountRun < prev.regKeyCountRun - 1) {
     findings.push_back({
       L"Registry key deletion in Run.",
       L"Subkeys removed from the Run key.",
@@ -33,7 +37,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 3. Registry value create
-  if (current.regValueCountRun > prev.regValueCountRun + 1) {
+  if (hiveOk(kRegHiveRun) && current.regValueCountRun > prev.regValueCountRun + 1) {
     findings.push_back({
       L"Registry value creation in Run.",
       L"New values added to the Run key, possibly establishing persistence.",
@@ -43,7 +47,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 4. Registry value delete
-  if (current.regValueCountRun < prev.regValueCountRun - 1) {
+  if (hiveOk(kRegHiveRun) && current.regValueCountRun < prev.regValueCountRun - 1) {
     findings.push_back({
       L"Registry value deletion in Run.",
       L"Values removed from the Run key.",
@@ -53,7 +57,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 5. Registry value modify
-  if (current.regHashRun != prev.regHashRun && current.regValueCountRun == prev.regValueCountRun) {
+  if (hiveOk(kRegHiveRun) && current.regHashRun != prev.regHashRun && current.regValueCountRun == prev.regValueCountRun) {
     findings.push_back({
       L"Registry value modification in Run.",
       L"Value data changed in Run key without count change, indicating modification of existing persistence.",
@@ -63,7 +67,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 6. Run key modification (new entries added/removed)
-  if (current.regHashRun != prev.regHashRun && current.regValueCountRun != prev.regValueCountRun) {
+  if (hiveOk(kRegHiveRun) && current.regHashRun != prev.regHashRun && current.regValueCountRun != prev.regValueCountRun) {
     findings.push_back({
       L"Run key modification detected.",
       L"The HKLM Run key hash has changed, indicating new or modified startup entries.",
@@ -73,7 +77,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 7. Shell open command change
-  if (current.regHashShell != prev.regHashShell && prev.regHashShell != 0) {
+  if (hiveOk(kRegHiveShell) && current.regHashShell != prev.regHashShell && prev.regHashShell != 0) {
     findings.push_back({
       L"Shell open command changed.",
       L"Registry shell\\open\\command key has been modified, which can intercept program execution.",
@@ -96,7 +100,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 9. Policy key modification
-  if (current.regHashPolicies != prev.regHashPolicies && prev.regHashPolicies != 0) {
+  if (hiveOk(kRegHivePolicies) && current.regHashPolicies != prev.regHashPolicies && prev.regHashPolicies != 0) {
     findings.push_back({
       L"Policy key modification detected.",
       L"Group Policy registry keys have been modified.",
@@ -106,7 +110,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 10. Service config change
-  if (current.regHashServices != prev.regHashServices && prev.regHashServices != 0) {
+  if (hiveOk(kRegHiveServices) && current.regHashServices != prev.regHashServices && prev.regHashServices != 0) {
     findings.push_back({
       L"Service configuration change.",
       L"A service registry configuration has been modified.",
@@ -116,7 +120,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 11. Driver config change (only significant changes — driver counts fluctuate)
-  if (current.regKeyCountDrivers != prev.regKeyCountDrivers && prev.regKeyCountDrivers != 0) {
+  if (hiveOk(kRegHiveDrivers) && current.regKeyCountDrivers != prev.regKeyCountDrivers && prev.regKeyCountDrivers != 0) {
     const int delta = current.regKeyCountDrivers - prev.regKeyCountDrivers;
     if (delta > 5 || delta < -5) {
       findings.push_back({
@@ -129,7 +133,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 12. Telemetry config change
-  if (current.regHashTelemetry != prev.regHashTelemetry && prev.regHashTelemetry != 0) {
+  if (hiveOk(kRegHiveTelemetry) && current.regHashTelemetry != prev.regHashTelemetry && prev.regHashTelemetry != 0) {
     findings.push_back({
       L"Telemetry configuration change.",
       L"Windows telemetry/DiagTrack settings have been modified.",
@@ -139,7 +143,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 13. Audit policy change
-  if (current.regHashAudit != prev.regHashAudit && prev.regHashAudit != 0) {
+  if (hiveOk(kRegHiveAudit) && current.regHashAudit != prev.regHashAudit && prev.regHashAudit != 0) {
     findings.push_back({
       L"Audit policy change.",
       L"Local security audit policy registry keys have been modified.",
@@ -149,7 +153,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 14. Security policy change
-  if (current.regHashUac != prev.regHashUac && prev.regHashUac != 0) {
+  if (hiveOk(kRegHiveUac) && current.regHashUac != prev.regHashUac && prev.regHashUac != 0) {
     findings.push_back({
       L"Security policy change.",
       L"Security-related LSA registry values have been modified.",
@@ -159,7 +163,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 15. Firewall policy change (delta-based: only significant changes)
-  if (current.regHashFirewall != prev.regHashFirewall && prev.regHashFirewall != 0) {
+  if (hiveOk(kRegHiveFirewall) && current.regHashFirewall != prev.regHashFirewall && prev.regHashFirewall != 0) {
     const long long diff = static_cast<long long>(current.regHashFirewall) - static_cast<long long>(prev.regHashFirewall);
     const int fwDelta = static_cast<int>(diff < 0 ? -diff : diff);
     if (fwDelta > 10) {
@@ -175,7 +179,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   // 16. UAC policy change (removed: duplicate of rule 14 above)
 
   // 17. Task scheduler config change
-  if (current.regHashTaskSched != prev.regHashTaskSched && prev.regHashTaskSched != 0) {
+  if (hiveOk(kRegHiveTaskSched) && current.regHashTaskSched != prev.regHashTaskSched && prev.regHashTaskSched != 0) {
     findings.push_back({
       L"Task Scheduler configuration change.",
       L"Task Scheduler registry cache has been modified.",
@@ -185,7 +189,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 18. COM registration change
-  if (current.regKeyCountCom != prev.regKeyCountCom && prev.regKeyCountCom != 0) {
+  if (hiveOk(kRegHiveCom) && current.regKeyCountCom != prev.regKeyCountCom && prev.regKeyCountCom != 0) {
     findings.push_back({
       L"COM registration change.",
       L"Number of registered COM classes has changed.",
@@ -195,7 +199,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 19. Shell extension registration
-  if (current.regValueCountShellExt != prev.regValueCountShellExt && prev.regValueCountShellExt != 0) {
+  if (hiveOk(kRegHiveShellExt) && current.regValueCountShellExt != prev.regValueCountShellExt && prev.regValueCountShellExt != 0) {
     findings.push_back({
       L"Shell extension registration change.",
       L"Approved shell extensions list has been modified.",
@@ -205,7 +209,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 20. File association change
-  if (current.regHashFileAssoc != prev.regHashFileAssoc && prev.regHashFileAssoc != 0) {
+  if (hiveOk(kRegHiveFileAssoc) && current.regHashFileAssoc != prev.regHashFileAssoc && prev.regHashFileAssoc != 0) {
     findings.push_back({
       L"File association change.",
       L"File type associations have been modified.",
@@ -215,7 +219,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 21. Default app change
-  if (current.regHashDefApp != prev.regHashDefApp && prev.regHashDefApp != 0) {
+  if (hiveOk(kRegHiveDefApp) && current.regHashDefApp != prev.regHashDefApp && prev.regHashDefApp != 0) {
     findings.push_back({
       L"Default application change.",
       L"Default application settings have been modified.",
@@ -255,7 +259,7 @@ void RegistryConfigRule::Evaluate(const Snapshot& current,
   }
 
   // 25. App association registry change
-  if (current.regHashAppAssoc != prev.regHashAppAssoc && prev.regHashAppAssoc != 0) {
+  if (hiveOk(kRegHiveAppAssoc) && current.regHashAppAssoc != prev.regHashAppAssoc && prev.regHashAppAssoc != 0) {
     findings.push_back({
       L"Application association registry change.",
       L"File extension application associations have been modified.",

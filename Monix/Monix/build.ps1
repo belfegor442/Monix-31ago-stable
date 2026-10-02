@@ -306,9 +306,22 @@ function Add-Unit {
   $units.Add([pscustomobject]@{
     Src  = $Src
     Obj  = $Obj
-    Line = "cl.exe $Flags /c `"$Src`" /Fo:`"$Obj`" /showIncludes"
+    Flags = $Flags
+    Args = "$Flags /c `"$Src`" /Fo:`"$Obj`" /showIncludes"
+    Exe  = "cl.exe"
+    Fp   = $null
     TrackDeps = $true
+    IsPch = $false
+    PchPath = $null
   })
+}
+
+function Test-PchDep {
+  param($Deps, [string]$Leaf)
+  foreach ($d in $Deps) {
+    if ([System.IO.Path]::GetFileName($d) -ieq $Leaf) { return $true }
+  }
+  return $false
 }
 
 function Add-Scan {
@@ -339,7 +352,7 @@ $ulTests = Join-Path $projectRoot "tests\core"
 $ulInc = "/I`"$ulSrc\events`" /I`"$ulSrc\eventbus`" /I`"$ulSrc\validation`" /I`"$ulSrc\collectors`" /I`"$ulSrc\security`" /I`"$ulSrc\integration`" /I`"$ulSrc\platform`" /I`"$ulSrc\platform\windows`" /I`"$ulSrc`" /I`"$projectRoot\src\native\kernel`" $collectorSubInc"
 $ulFlags = "/MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD $ulInc"
 
-$units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Line = "ml64.exe /c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`""; TrackDeps = $false })
+$units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Flags = ""; Args = "/c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`""; Exe = "ml64.exe"; Fp = $null; TrackDeps = $false; IsPch = $false; PchPath = $null })
 Add-Unit $hwCSource $hwCObjOutput "/MT /O1 /Zm200 /utf-8 $incSensors /W4"
 Add-Unit $source $objOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incSensors $incNative $incVk"
 Add-Unit $settingsRegistrySource $settingsRegistryObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
@@ -347,7 +360,8 @@ Add-Unit $monixAppSource $monixAppObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /
 Add-Unit $cliParserSource $cliParserObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 $incNative /W4"
 Add-Unit $pipelineTestsSource $pipelineTestsObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 $incNative /W4"
 Add-Unit $runtimeTestsSource $runtimeTestsObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 $incNative $incVk /W4"
-Add-Scan $vkSourceDir "*.cpp" "vk_" "/MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 $incNative $incVk /W4" $true
+$vkScanFlags = "/MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 $incNative $incVk /W4"
+Add-Scan $vkSourceDir "*.cpp" "vk_" $vkScanFlags $true
 Add-Unit $crashHandlerSource $crashHandlerObjOutput $nativeSimple
 Add-Unit $settingDefsSource $settingDefsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
 Add-Unit $settingSerializerSource $settingSerializerObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
@@ -419,6 +433,85 @@ foreach ($td in (Get-ChildItem -Path (Join-Path $ulTests "collectors") -Director
 Add-Scan (Join-Path $ulTests "collectors") "*Tests.cpp" "" $ulFlags $false
 Add-Unit (Join-Path $projectRoot "src\native\kernel\KernelSelfTest.cpp") (Join-Path $outputDir "KernelSelfTest.obj") $ulFlags
 
+$depMapPath = Join-Path $outputDir "deps.txt"
+$depMap = @{}
+if (Test-Path $depMapPath) {
+  foreach ($depLine in [System.IO.File]::ReadAllLines($depMapPath)) {
+    $bar = $depLine.IndexOf("|")
+    if ($bar -lt 1) { continue }
+    $depMap[$depLine.Substring(0, $bar)] = $depLine.Substring($bar + 1).Split("|")
+  }
+}
+$pchDir = Join-Path $outputDir "pch"
+if (-not (Test-Path $pchDir)) { New-Item -ItemType Directory -Path $pchDir | Out-Null }
+$winPchContent = "#ifndef NOMINMAX`r`n#define NOMINMAX`r`n#endif`r`n#include <windows.h>`r`n#include <string>`r`n#include <vector>`r`n#include <memory>`r`n#include <mutex>`r`n#include <atomic>`r`n#include <optional>`r`n#include <functional>`r`n#include <cstdint>`r`n"
+$appPchContent = "#include `"MonixApp.hpp`"`r`n"
+$pchGroups = @(
+  @{ Flags = $nativeCommon; App = $true },
+  @{ Flags = $nativeWithVk; App = $true },
+  @{ Flags = $nativeCommon; App = $false },
+  @{ Flags = $nativeWithVk; App = $false },
+  @{ Flags = $vkScanFlags;  App = $false },
+  @{ Flags = $ulFlags;      App = $false }
+)
+$pchSpecs = [System.Collections.Generic.List[object]]::new()
+$specN = 0
+$pchForbidWin = @("winsock2.h", "ws2tcpip.h")
+foreach ($g in $pchGroups) {
+  $specN++
+  $key = "p$specN"
+  $hPath = Join-Path $pchDir "$key.h"
+  $cppPath = Join-Path $pchDir "$key.cpp"
+  $pchPath = Join-Path $pchDir "$key.pch"
+  $content = if ($g.App) { $appPchContent } else { $winPchContent }
+  $cppContent = "#include `"$hPath`"`r`n"
+  $pchPairs = [System.Collections.Generic.List[object]]::new()
+  $pchPairs.Add(@($hPath, $content))
+  $pchPairs.Add(@($cppPath, $cppContent))
+  foreach ($pair in $pchPairs) {
+    $need = -not (Test-Path $pair[0])
+    if (-not $need) { $need = ([System.IO.File]::ReadAllText($pair[0]) -cne $pair[1]) }
+    if ($need) { [System.IO.File]::WriteAllText($pair[0], $pair[1], (New-Object Text.UTF8Encoding($false))) }
+  }
+  $pchSpecs.Add([pscustomobject]@{ Flags = $g.Flags; App = $g.App; H = $hPath; Cpp = $cppPath; Pch = $pchPath; Key = $key })
+}
+foreach ($spec in $pchSpecs) {
+  $builderObj = Join-Path $pchDir "$($spec.Key).obj"
+  $units.Add([pscustomobject]@{
+    Src  = $spec.Cpp
+    Obj  = $builderObj
+    Flags = $spec.Flags
+    Args = "$($spec.Flags) /Yc`"$($spec.H)`" /Fp`"$($spec.Pch)`" /c `"$($spec.Cpp)`" /Fo:`"$builderObj`" /showIncludes"
+    Exe  = "cl.exe"
+    Fp   = $null
+    TrackDeps = $true
+    IsPch = $true
+    PchPath = $spec.Pch
+  })
+  $linkArgsStr += " ""$builderObj"""
+}
+foreach ($spec in $pchSpecs) {
+  $reqLeaf = if ($spec.App) { "MonixApp.hpp" } else { "windows.h" }
+  $pchLeaf = [System.IO.Path]::GetFileName($spec.Pch)
+  foreach ($u in $units) {
+    if ($u.IsPch -or $u.PchPath) { continue }
+    if ($u.Flags -cne $spec.Flags) { continue }
+    if (-not $depMap.ContainsKey($u.Obj)) { continue }
+    $deps = $depMap[$u.Obj]
+    if (-not ((Test-PchDep $deps $reqLeaf) -or (Test-PchDep $deps $pchLeaf))) { continue }
+    if (-not $spec.App) {
+      $skipSpec = $false
+      foreach ($b in $pchForbidWin) {
+        if (Test-PchDep $deps $b) { $skipSpec = $true; break }
+      }
+      if ($skipSpec) { continue }
+    }
+    $u.Flags = $u.Flags + " /Yu`"$($spec.H)`" /FI`"$($spec.H)`" /Fp`"$($spec.Pch)`""
+    $u.Args = "$($u.Flags) /c `"$($u.Src)`" /Fo:`"$($u.Obj)`" /showIncludes"
+    $u.PchPath = $spec.Pch
+  }
+}
+
 $unitObjs = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($u in $units) { [void]$unitObjs.Add($u.Obj) }
 $dupObjs = @($units | Group-Object -Property Obj | Where-Object { $_.Count -gt 1 })
@@ -438,25 +531,24 @@ if ($orphanObjs.Count -gt 0) {
 $sha = [System.Security.Cryptography.SHA1]::Create()
 $clCmd = Get-Command cl.exe -ErrorAction Stop
 $clMeta = "$($clCmd.Source)|$((Get-Item $clCmd.Source).LastWriteTimeUtc.Ticks)"
-$cmdText = (($units | ForEach-Object { $_.Line }) -join "`n") + "`n" + $linkArgsStr + "`n" + $vcvarsall + "`n" + $clMeta
+$cmdText = $linkArgsStr + "`n" + $vcvarsall + "`n" + $clMeta
 $cmdHash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($cmdText))).Replace("-", "")
 $fpPath = Join-Path $outputDir "incremental.stamp"
-$compileFpPath = Join-Path $outputDir "compile.stamp"
-$depMapPath = Join-Path $outputDir "deps.txt"
+$unitFpPath = Join-Path $outputDir "unitfp.txt"
 $curFp = $cmdHash
 $prevFp = ""
 if (Test-Path $fpPath) { $prevFp = (Get-Content $fpPath -Raw).Trim() }
-$prevCompileFp = ""
-if (Test-Path $compileFpPath) { $prevCompileFp = (Get-Content $compileFpPath -Raw).Trim() }
-$forceFull = ($prevCompileFp -ne $curFp)
 $forceLink = ($prevFp -ne $curFp)
-$depMap = @{}
-if (Test-Path $depMapPath) {
-  foreach ($depLine in (Get-Content $depMapPath)) {
-    $bar = $depLine.IndexOf("|")
+$unitFp = @{}
+if (Test-Path $unitFpPath) {
+  foreach ($fpLine in [System.IO.File]::ReadAllLines($unitFpPath)) {
+    $bar = $fpLine.IndexOf("|")
     if ($bar -lt 1) { continue }
-    $depMap[$depLine.Substring(0, $bar)] = $depLine.Substring($bar + 1).Split("|")
+    $unitFp[$fpLine.Substring(0, $bar)] = $fpLine.Substring($bar + 1)
   }
+}
+foreach ($u in $units) {
+  $u.Fp = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($u.Exe + " " + $u.Args + "`n" + $clMeta))).Replace("-", "")
 }
 $depPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($u in $units) {
@@ -466,23 +558,25 @@ foreach ($u in $units) {
 }
 $depMtimes = @{}
 foreach ($d in $depPaths) {
-  if (Test-Path -LiteralPath $d) { $depMtimes[$d] = (Get-Item -LiteralPath $d).LastWriteTimeUtc.Ticks } else { $depMtimes[$d] = -1 }
+  try { $depMtimes[$d] = (Get-Item -LiteralPath $d -ErrorAction Stop).LastWriteTimeUtc.Ticks } catch { $depMtimes[$d] = -1 }
 }
 $stale = [System.Collections.Generic.List[object]]::new()
 foreach ($u in $units) {
-  if ($forceFull) { $stale.Add($u); continue }
-  if (-not (Test-Path $u.Obj)) { $stale.Add($u); continue }
-  $objTime = (Get-Item $u.Obj).LastWriteTimeUtc
-  if ((Get-Item $u.Src).LastWriteTimeUtc -gt $objTime) { $stale.Add($u); continue }
+  if ($unitFp[$u.Obj] -ne $u.Fp) { $stale.Add($u); continue }
+  $oi = Get-Item -LiteralPath $u.Obj -ErrorAction SilentlyContinue
+  if (-not $oi) { $stale.Add($u); continue }
+  $si = Get-Item -LiteralPath $u.Src -ErrorAction SilentlyContinue
+  if (-not $si) { $stale.Add($u); continue }
+  if ($si.LastWriteTimeUtc -gt $oi.LastWriteTimeUtc) { $stale.Add($u); continue }
   if (-not $u.TrackDeps) { continue }
   if (-not $depMap.ContainsKey($u.Obj)) { $stale.Add($u); continue }
-  $objTicks = $objTime.Ticks
+  $objTicks = $oi.LastWriteTimeUtc.Ticks
   foreach ($d in $depMap[$u.Obj]) {
     $mt = $depMtimes[$d]
     if ($null -eq $mt -or $mt -lt 0 -or $mt -gt $objTicks) { $stale.Add($u); break }
   }
 }
-Write-Host "Build plan: $($stale.Count) stale of $($units.Count) units$(if ($forceFull) { ' (full rebuild)' })"
+Write-Host "Build plan: $($stale.Count) stale of $($units.Count) units$(if ($stale.Count -eq $units.Count) { ' (full rebuild)' })"
 
 $script:compiledCount = 0
 $script:warningCount = 0
@@ -496,11 +590,12 @@ function Invoke-UnitPool {
   $failed = @()
   $firstFailOutput = $null
   while ($queue.Count -gt 0 -or $running.Count -gt 0) {
+    if ($firstFailOutput -ne $null -and $running.Count -eq 0) { break }
     while ($firstFailOutput -eq $null -and $running.Count -lt $MaxJobs -and $queue.Count -gt 0) {
       $u = $queue.Dequeue()
       $psi = New-Object System.Diagnostics.ProcessStartInfo
-      $psi.FileName = "cmd.exe"
-      $psi.Arguments = "/c " + $u.Line
+      $psi.FileName = $u.Exe
+      $psi.Arguments = $u.Args
       $psi.WorkingDirectory = $root
       $psi.UseShellExecute = $false
       $psi.RedirectStandardOutput = $true
@@ -538,7 +633,10 @@ function Invoke-UnitPool {
             Write-Host "    WARNING $(Split-Path $r.U.Src -Leaf): $($line.Trim())"
           }
         }
-        if ($null -ne $depHits) { $script:newDeps[$r.U.Obj] = $depHits }
+        if ($null -ne $depHits) {
+          if ($r.U.PchPath) { $depHits.Add($r.U.PchPath) }
+          $script:newDeps[$r.U.Obj] = $depHits
+        }
         Write-Host ("  [{0,6:N1}s] {1}" -f $r.W.Elapsed.TotalSeconds, (Split-Path $r.U.Src -Leaf))
       }
       $running.RemoveAt($i)
@@ -549,17 +647,31 @@ function Invoke-UnitPool {
   return $failed
 }
 
-$maxJobs = [Math]::Min([Environment]::ProcessorCount, 10)
+$maxJobs = [Math]::Min([Environment]::ProcessorCount, 14)
 if ($env:MONIX_BUILD_JOBS) { $maxJobs = [Math]::Max(1, [int]$env:MONIX_BUILD_JOBS) }
 
-$dups = @($stale | Where-Object { $dupObjs.Name -contains $_.Obj })
-$regular = @($stale | Where-Object { $dupObjs.Name -notcontains $_.Obj })
 $failedUnits = @()
-if ($regular.Count -gt 0) {
+$pchUnits = @($stale | Where-Object { $_.IsPch })
+if ($pchUnits.Count -gt 0) {
+  Write-Host "Building $($pchUnits.Count) precompiled headers..."
+  $failedUnits += Invoke-UnitPool -List $pchUnits -MaxJobs $pchUnits.Count
+  if ($failedUnits.Count -eq 0) {
+    foreach ($u in $units) {
+      if ($u.IsPch -or -not $u.PchPath) { continue }
+      if ($stale.Contains($u)) { continue }
+      $pi = Get-Item -LiteralPath $u.PchPath -ErrorAction SilentlyContinue
+      $oi = Get-Item -LiteralPath $u.Obj -ErrorAction SilentlyContinue
+      if ($null -ne $pi -and $null -ne $oi -and $pi.LastWriteTimeUtc -gt $oi.LastWriteTimeUtc) { $stale.Add($u) }
+    }
+  }
+}
+$dups = @($stale | Where-Object { -not $_.IsPch -and $dupObjs.Name -contains $_.Obj })
+$regular = @($stale | Where-Object { -not $_.IsPch -and $dupObjs.Name -notcontains $_.Obj })
+if ($failedUnits.Count -eq 0 -and $regular.Count -gt 0) {
   Write-Host "Compiling $($regular.Count) units with $maxJobs parallel jobs..."
   $failedUnits += Invoke-UnitPool -List $regular -MaxJobs $maxJobs
 }
-if ($dups.Count -gt 0) {
+if ($failedUnits.Count -eq 0 -and $dups.Count -gt 0) {
   Write-Host "Compiling $($dups.Count) duplicate-target units serially..."
   $failedUnits += Invoke-UnitPool -List $dups -MaxJobs 1
 }
@@ -581,7 +693,16 @@ $missingBeforeLink = @($linkObjs | Where-Object { -not (Test-Path $_) })
 if ($missingBeforeLink.Count -gt 0) {
   throw "Missing objects before link: $($missingBeforeLink -join ', ')"
 }
-[System.IO.File]::WriteAllText($compileFpPath, $curFp, (New-Object Text.UTF8Encoding($false)))
+if ($compiledCount -gt 0) {
+  $fpSb = [System.Text.StringBuilder]::new()
+  foreach ($u in $units) {
+    [void]$fpSb.Append($u.Obj)
+    [void]$fpSb.Append("|")
+    [void]$fpSb.Append($u.Fp)
+    [void]$fpSb.Append("`r`n")
+  }
+  [System.IO.File]::WriteAllText($unitFpPath, $fpSb.ToString(), (New-Object Text.UTF8Encoding($false)))
+}
 
 $relinked = $false
 if ($compiledCount -gt 0 -or $forceLink -or -not (Test-Path $output)) {

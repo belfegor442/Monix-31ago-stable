@@ -27,11 +27,15 @@ static double ComputeRiskScore(const Snapshot& cur, const Snapshot* prev) {
   double risk = 0.0;
 
   // CPU pressure (0-30 points)
-  risk += std::min(30.0, cur.cpuPct * 0.3);
+  if (cur.cpuSampleValid) {
+    risk += std::min(30.0, cur.cpuPct * 0.3);
+  }
 
   // RAM pressure (0-25 points)
-  const double ramPct = ComputeRamPct(cur);
-  risk += std::min(25.0, ramPct * 0.25);
+  if (cur.ramSampleValid && cur.ramTotalBytes > 0) {
+    const double ramPct = ComputeRamPct(cur);
+    risk += std::min(25.0, ramPct * 0.25);
+  }
 
   // GPU pressure (0-15 points)
   if (cur.gpuPctValid == 1) {
@@ -57,11 +61,12 @@ static double ComputeRiskScore(const Snapshot& cur, const Snapshot* prev) {
   else if (cur.processorQueueLength > 2) risk += 2.0;
 
   // Delta acceleration: if CPU jumped sharply from previous sample
-  if (prev) {
+  if (prev && cur.cpuSampleValid && prev->cpuSampleValid) {
     const double cpuDelta = cur.cpuPct - prev->cpuPct;
     if (cpuDelta > 20.0) risk += 10.0;
     else if (cpuDelta > 10.0) risk += 5.0;
-
+  }
+  if (prev && cur.ramSampleValid && prev->ramSampleValid) {
     const double ramDelta = static_cast<double>(cur.ramUsedBytes) - static_cast<double>(prev->ramUsedBytes);
     if (ramDelta > 500000000.0) risk += 8.0;  // 500MB jump
     else if (ramDelta > 200000000.0) risk += 4.0;  // 200MB jump
@@ -101,8 +106,12 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
   {
     const monix::SystemSnapshot sysSnap = monix::SnapshotAdapter::FromLegacy(snapshot);
     anomalyDetector_.RecordSnapshot(sysSnap);
-    anomalyDetector_.RecordBaseline(L"cpu.pct", sysSnap.cpu.pct);
-    anomalyDetector_.RecordBaseline(L"memory.usedPct", ComputeRamPct(snapshot));
+    if (snapshot.cpuSampleValid) {
+      anomalyDetector_.RecordBaseline(L"cpu.pct", sysSnap.cpu.pct);
+    }
+    if (snapshot.ramSampleValid && snapshot.ramTotalBytes > 0) {
+      anomalyDetector_.RecordBaseline(L"memory.usedPct", ComputeRamPct(snapshot));
+    }
     if (snapshot.gpuPctValid == 1) {
       anomalyDetector_.RecordBaseline(L"gpu.pct", sysSnap.gpu.pct);
     }
@@ -255,7 +264,10 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
 
   // --- Process lifecycle: only detect AFTER first snapshot ---
   ChangeSet processChanges;
-  state_.processDetector.Detect(snapshot, hadPrevious ? &previous : nullptr, state_.session.sampleCount, processChanges);
+  if (snapshot.processSampleValid) {
+    state_.processDetector.Detect(snapshot, hadPrevious ? &previous : nullptr,
+      snapshot.collectedAtMonotonicNs, processChanges);
+  }
   telemetryBridge_.OnChangeSet(processChanges, monotonicNs);
   if (hadPrevious) {
     for (const auto& evt : processChanges.events) {

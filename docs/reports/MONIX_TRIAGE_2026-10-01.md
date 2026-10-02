@@ -100,3 +100,13 @@
 - **#083:** solo fix de label; el rename `dnsPseudo` → `dnsLatencyMs` (6 sitios) queda diferido como opcional.
 - **#077/#097:** además del gate de commit se añadió el patrón `lastXSampleOk_` con tasas=0 en fallo, para eliminar también el pico del tick de recuperación.
 - **#105** (grow-retry SchedulerCollector) queda para Batch 3; Batch 1 ya es seguro solo gracias a la heurística `schedulerOk`.
+
+### Batch 2 — aplicado (build 0 avisos W4; tests 19/19 pipeline+anomaly, megadrive 2/4 por `slangc.exe` preexistente)
+| # | Estado |
+|---|--------|
+| 026 | aplicado — risk RAM gateado en `ramSampleValid && ramTotalBytes>0`; baseline `memory.usedPct` gateada igual; delta de RAM exige ambos samples válidos |
+| 029 | aplicado — risk CPU gateado en `cpuSampleValid`; baseline `cpu.pct` gateada; delta CPU exige ambos samples válidos |
+| 030 | aplicado — `processDetector.Detect` solo se invoca si `processSampleValid` (evita Terminated masivo + re-Created); `OnChangeSet` se sigue llamando (no-op con cambios vacíos) |
+| 033 | aplicado — Detect recibe `snapshot.collectedAtMonotonicNs` (QPC ns) en vez de `sampleCount`; alineado con el precedente de StateStore.cpp:9 |
+| 174 | aplicado — `AppendHistoryPoint` usa snapshot `GetConfig()` (copia bajo `shared_lock`) para `analyticsHistoryEnabled` y `historyCapacity` |
+| 184 | aplicado — `MonixApp::AdjustSetting` muta `config_` bajo `unique_lock<shared_mutex>(configMutex_)` (patrón Hotkeys.cpp:129); lock liberado antes de `CommitSettingMutation`/`SaveConfig` (sin deadlock: ningún llamante sostiene `configMutex_` y `AdjustSetting.hpp` no toma locks internos) |

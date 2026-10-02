@@ -43,7 +43,11 @@ std::wstring MonixApp::SettingValueText(SettingId id) const {
 }
 
 SettingMutation MonixApp::AdjustSetting(SettingId id, int direction) {
-  auto mutation = monix::AdjustSetting(config_, id, direction, paths_.fontList, state_.currentFontIndex);
+  SettingMutation mutation;
+  {
+    std::unique_lock<std::shared_mutex> cfgLock(configMutex_);
+    mutation = monix::AdjustSetting(config_, id, direction, paths_.fontList, state_.currentFontIndex);
+  }
 
   if (id == SettingId::FontFaceIndex && mutation.changed) {
     SwitchFont(direction < 0 ? -1 : 1);

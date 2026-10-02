@@ -11,7 +11,8 @@ using namespace monix;
 
 void MonixApp::AppendHistoryPoint(const Snapshot& snapshot) {
   monix::internal::g_phase = "APPEND:ENTER";
-  if (!config_.analyticsHistoryEnabled) {
+  const Config cfg = GetConfig();
+  if (!cfg.analyticsHistoryEnabled) {
     return;
   }
   monix::internal::g_phase = "APPEND:CHECK_DONE";
@@ -23,11 +24,11 @@ void MonixApp::AppendHistoryPoint(const Snapshot& snapshot) {
 
   {
     std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    AppendBounded(state_.history.cpu, snapshot.cpuPct, config_.historyCapacity);
-    AppendBounded(state_.history.ram, ramPct, config_.historyCapacity);
-    AppendBounded(state_.history.gpu, snapshot.gpuPct, config_.historyCapacity);
-    AppendBounded(state_.history.netUpload, netUpMb, config_.historyCapacity);
-    AppendBounded(state_.history.net, netDownMb, config_.historyCapacity);
-    AppendBounded(state_.history.latency, static_cast<double>(snapshot.latencyMs), config_.historyCapacity);
+    AppendBounded(state_.history.cpu, snapshot.cpuPct, cfg.historyCapacity);
+    AppendBounded(state_.history.ram, ramPct, cfg.historyCapacity);
+    AppendBounded(state_.history.gpu, snapshot.gpuPct, cfg.historyCapacity);
+    AppendBounded(state_.history.netUpload, netUpMb, cfg.historyCapacity);
+    AppendBounded(state_.history.net, netDownMb, cfg.historyCapacity);
+    AppendBounded(state_.history.latency, static_cast<double>(snapshot.latencyMs), cfg.historyCapacity);
   }
 }

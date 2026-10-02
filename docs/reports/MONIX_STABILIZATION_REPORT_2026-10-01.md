@@ -193,7 +193,7 @@ Mantener la incidencia de tooling documentada y clasificar cada prueba según si
 - Registrar comandos, entorno, dependencias, resultado y salida relevante.
 - Separar explícitamente PASS, FAIL y BLOCKED/SKIPPED.
 - Ejecutar `Monix/Monix/build.ps1` y `Monix.exe --test` en un entorno Windows preparado.
-- **Validación actual:** no ejecutada en este entorno; permanece pendiente.
+- **Validación actual:** ejecutada en este entorno (2026-10-01) en cada lote del triage (Batches 1-4, HEAD `abff98c`): `build.ps1` → `Build succeeded` sin `warning C*`/`error C*`/`error LNK`; `Monix.exe --test` → 19/19 PASS en pipeline+anomaly y 2/4 en megadrive, los 2 FAIL clasificados como dependencia ausente (`slangc.exe`), sin resultados sin clasificar. Desde el lote 4 (#205/#206) el exit code de `--test` es el nº de tests fallidos (2 en este entorno), por lo que un entorno sin tooling queda visible como fallo en lugar de pasar como PASS.
 
 ## #014 — Validación de integración incompleta
 
@@ -207,7 +207,7 @@ Mantener la integración pendiente hasta ejecutar build y tests, revisar el diff
 - No declarar el PR listo para merge o distribución sin evidencia de build y tests.
 - Confirmar estado de conflictos y CI sobre el commit final, no sobre una revisión anterior.
 - Documentar fallos, skips y herramientas ausentes sin ocultarlos.
-- **Validación actual:** pendiente.
+- **Validación actual:** build y tests locales ejecutados tras cada lote de los Batches 1-4 (HEAD local `abff98c`, 0 avisos W4, 19/19 + 2/4 con `slangc.exe` ausente). Pendiente: ejecutar CI sobre el commit final, revisar el estado de PR #6 y la decisión de merge/push (no se ha pusheado: `1200c74`, `ac08428`, `3f4fad4`, `abff98c`).
 
 
 ## Ronda ampliada de auditoría

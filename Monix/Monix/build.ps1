@@ -147,6 +147,7 @@ if (-not $envRestored) {
 }
 $zigInc = Join-Path $root "tools\zig-dist\zig-x86_64-windows-0.16.0\lib\libc\include\any-windows-any"
 $env:INCLUDE = "$env:INCLUDE;$zigInc"
+$env:VSLANG = "1033"
 
 # --- Locate Windows SDK for rc.exe ---
 $sdkBase = "C:\Program Files (x86)\Windows Kits\10\Include"
@@ -305,7 +306,8 @@ function Add-Unit {
   $units.Add([pscustomobject]@{
     Src  = $Src
     Obj  = $Obj
-    Line = "cl.exe $Flags /c `"$Src`" /Fo:`"$Obj`""
+    Line = "cl.exe $Flags /c `"$Src`" /Fo:`"$Obj`" /showIncludes"
+    TrackDeps = $true
   })
 }
 
@@ -337,7 +339,7 @@ $ulTests = Join-Path $projectRoot "tests\core"
 $ulInc = "/I`"$ulSrc\events`" /I`"$ulSrc\eventbus`" /I`"$ulSrc\validation`" /I`"$ulSrc\collectors`" /I`"$ulSrc\security`" /I`"$ulSrc\integration`" /I`"$ulSrc\platform`" /I`"$ulSrc\platform\windows`" /I`"$ulSrc`" /I`"$projectRoot\src\native\kernel`" $collectorSubInc"
 $ulFlags = "/MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD $ulInc"
 
-$units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Line = "ml64.exe /c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`"" })
+$units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Line = "ml64.exe /c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`""; TrackDeps = $false })
 Add-Unit $hwCSource $hwCObjOutput "/MT /O1 /Zm200 /utf-8 $incSensors /W4"
 Add-Unit $source $objOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incSensors $incNative $incVk"
 Add-Unit $settingsRegistrySource $settingsRegistryObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
@@ -433,38 +435,58 @@ if ($orphanObjs.Count -gt 0) {
   throw "Compile units produce objects not referenced by the link list: $($orphanObjs -join ', ')"
 }
 
-$headerRoots = @("$root\src", "$root\login", "$root\sensors", "$projectRoot\src", "$projectRoot\tests")
-$headersMaxUtc = [DateTime]::MinValue
-foreach ($hr in $headerRoots) {
-  if (-not (Test-Path $hr)) { continue }
-  foreach ($h in (Get-ChildItem -Path $hr -Recurse -File -Include *.h, *.hpp, *.hh, *.hxx, *.inl, *.inc)) {
-    if ($h.LastWriteTimeUtc -gt $headersMaxUtc) { $headersMaxUtc = $h.LastWriteTimeUtc }
-  }
-}
 $sha = [System.Security.Cryptography.SHA1]::Create()
-$cmdText = (($units | ForEach-Object { $_.Line }) -join "`n") + "`n" + $linkArgsStr + "`n" + $vcvarsall
+$clCmd = Get-Command cl.exe -ErrorAction Stop
+$clMeta = "$($clCmd.Source)|$((Get-Item $clCmd.Source).LastWriteTimeUtc.Ticks)"
+$cmdText = (($units | ForEach-Object { $_.Line }) -join "`n") + "`n" + $linkArgsStr + "`n" + $vcvarsall + "`n" + $clMeta
 $cmdHash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($cmdText))).Replace("-", "")
 $fpPath = Join-Path $outputDir "incremental.stamp"
 $compileFpPath = Join-Path $outputDir "compile.stamp"
-$curFp = "$cmdHash|$($headersMaxUtc.Ticks)"
+$depMapPath = Join-Path $outputDir "deps.txt"
+$curFp = $cmdHash
 $prevFp = ""
 if (Test-Path $fpPath) { $prevFp = (Get-Content $fpPath -Raw).Trim() }
 $prevCompileFp = ""
 if (Test-Path $compileFpPath) { $prevCompileFp = (Get-Content $compileFpPath -Raw).Trim() }
 $forceFull = ($prevCompileFp -ne $curFp)
 $forceLink = ($prevFp -ne $curFp)
+$depMap = @{}
+if (Test-Path $depMapPath) {
+  foreach ($depLine in (Get-Content $depMapPath)) {
+    $bar = $depLine.IndexOf("|")
+    if ($bar -lt 1) { continue }
+    $depMap[$depLine.Substring(0, $bar)] = $depLine.Substring($bar + 1).Split("|")
+  }
+}
+$depPaths = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($u in $units) {
+  if (-not $u.TrackDeps) { continue }
+  if (-not $depMap.ContainsKey($u.Obj)) { continue }
+  foreach ($d in $depMap[$u.Obj]) { [void]$depPaths.Add($d) }
+}
+$depMtimes = @{}
+foreach ($d in $depPaths) {
+  if (Test-Path -LiteralPath $d) { $depMtimes[$d] = (Get-Item -LiteralPath $d).LastWriteTimeUtc.Ticks } else { $depMtimes[$d] = -1 }
+}
 $stale = [System.Collections.Generic.List[object]]::new()
 foreach ($u in $units) {
   if ($forceFull) { $stale.Add($u); continue }
   if (-not (Test-Path $u.Obj)) { $stale.Add($u); continue }
   $objTime = (Get-Item $u.Obj).LastWriteTimeUtc
-  $srcTime = (Get-Item $u.Src).LastWriteTimeUtc
-  if ($srcTime -gt $objTime) { $stale.Add($u) }
+  if ((Get-Item $u.Src).LastWriteTimeUtc -gt $objTime) { $stale.Add($u); continue }
+  if (-not $u.TrackDeps) { continue }
+  if (-not $depMap.ContainsKey($u.Obj)) { $stale.Add($u); continue }
+  $objTicks = $objTime.Ticks
+  foreach ($d in $depMap[$u.Obj]) {
+    $mt = $depMtimes[$d]
+    if ($null -eq $mt -or $mt -lt 0 -or $mt -gt $objTicks) { $stale.Add($u); break }
+  }
 }
 Write-Host "Build plan: $($stale.Count) stale of $($units.Count) units$(if ($forceFull) { ' (full rebuild)' })"
 
 $script:compiledCount = 0
 $script:warningCount = 0
+$script:newDeps = @{}
 
 function Invoke-UnitPool {
   param([object[]]$List, [int]$MaxJobs)
@@ -504,12 +526,19 @@ function Invoke-UnitPool {
         }
       } else {
         $script:compiledCount++
+        $depHits = $null
+        if ($r.U.TrackDeps) { $depHits = [System.Collections.Generic.List[string]]::new() }
         foreach ($line in ($out -split "`r?`n")) {
-          if ($line -match "warning\s+[A-Za-z]+\d+") {
+          if ($line -match "(?i)(?:note:\s*including file:|nota:\s*inclu\S*\s+del archivo:|nota:\s*incluyendo archivo:)\s*(.+?)\s*$") {
+            if ($null -ne $depHits) { $depHits.Add($Matches[1].Trim()) }
+            continue
+          }
+          if ($line -match "(?i)\b(?:warning|aviso)\s+[A-Za-z]*\d+") {
             $script:warningCount++
             Write-Host "    WARNING $(Split-Path $r.U.Src -Leaf): $($line.Trim())"
           }
         }
+        if ($null -ne $depHits) { $script:newDeps[$r.U.Obj] = $depHits }
         Write-Host ("  [{0,6:N1}s] {1}" -f $r.W.Elapsed.TotalSeconds, (Split-Path $r.U.Src -Leaf))
       }
       $running.RemoveAt($i)
@@ -520,7 +549,7 @@ function Invoke-UnitPool {
   return $failed
 }
 
-$maxJobs = [Math]::Min([Environment]::ProcessorCount, 8)
+$maxJobs = [Math]::Min([Environment]::ProcessorCount, 10)
 if ($env:MONIX_BUILD_JOBS) { $maxJobs = [Math]::Max(1, [int]$env:MONIX_BUILD_JOBS) }
 
 $dups = @($stale | Where-Object { $dupObjs.Name -contains $_.Obj })
@@ -533,6 +562,18 @@ if ($regular.Count -gt 0) {
 if ($dups.Count -gt 0) {
   Write-Host "Compiling $($dups.Count) duplicate-target units serially..."
   $failedUnits += Invoke-UnitPool -List $dups -MaxJobs 1
+}
+if ($newDeps.Count -gt 0) {
+  foreach ($k in $newDeps.Keys) { $depMap[$k] = $newDeps[$k] }
+  $depSb = [System.Text.StringBuilder]::new()
+  foreach ($u in $units) {
+    if (-not $u.TrackDeps) { continue }
+    if (-not $depMap.ContainsKey($u.Obj)) { continue }
+    [void]$depSb.Append($u.Obj)
+    foreach ($d in $depMap[$u.Obj]) { [void]$depSb.Append("|"); [void]$depSb.Append($d) }
+    [void]$depSb.Append("`r`n")
+  }
+  [System.IO.File]::WriteAllText($depMapPath, $depSb.ToString(), (New-Object Text.UTF8Encoding($false)))
 }
 if ($failedUnits.Count -gt 0) { throw "Build failed compiling: $($failedUnits -join ', ')" }
 
@@ -564,7 +605,7 @@ if ($compiledCount -gt 0 -or $forceLink -or -not (Test-Path $output)) {
     throw "Link failed with exit code $($linkP.ExitCode)"
   }
   foreach ($line in ($linkOut -split "`r?`n")) {
-    if ($line -match "warning\s+[A-Za-z]+\d+") {
+    if ($line -match "(?i)\b(?:warning|aviso)\s+[A-Za-z]*\d+") {
       $script:warningCount++
       Write-Host "    WARNING $($line.Trim())"
     }

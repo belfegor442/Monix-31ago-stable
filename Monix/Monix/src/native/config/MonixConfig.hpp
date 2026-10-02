@@ -293,38 +293,43 @@ inline Config LoadConfigFromFile(const std::filesystem::path& configFile) {
 
 inline void SaveConfigToFile(const std::filesystem::path& configFile, const Config& cfg) {
   std::vector<std::pair<std::string, std::string>> preservedExtras;
+  std::vector<std::string> preservedComments;
   const auto& registry = GetSettingsRegistry();
   if (std::filesystem::exists(configFile)) {
     std::ifstream input(configFile);
     std::string line;
     while (std::getline(input, line)) {
-      if (line.empty() || line[0] == ';' || line[0] == '[') continue;
-      auto eq = line.find('=');
+      const std::string bare = TrimAscii(line);
+      if (bare.empty()) continue;
+      // Keep user comments and section headers; only skip the header this
+      // function re-emits itself so it does not duplicate on every save.
+      if (bare[0] == ';' || bare[0] == '#' || bare[0] == '[') {
+        if (bare.find("Monix runtime configuration") == std::string::npos &&
+            bare.find("Settings can be edited live") == std::string::npos) {
+          preservedComments.push_back(bare);
+        }
+        continue;
+      }
+      auto eq = bare.find('=');
       if (eq == std::string::npos) continue;
-      std::string key = line.substr(0, eq);
-      auto trim = [](std::string& s) {
-        while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' ')) s.pop_back();
-        size_t start = 0; while (start < s.size() && s[start] == ' ') ++start;
-        s = s.substr(start);
-      };
-      trim(key);
+      const std::string key = TrimAscii(bare.substr(0, eq));
+      const std::string lowerKey = ToLowerAscii(key);
       bool isKnown = false;
       for (const auto& def : registry) {
-        if (key == def.configKey) {
+        if (def.configKey && lowerKey == def.configKey) {
           isKnown = true;
           break;
         }
       }
       // These keys are serialized outside the settings registry.
-      if (key == "border_image" || key == "log_buffer_size" ||
-          key == "log_max_file_bytes" || key == "user_id") {
+      if (lowerKey == "border_image" || lowerKey == "log_buffer_size" ||
+          lowerKey == "log_max_file_bytes" || lowerKey == "user_id" ||
+          lowerKey == "update_server") {
         isKnown = true;
       }
 
       if (!isKnown) {
-        std::string val = line.substr(eq + 1);
-        trim(val);
-        preservedExtras.push_back({key, val});
+        preservedExtras.push_back({key, TrimAscii(bare.substr(eq + 1))});
       }
     }
   }
@@ -348,6 +353,13 @@ inline void SaveConfigToFile(const std::filesystem::path& configFile, const Conf
     output << "\n; Preserved keys (managed by other subsystems)\n";
     for (const auto& [k, v] : preservedExtras) {
       output << k << "=" << v << "\n";
+    }
+  }
+
+  if (!preservedComments.empty()) {
+    output << "\n";
+    for (const auto& c : preservedComments) {
+      output << c << "\n";
     }
   }
 }

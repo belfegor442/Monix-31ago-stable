@@ -366,13 +366,18 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
       break;
     }
     case SettingId::FrameTargetFps: {
-      int index = std::clamp(cfg.frameTargetFps, 0, 240);
-      if (index == 0) index = 30;
-      else if (index == 30) index = 60;
-      else if (index == 60) index = 120;
-      else index = 0;
-      cfg.frameTargetFps = index;
-      mutation.changed = true;
+      const int steps[] = { 0, 30, 60, 120 };
+      constexpr int kCount = 4;
+      int pos = 0;
+      const int current = std::clamp(cfg.frameTargetFps, 0, 240);
+      for (int i = 0; i < kCount; ++i) {
+        if (steps[i] == current) { pos = i; break; }
+      }
+      pos = (pos + step + kCount) % kCount;
+      if (steps[pos] != cfg.frameTargetFps) {
+        cfg.frameTargetFps = steps[pos];
+        mutation.changed = true;
+      }
       break;
     }
     case SettingId::VSyncEnabled:

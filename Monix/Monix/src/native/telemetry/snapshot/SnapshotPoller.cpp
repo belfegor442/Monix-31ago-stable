@@ -173,18 +173,22 @@ Snapshot MonixApp::PollNativeSnapshot() {
 
   {
     uint64_t tsc = cpu_read_tsc();
-    snapshot.cpuTscDelta = tsc - baseline_.cpuTsc;
+    snapshot.cpuTscDelta = tsc >= baseline_.cpuTsc ? tsc - baseline_.cpuTsc : 0;
     baseline_.cpuTsc = tsc;
 
-    if (cpuTimesInitialized_ && elapsedSeconds > 0.0 && snapshot.cpuTscDelta > 0) {
-      snapshot.estimatedFrequencyMhz = (double)(snapshot.cpuTscDelta / (uint64_t)(elapsedSeconds * 1000000.0));
+    if (cpuTimesInitialized_ && elapsedSeconds > 1e-6 && snapshot.cpuTscDelta > 0) {
+      snapshot.estimatedFrequencyMhz = static_cast<double>(snapshot.cpuTscDelta) / (elapsedSeconds * 1000000.0);
     }
     cpuTimesInitialized_ = true;
   }
 
   if (cpuTimes.userTime > 0) {
-    const uint64_t kernelOnly = cpuTimes.kernelTime - cpuTimes.idleTime;
-    snapshot.ipcEstimate = (double)cpuTimes.userTime / (double)(kernelOnly + cpuTimes.userTime);
+    const uint64_t kernelOnly = (cpuTimes.kernelTime > cpuTimes.idleTime)
+                              ? (cpuTimes.kernelTime - cpuTimes.idleTime) : 0ULL;
+    const uint64_t totalCpu = kernelOnly + cpuTimes.userTime;
+    if (totalCpu > 0) {
+      snapshot.ipcEstimate = static_cast<double>(cpuTimes.userTime) / static_cast<double>(totalCpu);
+    }
   }
 
   internal::HeapOk("BEFORE_MAPS");

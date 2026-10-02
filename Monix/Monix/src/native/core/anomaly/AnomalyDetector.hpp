@@ -178,7 +178,7 @@ private:
 
     bool monotonicRising = true;
     for (std::size_t i = 1; i < cpuVals.size(); ++i) {
-      if (cpuVals[i] <= cpuVals[i - 1]) { monotonicRising = false; break; }
+      if (cpuVals[i] > cpuVals[i - 1]) { monotonicRising = false; break; }
     }
 
     if (monotonicRising && cpuVals.size() >= 3) {
@@ -202,7 +202,7 @@ private:
 
     bool tempRising = true;
     for (std::size_t i = 1; i < tempVals.size(); ++i) {
-      if (tempVals[i] <= tempVals[i - 1]) { tempRising = false; break; }
+      if (tempVals[i] > tempVals[i - 1]) { tempRising = false; break; }
     }
 
     if (tempRising && tempVals.size() >= 3 && tempVals.front() > 70.0) {
@@ -222,9 +222,11 @@ private:
   void DetectProcess(std::vector<AnomalyResult>& results, uint64_t tsNs) {
     if (snapshots_.empty()) return;
     const auto& snap = snapshots_.back();
+    ++detectTick_;
 
     for (const auto& proc : snap.processes.list) {
       auto& history = processHistory_[proc.pid];
+      history.lastSeenTick = detectTick_;
       history.cpuValues.push_back(proc.cpuPct);
       history.ramValues.push_back(proc.ramBytes);
       if (history.cpuValues.size() > 20) {
@@ -242,7 +244,7 @@ private:
           r.anomalyType = L"process_burst";
           r.currentValue = proc.cpuPct;
           r.baselineMean = avg;
-          r.deviationScore = proc.cpuPct / avg;
+          r.deviationScore = avg > 0.0 ? proc.cpuPct / avg : 0.0;
           r.timestampNs = tsNs;
           r.processId = proc.pid;
           r.processName = proc.name;
@@ -256,16 +258,29 @@ private:
         }
       }
     }
+
+    // Bound processHistory_: drop entries absent for several ticks so a long
+    // session cannot grow it without limit and a recycled PID cannot inherit
+    // another process's baseline. The grace period keeps a single missed
+    // enumeration from wiping valid history.
+    for (auto it = processHistory_.begin(); it != processHistory_.end();) {
+      if (detectTick_ > it->second.lastSeenTick + 3)
+        it = processHistory_.erase(it);
+      else
+        ++it;
+    }
   }
 
   struct ProcessHistory {
     std::deque<double> cpuValues;
     std::deque<uint64_t> ramValues;
+    uint64_t lastSeenTick = 0;
   };
 
   std::map<std::wstring, BaselineEntry> baselines_;
   std::deque<SystemSnapshot> snapshots_;
   std::map<int, ProcessHistory> processHistory_;
+  uint64_t detectTick_ = 0;
   mutable std::mutex mutex_;
 };
 

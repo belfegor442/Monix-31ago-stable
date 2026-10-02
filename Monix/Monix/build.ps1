@@ -59,11 +59,94 @@ $cpuAsmObjOutput = Join-Path $outputDir "cpu.obj"
 New-Item -ItemType Directory -Force $outputDir | Out-Null
 
 # --- Locate Visual Studio Build Tools vcvarsall.bat ---
-$vcvarsall = Get-ChildItem "C:\Program Files (x86)\Microsoft Visual Studio" -Recurse -Filter "vcvarsall.bat" -ErrorAction SilentlyContinue |
-  Where-Object { $_.FullName -like "*BuildTools*" -or $_.FullName -like "*Community*" -or $_.FullName -like "*Professional*" -or $_.FullName -like "*Enterprise*" } |
-  Select-Object -First 1 -ExpandProperty FullName
+$vcvarsPathCache = Join-Path $outputDir "vcvarsall.path"
+$vcvarsEnvCache = Join-Path $outputDir "vcvars.env"
+$vcvarsall = $null
+if (Test-Path $vcvarsPathCache) {
+  $cachedVcvars = (Get-Content $vcvarsPathCache -Raw).Trim()
+  if ($cachedVcvars -and (Test-Path $cachedVcvars)) { $vcvarsall = $cachedVcvars }
+}
+if (-not $vcvarsall) {
+  $vswhere = $null
+  if (${env:ProgramFiles(x86)}) { $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe" }
+  if ($vswhere -and (Test-Path $vswhere)) {
+    $vcvarsall = (& $vswhere -latest -products * -find "VC\Auxiliary\Build\vcvarsall.bat" | Select-Object -First 1)
+    if ($vcvarsall) { $vcvarsall = $vcvarsall.Trim() }
+  }
+}
+if (-not $vcvarsall) {
+  foreach ($candidate in @(
+    "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat",
+    "C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvarsall.bat",
+    "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat",
+    "C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat",
+    "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat",
+    "C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
+  )) {
+    if (Test-Path $candidate) { $vcvarsall = $candidate; break }
+  }
+}
+if (-not $vcvarsall) {
+  $vcvarsall = Get-ChildItem "C:\Program Files (x86)\Microsoft Visual Studio" -Recurse -Filter "vcvarsall.bat" -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -like "*BuildTools*" -or $_.FullName -like "*Community*" -or $_.FullName -like "*Professional*" -or $_.FullName -like "*Enterprise*" } |
+    Select-Object -First 1 -ExpandProperty FullName
+}
 if (-not $vcvarsall) { throw "vcvarsall.bat not found. Install Visual Studio Build Tools." }
 Write-Host "Using vcvarsall: $vcvarsall"
+
+function Test-ClOnPath {
+  foreach ($p in ($env:Path -split ";")) {
+    if ($p -and (Test-Path (Join-Path $p "cl.exe"))) { return $true }
+  }
+  return $false
+}
+function Set-VcvarsPair([string]$key, [string]$value) {
+  if ($key -notmatch '^[A-Za-z_][A-Za-z0-9_()]*$') { return }
+  [System.Environment]::SetEnvironmentVariable($key, $value, "Process")
+}
+$envRestored = $false
+if (Test-Path $vcvarsEnvCache) {
+  $envLines = @(Get-Content $vcvarsEnvCache)
+  if ($envLines.Count -gt 1 -and $envLines[0] -eq "SOURCE=$vcvarsall") {
+    foreach ($line in ($envLines | Select-Object -Skip 1)) {
+      $eq = $line.IndexOf("=")
+      if ($eq -lt 1) { continue }
+      Set-VcvarsPair $line.Substring(0, $eq) $line.Substring($eq + 1)
+    }
+    if (Test-ClOnPath) {
+      $envRestored = $true
+      Write-Host "Restored cached vcvars environment"
+    }
+  }
+}
+if (-not $envRestored) {
+  $vcvarsTmpBat = Join-Path $env:TEMP ("monix_vcvars_" + [guid]::NewGuid().ToString("N") + ".bat")
+  try {
+    [System.IO.File]::WriteAllText($vcvarsTmpBat, "@echo off`r`ncall `"$vcvarsall`" x64 >nul`r`nif errorlevel 1 exit /b 1`r`nset`r`n", (New-Object Text.UTF8Encoding($false)))
+    $vcvarsOut = & cmd.exe /c $vcvarsTmpBat
+    if ($LASTEXITCODE -ne 0) { throw "vcvarsall.bat failed with exit code $LASTEXITCODE" }
+  } finally {
+    Remove-Item $vcvarsTmpBat -Force -ErrorAction SilentlyContinue
+  }
+  $vcvarsPairs = [ordered]@{}
+  foreach ($line in $vcvarsOut) {
+    $eq = $line.IndexOf("=")
+    if ($eq -lt 1) { continue }
+    $key = $line.Substring(0, $eq)
+    $val = $line.Substring($eq + 1)
+    if ($key -notmatch '^[A-Za-z_][A-Za-z0-9_()]*$') { continue }
+    Set-VcvarsPair $key $val
+    $vcvarsPairs[$key] = $val
+  }
+  if (-not (Test-ClOnPath)) { throw "vcvarsall.bat ran but cl.exe is not on PATH" }
+  $vcvarsCacheLines = [System.Collections.Generic.List[string]]::new()
+  $vcvarsCacheLines.Add("SOURCE=$vcvarsall")
+  foreach ($key in $vcvarsPairs.Keys) { $vcvarsCacheLines.Add("$key=$($vcvarsPairs[$key])") }
+  [System.IO.File]::WriteAllLines($vcvarsEnvCache, $vcvarsCacheLines, (New-Object Text.UTF8Encoding($false)))
+  [System.IO.File]::WriteAllText($vcvarsPathCache, $vcvarsall, (New-Object Text.UTF8Encoding($false)))
+}
+$zigInc = Join-Path $root "tools\zig-dist\zig-x86_64-windows-0.16.0\lib\libc\include\any-windows-any"
+$env:INCLUDE = "$env:INCLUDE;$zigInc"
 
 # --- Locate Windows SDK for rc.exe ---
 $sdkBase = "C:\Program Files (x86)\Windows Kits\10\Include"
@@ -75,25 +158,39 @@ $sdkBin = "C:\Program Files (x86)\Windows Kits\10\bin\$sdkVer"
 Write-Host "Using Windows SDK: $sdkVer"
 
 # --- Compile resources with rc.exe ---
-Write-Host "Compiling resources..."
 $rcExe = Join-Path $sdkBin "x64\rc.exe"
 $resCompiled = $false
-if (Test-Path $rcExe) {
-  & $rcExe /I "$sdkInc\um" /I "$sdkInc\shared" /fo $resOutput $resourceFile
-  if ($LASTEXITCODE -eq 0) {
-    $resCompiled = $true
+$resUpToDate = $false
+if ((Test-Path $rcExe) -and (Test-Path $resOutput)) {
+  $resTime = (Get-Item $resOutput).LastWriteTimeUtc
+  $rcInputs = @($resourceFile, $icoFile)
+  $rcInputs += @(Get-ChildItem -Path (Join-Path $root "src\native") -File | Where-Object { $_.Extension -in ".h", ".rc", ".ico" } | ForEach-Object { $_.FullName })
+  $resUpToDate = $true
+  foreach ($rcInput in $rcInputs) {
+    if (-not (Test-Path $rcInput)) { continue }
+    if ((Get-Item $rcInput).LastWriteTimeUtc -gt $resTime) { $resUpToDate = $false; break }
+  }
+}
+if ($resUpToDate) {
+  Write-Host "Resources up to date"
+  $resCompiled = $true
+} else {
+  Write-Host "Compiling resources..."
+  if (Test-Path $rcExe) {
+    & $rcExe /I "$sdkInc\um" /I "$sdkInc\shared" /fo $resOutput $resourceFile
+    if ($LASTEXITCODE -eq 0) {
+      $resCompiled = $true
+    } else {
+      Write-Host "Warning: rc.exe failed, continuing without resources"
+      $resOutput = ""
+    }
   } else {
-    Write-Host "Warning: rc.exe failed, continuing without resources"
+    Write-Host "Warning: rc.exe not found, continuing without resources"
     $resOutput = ""
   }
-} else {
-  Write-Host "Warning: rc.exe not found, continuing without resources"
-  $resOutput = ""
 }
 
 # --- Build the compile+link commands via vcvarsall ---
-# We generate a batch script that sources vcvarsall then runs cl.exe and link.exe
-$buildBat = Join-Path $outputDir "build-temp.bat"
 $linkArgsStr = "/subsystem:windows /entry:wWinMainCRTStartup /map:""$outputDir\Monix.map"" /out:""$output"" ""$objOutput"" ""$monixAppObjOutput"" ""$cliParserObjOutput"" ""$pipelineTestsObjOutput"" ""$runtimeTestsObjOutput"" ""$crashHandlerObjOutput"" ""$vulkanRendererObjOutput"" ""$rendererVkObjOutput"" ""$settingsRegistryObjOutput"" ""$settingDefsObjOutput"" ""$settingSerializerObjOutput"" ""$textUtilsObjOutput"" ""$collectorsObjOutput"" ""$kernelDiagObjOutput"" ""$loginObjOutput"" ""$monixKernelObjOutput"" ""$kernelDisplayObjOutput"" ""$bootUpObjOutput"" ""$bootUpDisplayObjOutput"" ""$gdiPlusLoaderObjOutput"" ""$glBackendObjOutput"" ""$hwCObjOutput"" ""$cpuAsmObjOutput"""
 if ($resCompiled -and (Test-Path $resOutput)) {
   $linkArgsStr += " ""$resOutput"""
@@ -184,8 +281,6 @@ Get-ChildItem -Path (Join-Path $root "src\native\ui\render") -Filter "*.cpp" -Re
   $linkArgsStr += " `"$outputDir\native_$($_.BaseName).obj`""
 }
 
-$zigInc = Join-Path $root "tools\zig-dist\zig-x86_64-windows-0.16.0\lib\libc\include\any-windows-any"
-
 # Build collector subdirectory /I flags for recursive compilation
 $collectorSubInc = ""
 $collectorSubDirs = Get-ChildItem -Path (Join-Path $projectRoot "src\core\collectors") -Directory
@@ -202,267 +297,302 @@ if ($testsDiscovered -ne $testsOnDisk.Count) {
   throw "Discovery mismatch: $testsDiscovered of $($testsOnDisk.Count) tests\core *Tests.cpp files selected for build"
 }
 
-$batContent = @"
-@echo off
-call "$vcvarsall" x64
-if errorlevel 1 goto :error
-set INCLUDE=%INCLUDE%;$zigInc
-echo Compiling hardware.c with cl.exe /MT /Zm200...
-cl.exe /MT /O1 /Zm200 /utf-8 /I"$root\sensors" /W4 /c "$hwCSource" /Fo:"$hwCObjOutput"
-if errorlevel 1 goto :error
-echo Compiling cpu.asm with ml64.exe...
-ml64.exe /c /Fo "$cpuAsmObjOutput" "$cpuAsmSource"
-if errorlevel 1 goto :error
-echo Compiling main.cpp with cl.exe /MT /std:c++20 /Od /Zm800 /bigobj...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\login" /I"$root\sensors" /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$source" /Fo:"$objOutput"
-if errorlevel 1 goto :error
-echo Compiling SettingsRegistry.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /c "$settingsRegistrySource" /Fo:"$settingsRegistryObjOutput"
-if errorlevel 1 goto :error
-echo Compiling MonixApp.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$root\src\native" /I"$root\login" /I"$root\sensors" /I"$root\src\native\renderer_vk" /W4 /c "$monixAppSource" /Fo:"$monixAppObjOutput"
-if errorlevel 1 goto :error
-echo Compiling CliParser.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$cliParserSource" /Fo:"$cliParserObjOutput"
-if errorlevel 1 goto :error
-echo Compiling pipeline test runners...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /I"$root\src\native" /W4 /c "$pipelineTestsSource" /Fo:"$pipelineTestsObjOutput"
-if errorlevel 1 goto :error
-echo Compiling runtime test runner...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /I"$root\src\native" /I"$root\src\native\renderer_vk" /W4 /c "$runtimeTestsSource" /Fo:"$runtimeTestsObjOutput"
-if errorlevel 1 goto :error
-echo Compiling Vulkan module sources...
-for /r "$vkSourceDir" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 /I"$root\src\native" /I"$root\src\native\renderer_vk" /W4 /c "%%f" /Fo:"$outputDir\vk_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling CrashHandler.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$crashHandlerSource" /Fo:"$crashHandlerObjOutput"
-if errorlevel 1 goto :error
-echo Compiling SettingDefs.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /c "$settingDefsSource" /Fo:"$settingDefsObjOutput"
-if errorlevel 1 goto :error
-echo Compiling SettingSerializer.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /c "$settingSerializerSource" /Fo:"$settingSerializerObjOutput"
-if errorlevel 1 goto :error
-echo Compiling TextUtils.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 /I"$root\src\native" /c "$textUtilsSource" /Fo:"$textUtilsObjOutput"
-if errorlevel 1 goto :error
-echo Compiling Collectors.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 /I"$root\src\native" /c "$collectorsSource" /Fo:"$collectorsObjOutput"
-if errorlevel 1 goto :error
-echo Compiling KernelDiagnostics.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 /I"$projectRoot\src\native" /c "$kernelDiagSource" /Fo:"$kernelDiagObjOutput"
-if errorlevel 1 goto :error
-echo Compiling vulkan_renderer.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\src\native" /c "$vulkanRendererSource" /Fo:"$vulkanRendererObjOutput"
-if errorlevel 1 goto :error
-echo Compiling renderer_vk runtime...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$rendererVkSource" /Fo:"$rendererVkObjOutput"
-if errorlevel 1 goto :error
-echo Compiling LoginOverlay.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 /I"$root\login" /I"$root\sensors" /c "$loginSource" /Fo:"$loginObjOutput"
-if errorlevel 1 goto :error
-echo Compiling MonixKernel.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 /I"$root\login" /I"$root\sensors" /I"$root\src\native" /c "$monixKernelSource" /Fo:"$monixKernelObjOutput"
-if errorlevel 1 goto :error
-echo Compiling KernelDisplay.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\login" /I"$root\src\native" /c "$kernelDisplaySource" /Fo:"$kernelDisplayObjOutput"
-if errorlevel 1 goto :error
-echo Compiling BootUp.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 /I"$root\login" /c "$bootUpSource" /Fo:"$bootUpObjOutput"
-if errorlevel 1 goto :error
-echo Compiling BootUpDisplay.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 /I"$root\login" /I"$root\src\native" /c "$bootUpDisplaySource" /Fo:"$bootUpDisplayObjOutput"
-if errorlevel 1 goto :error
-echo Compiling GdiPlusLoader.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 /I"$root\login" /c "$gdiPlusLoaderSource" /Fo:"$gdiPlusLoaderObjOutput"
-if errorlevel 1 goto :error
-echo Compiling GlBackend.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /W4 /I"$root\src\native" /I"$root\src\native\renderer_vk" /c "$glBackendSource" /Fo:"$glBackendObjOutput"
-if errorlevel 1 goto :error
-echo Compiling AppWindowProc.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\AppWindowProc.cpp" /Fo:"$outputDir\native_AppWindowProc.obj"
-if errorlevel 1 goto :error
-echo Compiling GlslpPresetParser.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\shader\preset_parser\GlslpPresetParser.cpp" /Fo:"$outputDir\native_GlslpPresetParser.obj"
-if errorlevel 1 goto :error
-echo Compiling NetworkCollectors.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\network\NetworkCollectors.cpp" /Fo:"$outputDir\native_NetworkCollectors.obj"
-if errorlevel 1 goto :error
-echo Compiling SchedulerCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\sys\SchedulerCollector.cpp" /Fo:"$outputDir\native_SchedulerCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling OsKernelCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\sys\OsKernelCollector.cpp" /Fo:"$outputDir\native_OsKernelCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling ReliabilityCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\sys\ReliabilityCollector.cpp" /Fo:"$outputDir\native_ReliabilityCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling SecurityCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\security\SecurityCollector.cpp" /Fo:"$outputDir\native_SecurityCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling PowerCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\power\PowerCollector.cpp" /Fo:"$outputDir\native_PowerCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling ThermalCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp" /Fo:"$outputDir\native_ThermalCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling LhmClient.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\src\native\renderer_vk" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\thermal\LhmClient.cpp" /Fo:"$outputDir\native_LhmClient.obj"
-if errorlevel 1 goto :error
-echo Compiling HardwareBoardCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\hw\HardwareBoardCollector.cpp" /Fo:"$outputDir\native_HardwareBoardCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling FilesystemCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\fs\FilesystemCollector.cpp" /Fo:"$outputDir\native_FilesystemCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling RegistryCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\fs\RegistryCollector.cpp" /Fo:"$outputDir\native_RegistryCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling AudioCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\audio\AudioCollector.cpp" /Fo:"$outputDir\native_AudioCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling GpuDisplayCollector.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\collectors\gpu\GpuDisplayCollector.cpp" /Fo:"$outputDir\native_GpuDisplayCollector.obj"
-if errorlevel 1 goto :error
-echo Compiling ReferenceSeeder.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\snapshot\ReferenceSeeder.cpp" /Fo:"$outputDir\native_ReferenceSeeder.obj"
-if errorlevel 1 goto :error
-echo Compiling Snapshot poller...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\snapshot\SnapshotPoller.cpp" /Fo:"$outputDir\native_SnapshotPoller.obj"
-if errorlevel 1 goto :error
-echo Compiling SnapshotConsumer.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\snapshot\SnapshotConsumer.cpp" /Fo:"$outputDir\native_SnapshotConsumer.obj"
-if errorlevel 1 goto :error
-echo Compiling telemetry/state/EntityTracker.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\EntityTracker.cpp" /Fo:"$outputDir\native_EntityTracker.obj"
-if errorlevel 1 goto :error
-echo Compiling telemetry/correlation/CorrelationEngine.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\correlation\CorrelationEngine.cpp" /Fo:"$outputDir\native_CorrelationEngine.obj"
-if errorlevel 1 goto :error
-echo Compiling telemetry/state/StateStore.cpp...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\state\StateStore.cpp" /Fo:"$outputDir\native_StateStore.obj"
-if errorlevel 1 goto :error
-echo Compiling CrashHandling.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /utf-8 /I"$root\src\native" /W4 /c "$root\src\native\crash\CrashHandling.cpp" /Fo:"$outputDir\native_CrashHandling.obj"
-if errorlevel 1 goto :error
-echo Compiling Ultra Logger core sources...
-set UL_SRC=$projectRoot\src\core
-set UL_TEST=$projectRoot\tests\core
-set UL_OBJ=$outputDir
-set UL_INC=/I"%UL_SRC%\events" /I"%UL_SRC%\eventbus" /I"%UL_SRC%\validation" /I"%UL_SRC%\collectors" /I"%UL_SRC%\security" /I"%UL_SRC%\integration" /I"%UL_SRC%\platform" /I"%UL_SRC%\platform\windows" /I"%UL_SRC%" /I"$projectRoot\src\native\kernel" $collectorSubInc
-for /r "%UL_SRC%" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "%%f" /Fo:"%UL_OBJ%\%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling Ultra Logger test files...
-for /r "%UL_TEST%" %%f in (*Tests.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "%%f" /Fo:"%UL_OBJ%\%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling scattered MonixApp sources...
-for /r "$root\src\native\app" %%f in (*.cpp) do (
-  if not "%%~nxf"=="CliParser.cpp" (
-    cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-    if errorlevel 1 goto :error
-  )
-)
-for /r "$root\src\native\platform\win32" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling logging sources (excluding broken telemetry refs)...
-for %%f in ("$root\src\native\logging\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-for %%f in ("$root\src\native\logging\sound\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-for %%f in ("$root\src\native\logging\notify\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-for %%f in ("$root\src\native\logging\history\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-for %%f in ("$root\src\native\logging\export\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling TelemetryThread root (StaticWndProc)...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\TelemetryThread.cpp" /Fo:"$outputDir\native_TelemetryThreadRoot.obj"
-if errorlevel 1 goto :error
-echo Compiling ui render files (all)...
-for /r "$root\src\native\ui\render" %%f in (*.cpp) do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling settings sources (excluding SettingDefs/SettingSerializer already compiled)...
-for /r "$root\src\native\settings" %%f in (*.cpp) do (
-  if not "%%~nxf"=="SettingDefs.cpp" if not "%%~nxf"=="SettingSerializer.cpp" if not "%%~nxf"=="SettingsRegistry.cpp" if not "%%~nxf"=="SettingDefs2.cpp" (
-    cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-    if errorlevel 1 goto :error
-  )
-)
-echo Compiling telemetry/runtime/TelemetryThread.cpp (with /EHa so _set_se_translator works)...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHa /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\telemetry\runtime\TelemetryThread.cpp" /Fo:"$outputDir\native_TelemetryThread.obj"
-if errorlevel 1 goto :error
-echo Compiling ui sources...
-for %%f in ("$root\src\native\ui\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling scram sources...
-cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "$root\src\native\scram\ScramEngine.cpp" /Fo:"$outputDir\native_ScramEngine.obj"
-if errorlevel 1 goto :error
-for %%f in ("$root\src\native\scram\rules\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling updater sources...
-for %%f in ("$root\src\native\updater\*.cpp") do (
-  cl.exe /MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /I"$root\src\native" /I"$root\login" /I"$root\sensors" /W4 /c "%%f" /Fo:"$outputDir\native_%%~nf.obj"
-  if errorlevel 1 goto :error
-)
-echo Compiling KernelSelfTest.cpp...
-cl.exe /MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD %UL_INC% /c "$projectRoot\src\native\kernel\KernelSelfTest.cpp" /Fo:"%UL_OBJ%\KernelSelfTest.obj"
-if errorlevel 1 goto :error
-echo Linking with static CRT...
-link.exe $linkArgsStr
-if errorlevel 1 goto :error
-echo Build succeeded.
-goto :end
-:error
-echo Build failed.
-exit /b 1
-:end
-"@
+# --- Build engine: incremental + parallel compilation ---
+$units = [System.Collections.Generic.List[object]]::new()
 
-try {
-  Set-Content -Path $buildBat -Value $batContent -Encoding ASCII
-  Write-Host "Running build via vcvarsall..."
-  & cmd /c $buildBat
-  if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
-} finally {
-  Remove-Item $buildBat -Force -ErrorAction SilentlyContinue
+function Add-Unit {
+  param([string]$Src, [string]$Obj, [string]$Flags)
+  $units.Add([pscustomobject]@{
+    Src  = $Src
+    Obj  = $Obj
+    Line = "cl.exe $Flags /c `"$Src`" /Fo:`"$Obj`""
+  })
+}
+
+function Add-Scan {
+  param([string]$Dir, [string]$Pattern, [string]$ObjPrefix, [string]$Flags, [bool]$Recurse = $false, [string[]]$ExcludeNames = @())
+  $files = if ($Recurse) {
+    Get-ChildItem -Path $Dir -Filter $Pattern -File -Recurse
+  } else {
+    Get-ChildItem -Path $Dir -Filter $Pattern -File
+  }
+  foreach ($f in $files) {
+    if ($ExcludeNames -contains $f.Name) { continue }
+    Add-Unit -Src $f.FullName -Obj (Join-Path $outputDir ($ObjPrefix + $f.BaseName + ".obj")) -Flags $Flags
+  }
+}
+
+$incNative = "/I`"$root\src\native`""
+$incVk = "/I`"$root\src\native\renderer_vk`""
+$incLogin = "/I`"$root\login`""
+$incSensors = "/I`"$root\sensors`""
+$incProjNative = "/I`"$projectRoot\src\native`""
+
+$nativeCommon = "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incLogin $incSensors /W4"
+$nativeWithVk = "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incVk $incLogin $incSensors /W4"
+$nativeSimple = "/MT /std:c++20 /O2 /EHsc /utf-8 /I`"$root\src\native`" /W4"
+
+$ulSrc = Join-Path $projectRoot "src\core"
+$ulTests = Join-Path $projectRoot "tests\core"
+$ulInc = "/I`"$ulSrc\events`" /I`"$ulSrc\eventbus`" /I`"$ulSrc\validation`" /I`"$ulSrc\collectors`" /I`"$ulSrc\security`" /I`"$ulSrc\integration`" /I`"$ulSrc\platform`" /I`"$ulSrc\platform\windows`" /I`"$ulSrc`" /I`"$projectRoot\src\native\kernel`" $collectorSubInc"
+$ulFlags = "/MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD $ulInc"
+
+$units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Line = "ml64.exe /c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`"" })
+Add-Unit $hwCSource $hwCObjOutput "/MT /O1 /Zm200 /utf-8 $incSensors /W4"
+Add-Unit $source $objOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incSensors $incNative $incVk"
+Add-Unit $settingsRegistrySource $settingsRegistryObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
+Add-Unit $monixAppSource $monixAppObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE $incNative $incLogin $incSensors $incVk /W4"
+Add-Unit $cliParserSource $cliParserObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 $incNative /W4"
+Add-Unit $pipelineTestsSource $pipelineTestsObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 $incNative /W4"
+Add-Unit $runtimeTestsSource $runtimeTestsObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 $incNative $incVk /W4"
+Add-Scan $vkSourceDir "*.cpp" "vk_" "/MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 $incNative $incVk /W4" $true
+Add-Unit $crashHandlerSource $crashHandlerObjOutput $nativeSimple
+Add-Unit $settingDefsSource $settingDefsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
+Add-Unit $settingSerializerSource $settingSerializerObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
+Add-Unit $textUtilsSource $textUtilsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 $incNative"
+Add-Unit $collectorsSource $collectorsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 $incNative"
+Add-Unit $kernelDiagSource $kernelDiagObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 $incProjNative"
+Add-Unit $vulkanRendererSource $vulkanRendererObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incNative"
+Add-Unit $rendererVkSource $rendererVkObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incNative $incVk"
+Add-Unit $loginSource $loginObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 $incLogin $incSensors"
+Add-Unit $monixKernelSource $monixKernelObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 $incLogin $incSensors $incNative"
+Add-Unit $kernelDisplaySource $kernelDisplayObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incNative"
+Add-Unit $bootUpSource $bootUpObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 $incLogin"
+Add-Unit $bootUpDisplaySource $bootUpDisplayObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incNative"
+Add-Unit $gdiPlusLoaderSource $gdiPlusLoaderObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 $incLogin"
+Add-Unit $glBackendSource $glBackendObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 $incNative $incVk /W4"
+
+$extraUnits = @(
+  @("$root\src\native\AppWindowProc.cpp", "native_AppWindowProc", $nativeWithVk),
+  @("$root\src\native\shader\preset_parser\GlslpPresetParser.cpp", "native_GlslpPresetParser", $nativeWithVk),
+  @("$root\src\native\telemetry\collectors\network\NetworkCollectors.cpp", "native_NetworkCollectors", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\sys\SchedulerCollector.cpp", "native_SchedulerCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\sys\OsKernelCollector.cpp", "native_OsKernelCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\sys\ReliabilityCollector.cpp", "native_ReliabilityCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\security\SecurityCollector.cpp", "native_SecurityCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\power\PowerCollector.cpp", "native_PowerCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp", "native_ThermalCollector", $nativeWithVk),
+  @("$root\src\native\telemetry\collectors\thermal\LhmClient.cpp", "native_LhmClient", $nativeWithVk),
+  @("$root\src\native\telemetry\collectors\hw\HardwareBoardCollector.cpp", "native_HardwareBoardCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\fs\FilesystemCollector.cpp", "native_FilesystemCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\fs\RegistryCollector.cpp", "native_RegistryCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\audio\AudioCollector.cpp", "native_AudioCollector", $nativeCommon),
+  @("$root\src\native\telemetry\collectors\gpu\GpuDisplayCollector.cpp", "native_GpuDisplayCollector", $nativeCommon),
+  @("$root\src\native\telemetry\snapshot\ReferenceSeeder.cpp", "native_ReferenceSeeder", $nativeCommon),
+  @("$root\src\native\telemetry\snapshot\SnapshotPoller.cpp", "native_SnapshotPoller", $nativeCommon),
+  @("$root\src\native\telemetry\snapshot\SnapshotConsumer.cpp", "native_SnapshotConsumer", $nativeCommon),
+  @("$root\src\native\crash\CrashHandling.cpp", "native_CrashHandling", $nativeSimple),
+  @("$root\src\native\TelemetryThread.cpp", "native_TelemetryThreadRoot", $nativeCommon),
+  @("$root\src\native\telemetry\state\EntityTracker.cpp", "native_EntityTracker", $nativeCommon),
+  @("$root\src\native\telemetry\correlation\CorrelationEngine.cpp", "native_CorrelationEngine", $nativeCommon),
+  @("$root\src\native\telemetry\state\StateStore.cpp", "native_StateStore", $nativeCommon),
+  @("$root\src\native\scram\ScramEngine.cpp", "native_ScramEngine", $nativeCommon)
+)
+foreach ($eu in $extraUnits) {
+  Add-Unit $eu[0] (Join-Path $outputDir ($eu[1] + ".obj")) $eu[2]
+}
+Add-Unit "$root\src\native\telemetry\runtime\TelemetryThread.cpp" (Join-Path $outputDir "native_TelemetryThread.obj") "/MT /std:c++20 /O2 /Zm800 /bigobj /EHa /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incLogin $incSensors /W4"
+
+Add-Scan (Join-Path $root "src\native\app") "*.cpp" "native_" $nativeCommon $true @("CliParser.cpp")
+Add-Scan (Join-Path $root "src\native\platform\win32") "*.cpp" "native_" $nativeCommon $true
+foreach ($ld in @("logging", "logging\sound", "logging\notify", "logging\history", "logging\export")) {
+  Add-Scan (Join-Path $root "src\native\$ld") "*.cpp" "native_" $nativeCommon $false
+}
+Add-Scan (Join-Path $root "src\native\ui\render") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $root "src\native\settings") "*.cpp" "native_" $nativeCommon $true @("SettingDefs.cpp", "SettingSerializer.cpp", "SettingsRegistry.cpp")
+Add-Scan (Join-Path $root "src\native\scram\rules") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $root "src\native\updater") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $root "src\native\ui") "*.cpp" "native_" $nativeCommon $false @("ShaderBrowserPanel.cpp")
+
+$coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform", "universal")
+foreach ($d in $coreDirs) {
+  Add-Scan (Join-Path $projectRoot "src\core\$d") "*.cpp" "" $ulFlags $true
+}
+foreach ($d in @("events", "eventbus", "validation", "universal")) {
+  Add-Scan (Join-Path $ulTests $d) "*Tests.cpp" "" $ulFlags $true
+}
+foreach ($td in (Get-ChildItem -Path (Join-Path $ulTests "collectors") -Directory)) {
+  Add-Scan $td.FullName "*Tests.cpp" "" $ulFlags $true
+}
+Add-Scan (Join-Path $ulTests "collectors") "*Tests.cpp" "" $ulFlags $false
+Add-Unit (Join-Path $projectRoot "src\native\kernel\KernelSelfTest.cpp") (Join-Path $outputDir "KernelSelfTest.obj") $ulFlags
+
+$unitObjs = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($u in $units) { [void]$unitObjs.Add($u.Obj) }
+$dupObjs = @($units | Group-Object -Property Obj | Where-Object { $_.Count -gt 1 })
+if ($dupObjs.Count -gt 0) {
+  Write-Host "Warning: $($dupObjs.Count) duplicate obj targets (compiled serially): $($dupObjs.Name -join ', ')"
+}
+$linkObjs = [regex]::Matches($linkArgsStr, '"([^"]+\.obj)"') | ForEach-Object { $_.Groups[1].Value }
+$missingObjs = @($linkObjs | Where-Object { -not $unitObjs.Contains($_) })
+if ($missingObjs.Count -gt 0) {
+  throw "Build units do not cover link list. Missing compile units for: $($missingObjs -join ', ')"
+}
+$orphanObjs = @($unitObjs | Where-Object { $linkObjs -notcontains $_ })
+if ($orphanObjs.Count -gt 0) {
+  throw "Compile units produce objects not referenced by the link list: $($orphanObjs -join ', ')"
+}
+
+$headerRoots = @("$root\src", "$root\login", "$root\sensors", "$projectRoot\src", "$projectRoot\tests")
+$headersMaxUtc = [DateTime]::MinValue
+foreach ($hr in $headerRoots) {
+  if (-not (Test-Path $hr)) { continue }
+  foreach ($h in (Get-ChildItem -Path $hr -Recurse -File -Include *.h, *.hpp, *.hh, *.hxx, *.inl, *.inc)) {
+    if ($h.LastWriteTimeUtc -gt $headersMaxUtc) { $headersMaxUtc = $h.LastWriteTimeUtc }
+  }
+}
+$sha = [System.Security.Cryptography.SHA1]::Create()
+$cmdText = (($units | ForEach-Object { $_.Line }) -join "`n") + "`n" + $linkArgsStr + "`n" + $vcvarsall
+$cmdHash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($cmdText))).Replace("-", "")
+$fpPath = Join-Path $outputDir "incremental.stamp"
+$compileFpPath = Join-Path $outputDir "compile.stamp"
+$curFp = "$cmdHash|$($headersMaxUtc.Ticks)"
+$prevFp = ""
+if (Test-Path $fpPath) { $prevFp = (Get-Content $fpPath -Raw).Trim() }
+$prevCompileFp = ""
+if (Test-Path $compileFpPath) { $prevCompileFp = (Get-Content $compileFpPath -Raw).Trim() }
+$forceFull = ($prevCompileFp -ne $curFp)
+$forceLink = ($prevFp -ne $curFp)
+$stale = [System.Collections.Generic.List[object]]::new()
+foreach ($u in $units) {
+  if ($forceFull) { $stale.Add($u); continue }
+  if (-not (Test-Path $u.Obj)) { $stale.Add($u); continue }
+  $objTime = (Get-Item $u.Obj).LastWriteTimeUtc
+  $srcTime = (Get-Item $u.Src).LastWriteTimeUtc
+  if ($srcTime -gt $objTime) { $stale.Add($u) }
+}
+Write-Host "Build plan: $($stale.Count) stale of $($units.Count) units$(if ($forceFull) { ' (full rebuild)' })"
+
+$script:compiledCount = 0
+$script:warningCount = 0
+
+function Invoke-UnitPool {
+  param([object[]]$List, [int]$MaxJobs)
+  $queue = New-Object 'System.Collections.Generic.Queue[object]'
+  foreach ($u in $List) { $queue.Enqueue($u) }
+  $running = [System.Collections.Generic.List[object]]::new()
+  $failed = @()
+  $firstFailOutput = $null
+  while ($queue.Count -gt 0 -or $running.Count -gt 0) {
+    while ($firstFailOutput -eq $null -and $running.Count -lt $MaxJobs -and $queue.Count -gt 0) {
+      $u = $queue.Dequeue()
+      $psi = New-Object System.Diagnostics.ProcessStartInfo
+      $psi.FileName = "cmd.exe"
+      $psi.Arguments = "/c " + $u.Line
+      $psi.WorkingDirectory = $root
+      $psi.UseShellExecute = $false
+      $psi.RedirectStandardOutput = $true
+      $psi.RedirectStandardError = $true
+      $psi.CreateNoWindow = $true
+      $p = [System.Diagnostics.Process]::Start($psi)
+      $running.Add([pscustomobject]@{
+        U = $u; P = $p
+        SO = $p.StandardOutput.ReadToEndAsync()
+        SE = $p.StandardError.ReadToEndAsync()
+        W = [System.Diagnostics.Stopwatch]::StartNew()
+      })
+    }
+    for ($i = $running.Count - 1; $i -ge 0; $i--) {
+      $r = $running[$i]
+      if (-not $r.P.HasExited) { continue }
+      $r.W.Stop()
+      $out = $r.SO.Result + "`n" + $r.SE.Result
+      if ($r.P.ExitCode -ne 0) {
+        $failed += $r.U.Src
+        if ($firstFailOutput -eq $null) {
+          $firstFailOutput = "FAILED: $($r.U.Src)`n$out"
+        }
+      } else {
+        $script:compiledCount++
+        foreach ($line in ($out -split "`r?`n")) {
+          if ($line -match "warning\s+[A-Za-z]+\d+") {
+            $script:warningCount++
+            Write-Host "    WARNING $(Split-Path $r.U.Src -Leaf): $($line.Trim())"
+          }
+        }
+        Write-Host ("  [{0,6:N1}s] {1}" -f $r.W.Elapsed.TotalSeconds, (Split-Path $r.U.Src -Leaf))
+      }
+      $running.RemoveAt($i)
+    }
+    if ($running.Count -gt 0) { Start-Sleep -Milliseconds 15 }
+  }
+  if ($failed.Count -gt 0) { Write-Host ($firstFailOutput) }
+  return $failed
+}
+
+$maxJobs = [Math]::Min([Environment]::ProcessorCount, 8)
+if ($env:MONIX_BUILD_JOBS) { $maxJobs = [Math]::Max(1, [int]$env:MONIX_BUILD_JOBS) }
+
+$dups = @($stale | Where-Object { $dupObjs.Name -contains $_.Obj })
+$regular = @($stale | Where-Object { $dupObjs.Name -notcontains $_.Obj })
+$failedUnits = @()
+if ($regular.Count -gt 0) {
+  Write-Host "Compiling $($regular.Count) units with $maxJobs parallel jobs..."
+  $failedUnits += Invoke-UnitPool -List $regular -MaxJobs $maxJobs
+}
+if ($dups.Count -gt 0) {
+  Write-Host "Compiling $($dups.Count) duplicate-target units serially..."
+  $failedUnits += Invoke-UnitPool -List $dups -MaxJobs 1
+}
+if ($failedUnits.Count -gt 0) { throw "Build failed compiling: $($failedUnits -join ', ')" }
+
+$missingBeforeLink = @($linkObjs | Where-Object { -not (Test-Path $_) })
+if ($missingBeforeLink.Count -gt 0) {
+  throw "Missing objects before link: $($missingBeforeLink -join ', ')"
+}
+[System.IO.File]::WriteAllText($compileFpPath, $curFp, (New-Object Text.UTF8Encoding($false)))
+
+$relinked = $false
+if ($compiledCount -gt 0 -or $forceLink -or -not (Test-Path $output)) {
+  Write-Host "Linking with static CRT..."
+  $linkExe = (Get-Command link.exe -ErrorAction Stop).Source
+  $linkRsp = Join-Path $outputDir "link.rsp"
+  [System.IO.File]::WriteAllText($linkRsp, $linkArgsStr, (New-Object Text.UTF8Encoding($false)))
+  $linkPsi = New-Object System.Diagnostics.ProcessStartInfo
+  $linkPsi.FileName = $linkExe
+  $linkPsi.Arguments = "@`"$linkRsp`""
+  $linkPsi.WorkingDirectory = $root
+  $linkPsi.UseShellExecute = $false
+  $linkPsi.RedirectStandardOutput = $true
+  $linkPsi.RedirectStandardError = $true
+  $linkPsi.CreateNoWindow = $true
+  $linkP = [System.Diagnostics.Process]::Start($linkPsi)
+  $linkOut = $linkP.StandardOutput.ReadToEnd() + "`n" + $linkP.StandardError.ReadToEnd()
+  $linkP.WaitForExit()
+  if ($linkP.ExitCode -ne 0) {
+    Write-Host $linkOut
+    throw "Link failed with exit code $($linkP.ExitCode)"
+  }
+  foreach ($line in ($linkOut -split "`r?`n")) {
+    if ($line -match "warning\s+[A-Za-z]+\d+") {
+      $script:warningCount++
+      Write-Host "    WARNING $($line.Trim())"
+    }
+  }
+  $relinked = $true
+}
+
+[System.IO.File]::WriteAllText($fpPath, $curFp, (New-Object Text.UTF8Encoding($false)))
+if ($compiledCount -eq 0 -and -not $relinked) {
+  Write-Host "Build succeeded (up to date, $($units.Count) units verified, $warningCount warnings)"
+} else {
+  Write-Host "Build succeeded ($compiledCount units compiled, $warningCount warnings)"
 }
 
 # --- Apply icon ---
 $iconStamped = $false
-if (Test-Path $rcedit) {
-  Write-Host "Applying embedded icon with rcedit..."
-  & $rcedit $output --set-icon $icoFile
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host "Warning: rcedit failed to stamp ico.ico into the executable"
+if ($relinked) {
+  if (Test-Path $rcedit) {
+    Write-Host "Applying embedded icon with rcedit..."
+    & $rcedit $output --set-icon $icoFile
+    if ($LASTEXITCODE -ne 0) {
+      Write-Host "Warning: rcedit failed to stamp ico.ico into the executable"
+    } else {
+      $iconStamped = $true
+    }
   } else {
-    $iconStamped = $true
+    Write-Host "Warning: rcedit not found, skipping post-build icon stamping"
   }
-} else {
-  Write-Host "Warning: rcedit not found, skipping post-build icon stamping"
 }
 
 # --- Copy fonts to build directory ---
@@ -470,10 +600,16 @@ $fontsSrcDir = Join-Path $root "fonts"
 $fontsDstDir = Join-Path $outputDir "fonts"
 if (Test-Path $fontsSrcDir) {
   New-Item -ItemType Directory -Force $fontsDstDir | Out-Null
-  Copy-Item "$fontsSrcDir\*.ttf" $fontsDstDir -Force -ErrorAction SilentlyContinue
-  Write-Host "Copied fonts to $fontsDstDir"
+  $fontsCopied = $false
+  foreach ($fontFile in (Get-ChildItem -Path $fontsSrcDir -Filter "*.ttf" -File)) {
+    $fontDst = Join-Path $fontsDstDir $fontFile.Name
+    if ((-not (Test-Path $fontDst)) -or ($fontFile.LastWriteTimeUtc -gt (Get-Item $fontDst).LastWriteTimeUtc)) {
+      Copy-Item $fontFile.FullName $fontDst -Force
+      $fontsCopied = $true
+    }
+  }
+  if ($fontsCopied) { Write-Host "Copied fonts to $fontsDstDir" }
 }
-
 
 # --- Build hardware temperature helper (Monix.Hw.exe) ---
 $cscPath = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -513,7 +649,14 @@ foreach ($dep in $lhmDeps) {
 }
 $lhmDllPath = Join-Path $libsDir "LibreHardwareMonitorLib.dll"
 $helperExe = Join-Path $outputDir "Monix.Hw.exe"
-if ((Test-Path $cscPath) -and (Test-Path $lhmDllPath)) {
+$hwMonitorSrc = Join-Path $root "helper\HwMonitor.cs"
+$hwNeedsBuild = -not (Test-Path $helperExe)
+if (-not $hwNeedsBuild) {
+  $helperTime = (Get-Item $helperExe).LastWriteTimeUtc
+  if ((Test-Path $hwMonitorSrc) -and ((Get-Item $hwMonitorSrc).LastWriteTimeUtc -gt $helperTime)) { $hwNeedsBuild = $true }
+  if ((Test-Path $lhmDllPath) -and ((Get-Item $lhmDllPath).LastWriteTimeUtc -gt $helperTime)) { $hwNeedsBuild = $true }
+}
+if ($hwNeedsBuild -and (Test-Path $cscPath) -and (Test-Path $lhmDllPath)) {
   & $cscPath /nologo /optimize+ /target:exe /out:"$helperExe" /r:"$lhmDllPath" (Join-Path $root "helper\HwMonitor.cs")
   if ($LASTEXITCODE -eq 0) {
     Copy-Item (Join-Path $root "helper\Monix.Hw.exe.config") $outputDir -Force
@@ -526,7 +669,9 @@ if ((Test-Path $cscPath) -and (Test-Path $lhmDllPath)) {
     Write-Host "Warning: Monix.Hw.exe compile failed; temperatures will use WMI fallback"
   }
 } else {
-  Write-Host "Warning: csc.exe or LibreHardwareMonitorLib.dll missing; hardware helper skipped (WMI fallback)"
+  if (-not (Test-Path $cscPath) -or -not (Test-Path $lhmDllPath)) {
+    Write-Host "Warning: csc.exe or LibreHardwareMonitorLib.dll missing; hardware helper skipped (WMI fallback)"
+  }
 }
 
 Write-Host "Built $output ($([math]::Round((Get-Item $output).Length / 1024))KB)"

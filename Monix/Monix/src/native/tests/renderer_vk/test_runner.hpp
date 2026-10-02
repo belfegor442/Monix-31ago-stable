@@ -28,6 +28,14 @@ inline void clearResults() {
     allResults().clear();
 }
 
+inline int failedCount() {
+    int fail = 0;
+    for (const auto& r : allResults()) {
+        if (!r.passed) ++fail;
+    }
+    return fail;
+}
+
 inline void reportResult(const std::string& name, bool passed, const std::string& error = "") {
     // TEST_ASSERT already records a detailed failure before returning false.
     // The outer test runner must not add a second, empty failure for the same test.

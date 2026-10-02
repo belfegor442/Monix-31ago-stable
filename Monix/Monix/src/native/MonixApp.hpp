@@ -138,7 +138,7 @@ class MonixApp {
   bool InitializeOpenGlBootstrap();
   void ShutdownOpenGlBootstrap();
   void LoadConfig(bool logEvent);
-  void SaveConfig() const;
+  bool SaveConfig() const;
   void WriteDefaultConfigIfMissing() const;
   void LoadRuntimeAssets();
   void SwitchFont(int direction);

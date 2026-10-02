@@ -7,6 +7,8 @@
 
 #include <windows.h>
 #include <process.h>
+#include <algorithm>
+#include <cstdint>
 #include <exception>
 
 using namespace monix;
@@ -109,21 +111,22 @@ void MonixApp::TelemetryLoop() {
 
     UINT delay = 1000;
     {
-      UINT baseDelay = std::max<UINT>(GetConfig().telemetryIntervalMs, 75u);
+      const std::uint64_t baseDelay =
+          std::clamp<std::uint64_t>(GetConfig().telemetryIntervalMs, 75ull, 5000ull);
       double risk = 0.0;
       {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         risk = state_.scramState.smoothedRisk;
       }
+      std::uint64_t scaledDelay = baseDelay;
       if (risk >= 70.0) {
-        delay = baseDelay * 5;
+        scaledDelay = baseDelay * 5ull;
       } else if (risk >= 50.0) {
-        delay = baseDelay * 3;
+        scaledDelay = baseDelay * 3ull;
       } else if (risk >= 30.0) {
-        delay = baseDelay * 2;
-      } else {
-        delay = baseDelay;
+        scaledDelay = baseDelay * 2ull;
       }
+      delay = static_cast<UINT>(std::clamp<std::uint64_t>(scaledDelay, 75ull, 5000ull));
     }
 
     for (UINT elapsed = 0; elapsed < delay && running_; elapsed += 10) {

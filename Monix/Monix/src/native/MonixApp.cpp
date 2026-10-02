@@ -113,6 +113,18 @@ MonixApp::MonixApp() : paths_(ResolveAppPaths()) {
     soundPlayer_->PlayLogSound();
   });
 
+  if (paths_.shaderScanOmitted > 0) {
+    PushLog(
+      L"CONFIG",
+      L"WARNING",
+      L"Shader scan skipped " + std::to_wstring(paths_.shaderScanOmitted) + L" inaccessible entries",
+      ColorRole::Warning,
+      L"config",
+      L"runtime",
+      L"shader_scan=partial"
+    );
+  }
+
   eventBus_.SubscribeAll([this](const monix::SystemEvent& e) {
     if (e.type == L"ProcessStarted" || e.type == L"ProcessStopped" ||
         e.type == L"ScramFindingEmitted" || e.type == L"SnapshotCollected") {
@@ -216,9 +228,10 @@ void MonixApp::WriteDefaultConfigIfMissing() const {
 }
 
 void MonixApp::LoadConfig(bool logEvent) {
+  std::vector<std::string> rejectedKeys;
   {
     std::unique_lock<std::shared_mutex> lock(configMutex_);
-    config_ = monix::LoadConfigFromFile(paths_.configFile);
+    config_ = monix::LoadConfigFromFile(paths_.configFile, &rejectedKeys);
     monix::SetAccentColorPreset(config_.accentColorPreset);
   }
 
@@ -265,6 +278,23 @@ void MonixApp::LoadConfig(bool logEvent) {
     state_.notifState.items.resize(runtimeConfig.notificationMaxStack);
   }
 
+  if (!rejectedKeys.empty() && logManager_) {
+    std::wstring joined;
+    for (size_t i = 0; i < rejectedKeys.size(); ++i) {
+      if (i > 0) joined += L", ";
+      joined += Utf8ToWide(rejectedKeys[i]);
+    }
+    PushLog(
+      L"CONFIG",
+      L"WARNING",
+      L"Rejected config keys: " + joined,
+      ColorRole::Warning,
+      L"config",
+      L"runtime",
+      L"rejected=" + std::to_wstring(rejectedKeys.size())
+    );
+  }
+
   if (logEvent) {
     PushLog(
       L"CONFIG",
@@ -282,10 +312,10 @@ void MonixApp::LoadConfig(bool logEvent) {
   }
 }
 
-void MonixApp::SaveConfig() const {
+bool MonixApp::SaveConfig() const {
   // Persist a coherent snapshot; config_ can be reloaded or changed by UI actions.
   const Config configSnapshot = GetConfig();
-  monix::SaveConfigToFile(paths_.configFile, configSnapshot);
+  return monix::SaveConfigToFile(paths_.configFile, configSnapshot);
 }
 
 void MonixApp::TrimHistoryBuffers(int historyCapacity) {

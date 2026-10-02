@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "../settings/MonixConfigTypes.hpp"
@@ -90,20 +91,34 @@ inline std::wstring ReadTtfFaceName(const std::filesystem::path& path) {
 
 inline std::vector<FontEntry> ScanFontDirectory(const std::filesystem::path& fontsDir) {
   std::vector<FontEntry> result;
-  if (!std::filesystem::exists(fontsDir)) return result;
-  for (const auto& entry : std::filesystem::directory_iterator(fontsDir)) {
-    if (!entry.is_directory()) continue;
-    std::wstring dirName = entry.path().filename().wstring();
-    for (const auto& file : std::filesystem::directory_iterator(entry.path())) {
-      if (!file.is_regular_file()) continue;
-      auto ext = file.path().extension().wstring();
-      for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
-      if (ext != L".ttf" && ext != L".otf") continue;
-      std::wstring faceName = ReadTtfFaceName(file.path());
-      if (faceName.empty()) faceName = dirName;
-      result.push_back({ dirName, file.path().wstring(), faceName });
-      break;
+  std::error_code existsEc;
+  if (!std::filesystem::exists(fontsDir, existsEc) || existsEc) return result;
+  std::error_code outerEc;
+  std::filesystem::directory_iterator outer(fontsDir, outerEc);
+  const std::filesystem::directory_iterator dirEnd;
+  while (!outerEc && outer != dirEnd) {
+    std::error_code entryEc;
+    const bool isDir = outer->is_directory(entryEc);
+    if (!entryEc && isDir) {
+      std::wstring dirName = outer->path().filename().wstring();
+      std::filesystem::directory_iterator inner(outer->path(), entryEc);
+      while (!entryEc && inner != dirEnd) {
+        std::error_code fileEc;
+        const bool regular = inner->is_regular_file(fileEc);
+        if (!fileEc && regular) {
+          auto ext = inner->path().extension().wstring();
+          for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
+          if (ext == L".ttf" || ext == L".otf") {
+            std::wstring faceName = ReadTtfFaceName(inner->path());
+            if (faceName.empty()) faceName = dirName;
+            result.push_back({ dirName, inner->path().wstring(), faceName });
+            break;
+          }
+        }
+        inner.increment(entryEc);
+      }
     }
+    outer.increment(outerEc);
   }
   std::sort(result.begin(), result.end(), [](const FontEntry& a, const FontEntry& b) {
     return a.displayName < b.displayName;
@@ -126,6 +141,7 @@ struct AppPaths {
   std::filesystem::path logsDir;
   std::filesystem::path exportsDir;
   std::vector<std::filesystem::path> borderFiles;
+  int shaderScanOmitted = 0;
 };
 
 struct CRTSettings {
@@ -170,8 +186,9 @@ inline CRTSettings BuildCrtSettings(const Config& cfg) {
 }
 
 inline bool HasRepoMarkers(const std::filesystem::path& candidate) {
-  return std::filesystem::exists(candidate / "src" / "native" / "collect.ps1") &&
-         std::filesystem::exists(candidate / "tools" / "vhs-gothic.ttf");
+  std::error_code ec;
+  return std::filesystem::exists(candidate / "src" / "native" / "collect.ps1", ec) && !ec &&
+         std::filesystem::exists(candidate / "tools" / "vhs-gothic.ttf", ec) && !ec;
 }
 
 inline AppPaths ResolveAppPaths() {
@@ -204,17 +221,34 @@ inline AppPaths ResolveAppPaths() {
   paths.collectorScript = paths.rootDir / "src" / "native" / "collect.ps1";
 
   paths.shaderFiles.clear();
+  paths.shaderScanOmitted = 0;
   auto shadersDir = paths.rootDir / "Shaders";
-  if (std::filesystem::exists(shadersDir)) {
-    for (auto& entry : std::filesystem::recursive_directory_iterator(shadersDir, std::filesystem::directory_options::skip_permission_denied)) {
-      if (!entry.is_regular_file()) continue;
-      auto ext = entry.path().extension().string();
-      for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      if (ext == ".slangp" || ext == ".glslp") {
-        paths.shaderFiles.push_back(entry.path());
+  std::error_code shaderExistsEc;
+  if (std::filesystem::exists(shadersDir, shaderExistsEc) && !shaderExistsEc) {
+    std::error_code iterEc;
+    std::filesystem::recursive_directory_iterator it(
+        shadersDir, std::filesystem::directory_options::skip_permission_denied, iterEc);
+    const std::filesystem::recursive_directory_iterator end;
+    while (!iterEc && it != end) {
+      std::error_code entryEc;
+      const bool regular = it->is_regular_file(entryEc);
+      if (entryEc) {
+        ++paths.shaderScanOmitted;
+      } else if (regular) {
+        auto ext = it->path().extension().string();
+        for (auto& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (ext == ".slangp" || ext == ".glslp") {
+          paths.shaderFiles.push_back(it->path());
+        }
       }
+      it.increment(iterEc);
+    }
+    if (iterEc) {
+      ++paths.shaderScanOmitted;
     }
     std::sort(paths.shaderFiles.begin(), paths.shaderFiles.end());
+  } else if (shaderExistsEc) {
+    ++paths.shaderScanOmitted;
   }
   if (!paths.shaderFiles.empty()) {
     paths.crtShaderFile = paths.shaderFiles[0];
@@ -238,22 +272,33 @@ inline AppPaths ResolveAppPaths() {
   paths.logsDir = paths.rootDir / "logs";
   paths.exportsDir = paths.rootDir / "exports";
   const auto bordersDir = paths.rootDir / "borders";
-  if (std::filesystem::exists(bordersDir) && std::filesystem::is_directory(bordersDir)) {
-    for (const auto& entry : std::filesystem::directory_iterator(bordersDir)) {
-      if (entry.is_regular_file()) {
-        auto ext = entry.path().extension().wstring();
+  std::error_code bordersEc;
+  const bool bordersDirOk =
+      std::filesystem::exists(bordersDir, bordersEc) && !bordersEc &&
+      std::filesystem::is_directory(bordersDir, bordersEc) && !bordersEc;
+  if (bordersDirOk) {
+    std::error_code iterEc;
+    std::filesystem::directory_iterator it(bordersDir, iterEc);
+    const std::filesystem::directory_iterator end;
+    while (!iterEc && it != end) {
+      std::error_code entryEc;
+      const bool regular = it->is_regular_file(entryEc);
+      if (!entryEc && regular) {
+        auto ext = it->path().extension().wstring();
         for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
         if (ext == L".png" || ext == L".jpg" || ext == L".bmp") {
-          paths.borderFiles.push_back(entry.path());
+          paths.borderFiles.push_back(it->path());
         }
       }
+      it.increment(iterEc);
     }
     std::sort(paths.borderFiles.begin(), paths.borderFiles.end());
   }
   return paths;
 }
 
-inline Config LoadConfigFromFile(const std::filesystem::path& configFile) {
+inline Config LoadConfigFromFile(const std::filesystem::path& configFile,
+                                 std::vector<std::string>* rejectedKeys = nullptr) {
   Config cfg;
   std::ifstream input(configFile);
   if (!input) return cfg;
@@ -285,13 +330,15 @@ inline Config LoadConfigFromFile(const std::filesystem::path& configFile) {
     } else if (key == "update_server") {
       cfg.updateServer = Utf8ToWide(value);
     } else {
-      RegistryLoadSetting(key, value, cfg);
+      if (!RegistryLoadSetting(key, value, cfg) && rejectedKeys) {
+        rejectedKeys->push_back(key);
+      }
     }
   }
   return cfg;
 }
 
-inline void SaveConfigToFile(const std::filesystem::path& configFile, const Config& cfg) {
+inline bool SaveConfigToFile(const std::filesystem::path& configFile, const Config& cfg) {
   std::vector<std::pair<std::string, std::string>> preservedExtras;
   std::vector<std::string> preservedComments;
   const auto& registry = GetSettingsRegistry();
@@ -335,7 +382,7 @@ inline void SaveConfigToFile(const std::filesystem::path& configFile, const Conf
   }
 
   std::ofstream output(configFile, std::ios::trunc);
-  if (!output) return;
+  if (!output) return false;
 
   output << "; Monix runtime configuration\n";
   output << "; Settings can be edited live from the Settings tab or reloaded with F5.\n\n";
@@ -362,6 +409,9 @@ inline void SaveConfigToFile(const std::filesystem::path& configFile, const Conf
       output << c << "\n";
     }
   }
+
+  output.close();
+  return !output.fail();
 }
 
 inline void WriteDefaultConfigIfMissing(const std::filesystem::path& configFile) {

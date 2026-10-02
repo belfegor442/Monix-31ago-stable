@@ -102,28 +102,34 @@ $linkArgsStr += " user32.lib gdi32.lib psapi.lib comdlg32.lib shell32.lib shlwap
 # Ultra Logger .obj files
 $ulObjFiles = @()
 $coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform", "universal")
+$coreCppDiscovered = 0
 foreach ($d in $coreDirs) {
-  $cppFiles = Get-ChildItem -Path (Join-Path $projectRoot "src\core\$d") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue
+  $cppFiles = Get-ChildItem -Path (Join-Path $projectRoot "src\core\$d") -Filter "*.cpp" -Recurse
+  $coreCppDiscovered += @($cppFiles).Count
   foreach ($f in $cppFiles) {
     $ulObjFiles += "`"$outputDir\$($f.BaseName).obj`""
   }
 }
 # Test .obj files
 $testDirs = @("events", "eventbus", "validation", "universal")
+$testsDiscovered = 0
 foreach ($d in $testDirs) {
-  $testFiles = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\$d") -Filter "*Tests.cpp" -ErrorAction SilentlyContinue
+  $testFiles = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\$d") -Filter "*Tests.cpp" -Recurse
+  $testsDiscovered += @($testFiles).Count
   foreach ($f in $testFiles) {
     $ulObjFiles += "`"$outputDir\$($f.BaseName).obj`""
   }
 }
-$collectorTestDirs = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\collectors") -Directory -ErrorAction SilentlyContinue
+$collectorTestDirs = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\collectors") -Directory
 foreach ($td in $collectorTestDirs) {
-  $testFiles = Get-ChildItem -Path $td.FullName -Filter "*Tests.cpp" -ErrorAction SilentlyContinue
+  $testFiles = Get-ChildItem -Path $td.FullName -Filter "*Tests.cpp" -Recurse
+  $testsDiscovered += @($testFiles).Count
   foreach ($f in $testFiles) {
     $ulObjFiles += "`"$outputDir\$($f.BaseName).obj`""
   }
 }
-$collectorRootTests = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\collectors") -Filter "*Tests.cpp" -File -ErrorAction SilentlyContinue
+$collectorRootTests = Get-ChildItem -Path (Join-Path $projectRoot "tests\core\collectors") -Filter "*Tests.cpp" -File
+$testsDiscovered += @($collectorRootTests).Count
 foreach ($f in $collectorRootTests) {
   $ulObjFiles += "`"$outputDir\$($f.BaseName).obj`""
 }
@@ -142,27 +148,27 @@ Get-ChildItem -Path $vkSourceDir -Recurse -Filter "*.cpp" | ForEach-Object {
 $nativeObjFiles = @()
 $nativeCpps = @()
 # src\native\app (recursive; skip CliParser.cpp since it's compiled separately)
-Get-ChildItem -Path (Join-Path $root "src\native\app") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "CliParser.cpp" } | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\app") -Filter "*.cpp" -Recurse | Where-Object { $_.Name -ne "CliParser.cpp" } | ForEach-Object { $nativeCpps += $_ }
 # platform\win32 (recursive)
-Get-ChildItem -Path (Join-Path $root "src\native\platform\win32") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\platform\win32") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
 # logging (root only)
-Get-ChildItem -Path (Join-Path $root "src\native\logging") -Filter "*.cpp" -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\logging") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
 # logging\sound, logging\notify, logging\history, logging\export
-Get-ChildItem -Path (Join-Path $root "src\native\logging\sound") -Filter "*.cpp" -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
-Get-ChildItem -Path (Join-Path $root "src\native\logging\notify") -Filter "*.cpp" -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
-Get-ChildItem -Path (Join-Path $root "src\native\logging\history") -Filter "*.cpp" -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
-Get-ChildItem -Path (Join-Path $root "src\native\logging\export") -Filter "*.cpp" -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\logging\sound") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\logging\notify") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\logging\history") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\logging\export") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
 # telemetry\runtime\TelemetryThread.cpp only
-$nativeCpps += Get-Item (Join-Path $root "src\native\telemetry\runtime\TelemetryThread.cpp") -ErrorAction SilentlyContinue
+$nativeCpps += Get-Item (Join-Path $root "src\native\telemetry\runtime\TelemetryThread.cpp")
 # ui (root only - render panels compiled explicitly below)
-Get-ChildItem -Path (Join-Path $root "src\native\ui") -Filter "*.cpp" -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "ShaderBrowserPanel.cpp" } | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\ui") -Filter "*.cpp" | Where-Object { $_.Name -ne "ShaderBrowserPanel.cpp" } | ForEach-Object { $nativeCpps += $_ }
 # settings (SettingHelpers etc.)
-Get-ChildItem -Path (Join-Path $root "src\native\settings") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne "SettingDefs.cpp" -and $_.Name -ne "SettingSerializer.cpp" -and $_.Name -ne "SettingsRegistry.cpp" } | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $root "src\native\settings") -Filter "*.cpp" -Recurse | Where-Object { $_.Name -ne "SettingDefs.cpp" -and $_.Name -ne "SettingSerializer.cpp" -and $_.Name -ne "SettingsRegistry.cpp" } | ForEach-Object { $nativeCpps += $_ }
 # scram\ScramEngine.cpp + scram\rules
-$nativeCpps += Get-Item (Join-Path $root "src\native\scram\ScramEngine.cpp") -ErrorAction SilentlyContinue
-Get-ChildItem -Path (Join-Path $root "src\native\scram\rules") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $nativeCpps += $_ }
+$nativeCpps += Get-Item (Join-Path $root "src\native\scram\ScramEngine.cpp")
+Get-ChildItem -Path (Join-Path $root "src\native\scram\rules") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
 # updater\AutoUpdater.cpp
-$nativeCpps += Get-Item (Join-Path $root "src\native\updater\AutoUpdater.cpp") -ErrorAction SilentlyContinue
+$nativeCpps += Get-Item (Join-Path $root "src\native\updater\AutoUpdater.cpp")
 foreach ($f in $nativeCpps) {
   $nativeObj = Join-Path $outputDir ("native_" + $f.BaseName + ".obj")
   $nativeObjFiles += "`"$nativeObj`""
@@ -174,7 +180,7 @@ foreach ($name in $extraObjFiles) {
   $linkArgsStr += " `"$outputDir\$name.obj`""
 }
 # Add all ui/render .obj files (compiled by for /r in bat)
-Get-ChildItem -Path (Join-Path $root "src\native\ui\render") -Filter "*.cpp" -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+Get-ChildItem -Path (Join-Path $root "src\native\ui\render") -Filter "*.cpp" -Recurse | ForEach-Object {
   $linkArgsStr += " `"$outputDir\native_$($_.BaseName).obj`""
 }
 
@@ -182,9 +188,18 @@ $zigInc = Join-Path $root "tools\zig-dist\zig-x86_64-windows-0.16.0\lib\libc\inc
 
 # Build collector subdirectory /I flags for recursive compilation
 $collectorSubInc = ""
-$collectorSubDirs = Get-ChildItem -Path (Join-Path $projectRoot "src\core\collectors") -Directory -ErrorAction SilentlyContinue
+$collectorSubDirs = Get-ChildItem -Path (Join-Path $projectRoot "src\core\collectors") -Directory
 foreach ($sd in $collectorSubDirs) {
   $collectorSubInc += " /I`"$($sd.FullName)`""
+}
+
+$coreCppOnDisk = @(Get-ChildItem -Path (Join-Path $projectRoot "src\core") -Filter "*.cpp" -Recurse)
+if ($coreCppDiscovered -ne $coreCppOnDisk.Count) {
+  throw "Discovery mismatch: $coreCppDiscovered of $($coreCppOnDisk.Count) src\core .cpp files selected for build"
+}
+$testsOnDisk = @(Get-ChildItem -Path (Join-Path $projectRoot "tests\core") -Filter "*Tests.cpp" -Recurse)
+if ($testsDiscovered -ne $testsOnDisk.Count) {
+  throw "Discovery mismatch: $testsDiscovered of $($testsOnDisk.Count) tests\core *Tests.cpp files selected for build"
 }
 
 $batContent = @"
@@ -427,10 +442,14 @@ exit /b 1
 :end
 "@
 
-Set-Content -Path $buildBat -Value $batContent -Encoding ASCII
-Write-Host "Running build via vcvarsall..."
-& cmd /c $buildBat
-if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
+try {
+  Set-Content -Path $buildBat -Value $batContent -Encoding ASCII
+  Write-Host "Running build via vcvarsall..."
+  & cmd /c $buildBat
+  if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
+} finally {
+  Remove-Item $buildBat -Force -ErrorAction SilentlyContinue
+}
 
 # --- Apply icon ---
 $iconStamped = $false
@@ -474,21 +493,22 @@ New-Item -ItemType Directory -Force $libsDir | Out-Null
 foreach ($dep in $lhmDeps) {
   $dest = Join-Path $libsDir $dep.Out
   if (Test-Path $dest) { continue }
+  $zipPath = Join-Path $env:TEMP ("monix_" + $dep.Id + ".zip")
+  $extractDir = Join-Path $env:TEMP ("monix_" + $dep.Id + "_x")
   try {
-    $zipPath = Join-Path $env:TEMP ("monix_" + $dep.Id + ".zip")
     $url = "https://api.nuget.org/v3-flatcontainer/" + $dep.Id + "/" + $dep.Ver + "/" + $dep.Id + "." + $dep.Ver + ".nupkg"
     Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing -TimeoutSec 60
-    $extractDir = Join-Path $env:TEMP ("monix_" + $dep.Id + "_x")
     if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
     $src = Join-Path $extractDir ($dep.From + "\" + $dep.Out)
     if (-not (Test-Path $src)) { throw "not found in package: $($dep.From)\$($dep.Out)" }
     Copy-Item $src $dest -Force
-    Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
     Write-Host "Fetched $($dep.Id) $($dep.Ver)"
   } catch {
     Write-Host "Warning: could not fetch $($dep.Id) $($dep.Ver): $($_.Exception.Message)"
+  } finally {
+    if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $zipPath) { Remove-Item $zipPath -Force -ErrorAction SilentlyContinue }
   }
 }
 $lhmDllPath = Join-Path $libsDir "LibreHardwareMonitorLib.dll"
@@ -513,6 +533,3 @@ Write-Host "Built $output ($([math]::Round((Get-Item $output).Length / 1024))KB)
 if ($iconStamped) {
   Write-Host "Icon embedded successfully"
 }
-
-# Cleanup temp build script
-Remove-Item $buildBat -Force -ErrorAction SilentlyContinue

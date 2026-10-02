@@ -789,5 +789,5 @@ int runVulkanRuntimeTests(HINSTANCE instance) {
     UnregisterClassW(L"MonixVulkanTest", instance);
 
     monix::tests::printSummary();
-    return static_cast<int>(monix::tests::allResults().size());
+    return monix::tests::failedCount();
 }

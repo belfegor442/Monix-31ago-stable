@@ -18,6 +18,7 @@
 #include "shader/preset_parser/GlslpPresetParser.hpp"
 #include "logging/history/LogHistoryLoader.hpp"
 #include "settings/SettingHelpers.hpp"
+#include "tests/renderer_vk/test_runner.hpp"
 #include "ui/FontManager.hpp"
 #include "app/lifecycle/RendererBootstrap.hpp"
 #include "platform/win32/WindowFactory.hpp"
@@ -32,9 +33,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     app.SetTestMode();
     extern void runCompilationPipelineTests();
     runCompilationPipelineTests();
+    const int pipelineFailures = monix::tests::failedCount();
     extern void runMegadrivePresetTests();
     runMegadrivePresetTests();
-    return 0;
+    return pipelineFailures + monix::tests::failedCount();
   }
   if (cli.testVulkanMode) {
     extern int runVulkanRuntimeTests(HINSTANCE instance);

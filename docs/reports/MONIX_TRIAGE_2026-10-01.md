@@ -123,3 +123,19 @@
 | 136 | aplicado — returns de `RegOpenKeyExW`/`RegQueryInfoKeyW` verificados en las 17 hives + `HKCU\Environment`; bit `regHiveValidBits` (enum `RegHiveBit`, 18 bits) por hive; `FILE_NOT_FOUND` = clave ausente legítima → válida con ceros; cualquier otro error → bit apagado; `hiveOk()` gatea los 15 checks de RegistryConfigRule (current y prev). Fuera de alcance (no citados): `regHashEnvPath` (write-on-success ya existe), `envVarCount`, `startupFolderCount` |
 | 153 | aplicado — Kelvin→Celsius `lVal/10.0 - 273.15` (WMI `Win32_Battery.Temperature` es deciKelvin); `Normalizer` ya recorta `< -1` a `-1` |
 | 156 | aplicado — `tpmPresent/Ready/Version` a `-1` en reset (tri-state); query WMI sin instancia → `tpmPresent=0` (comprobado, ausente); `tpmReady` solo `0/1` con `VT_BOOL`; gate en HardwareSensorsRule #14 exige ambos lados comprobados; #15 no necesita gate porque `==0/==1` ya implican "comprobado" |
+
+### Batch 4 — aplicado (build 0 avisos W4; tests 19/19 pipeline+anomaly, megadrive 2/4 por `slangc.exe` preexistente)
+| # | Estado |
+|---|--------|
+| 165 | aplicado — `SaveConfigToFile` retorna `bool` (`false` si no abre el stream; `close()` + `!fail()` al final, detecta disco lleno/flush fallido); `MonixApp::SaveConfig` retorna el resultado y `CommitSettingMutation` solo muestra el toast "saved" si la escritura tuvo éxito |
+| 170 | aplicado — scan de `Shaders` con `recursive_directory_iterator(error_code)` (sin throw) y contador `AppPaths::shaderScanOmitted` (error de entry + abort por `iterEc` + error de `exists`) logueado con `PushLog WARNING`; `ScanFontDirectory`, el scan de `borders` y `HasRepoMarkers` pasados a `error_code` (iteradores hermanos sin throw) |
+| 172 | aplicado — en `RegistryLoadSetting` los `Double` no finitos (`nan`/`inf`) se rechazan (`return false`, mantiene el default) antes de cualquier cast; `isfinite` va antes del clamp (clamp de nan devuelve nan) |
+| 179 | aplicado — `LoadConfigFromFile` recolecta `rejectedKeys` (out-param opcional `std::vector<std::string>*`); `MonixApp::LoadConfig` hace `PushLog WARNING "Rejected config keys: ..."` (guardado con `logManager_`), visible también en F5 en vez de solo "reloaded" |
+| 182 | aplicado — pre-clamp genérico en `RegistryLoadSetting` por `SettingDef.rangeMin/rangeMax` para Int/UInt/Double (re-emite el string normalizado solo si el valor sale de rango; in-range intacto = sin drift de parseo); elimina `frame_interval_ms=0` (flood SetTimer) y `delay_ms` gigante (wrap). Los casos enum ya hacían `std::clamp` (ThemeMode/FrameTargetFps/ProcessPriority) |
+| 202 | aplicado — `baseDelay` en `uint64` con `clamp[75,5000]`, factores ×5/×3/×2 en math 64-bit y `delay` final `clamp[75,5000]` (sin wrap UINT a 4ms, sin loop `elapsed+=10` eterno) |
+| 205 | aplicado — `test_runner.hpp::failedCount()`; `--test` retorna fallos de pipeline + fallos de megadrive (cada runner limpia resultados con `clearResults()`, se captura entre llamadas) en vez de `return 0` incondicional |
+| 206 | aplicado — `runVulkanRuntimeTests` retorna `failedCount()` en vez de `allResults().size()` (un run con todo OK no salía con 0) |
+| 210 | aplicado — quitado `-ErrorAction SilentlyContinue` en todos los inputs requeridos de discovery (`src\core`, `tests\core`, directorios `src\native` y `Get-Item` puntuales de TelemetryThread/ScramEngine/AutoUpdater, `ui\render`, `collectors`); scans de tests con `-Recurse`; asserts de conteo on-disk vs seleccionado para `src\core` y `tests\core` que abortan el build con `throw` |
+| 211 | aplicado — `try/finally` alrededor de `build-temp.bat` (Set-Content/invoke/throw) y `finally` por-dependencia en el loop NuGet (zip/extractDir movidos antes del `try`, limpieza con `Test-Path` en `finally`) |
+
+- **Nota #205:** `Monix.exe --test` ahora sale con código = nº de tests fallidos (2 en un entorno sin `slangc.exe`); los scripts/CI deben leer el exit code.

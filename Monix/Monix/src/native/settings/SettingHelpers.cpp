@@ -89,7 +89,7 @@ void MonixApp::CommitSettingMutation(const SettingMutation& mutation) {
     monix::SetAccentColorPreset(config_.accentColorPreset);
   }
 
-  SaveConfig();
+  const bool saved = SaveConfig();
   if (mutation.recreateFonts) {
     CreateUiFonts();
   }
@@ -109,5 +109,7 @@ void MonixApp::CommitSettingMutation(const SettingMutation& mutation) {
     L"settings-panel",
     L"live=true"
   );
-  SetToast(mutation.label + L" saved");
+  if (saved) {
+    SetToast(mutation.label + L" saved");
+  }
 }

@@ -2,6 +2,8 @@
 #include "../registry/SettingDefs.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <sstream>
 
 namespace monix {
@@ -570,10 +572,53 @@ bool RegistrySaveSetting(SettingId id, const Config& config, std::ostream& outpu
   return false;
 }
 
-bool RegistryLoadSetting(const std::string& key, const std::string& value, Config& config) {
+bool RegistryLoadSetting(const std::string& key, const std::string& rawValue, Config& config) {
   const auto& reg = GetSettingsRegistry();
   for (const auto& def : reg) {
     if (def.configKey && key == def.configKey) {
+      std::string clampedValue = rawValue;
+      if (def.type == SettingType::Double || def.type == SettingType::Int ||
+          def.type == SettingType::UInt) {
+        double numeric = 0.0;
+        bool parsed = false;
+        if (def.type == SettingType::Double) {
+          parsed = TryParseDouble(rawValue, numeric);
+          if (parsed && !std::isfinite(numeric)) return false;
+        } else if (def.type == SettingType::Int) {
+          int signedValue = 0;
+          unsigned int unsignedValue = 0;
+          if (TryParseInt(rawValue, signedValue)) {
+            parsed = true;
+            numeric = static_cast<double>(signedValue);
+          } else if (TryParseUInt(rawValue, unsignedValue)) {
+            parsed = true;
+            numeric = static_cast<double>(unsignedValue);
+          }
+        } else {
+          unsigned int unsignedValue = 0;
+          int signedValue = 0;
+          if (TryParseUInt(rawValue, unsignedValue)) {
+            parsed = true;
+            numeric = static_cast<double>(unsignedValue);
+          } else if (TryParseInt(rawValue, signedValue)) {
+            parsed = true;
+            numeric = static_cast<double>(signedValue);
+          }
+        }
+        if (parsed && def.rangeMax > def.rangeMin) {
+          const double clamped = std::clamp(numeric, def.rangeMin, def.rangeMax);
+          if (clamped != numeric) {
+            if (def.type == SettingType::Double) {
+              char buf[32];
+              snprintf(buf, sizeof(buf), "%.10g", clamped);
+              clampedValue = buf;
+            } else {
+              clampedValue = std::to_string(static_cast<long long>(clamped));
+            }
+          }
+        }
+      }
+      const std::string& value = clampedValue;
       switch (def.id) {
         case SettingId::TelemetryIntervalMs: {
           unsigned int v;

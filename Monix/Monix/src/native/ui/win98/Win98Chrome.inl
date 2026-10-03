@@ -148,11 +148,11 @@
     }
 
     RECT logoArea = R(c, tabX + 20, 52, 1536 - tabX - 20, 40);
-    Text(dc, R(c, tabX + 20, 52, 1536 - tabX - 20, 20), L"MONIX", c.fonts->titleBar, kWin98Navy,
+    Text(dc, R(c, tabX + 20, 50, 1536 - tabX - 20, 16), L"MONIX", c.fonts->titleBar, kWin98Navy,
          DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    Text(dc, R(c, tabX + 20, 68, 1536 - tabX - 20, 14), L"SYSTEM MONITOR", c.fonts->menuFont, kWin98DarkGray,
+    Text(dc, R(c, tabX + 20, 66, 1536 - tabX - 20, 14), L"SYSTEM MONITOR", c.fonts->menuFont, kWin98DarkGray,
          DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    Text(dc, R(c, tabX + 20, 82, 1536 - tabX - 20, 12), L"\u00A9 WEIRD STUFF SOFTWARE", c.fonts->smallFont, kWin98DarkGray,
+    Text(dc, R(c, tabX + 20, 80, 1536 - tabX - 20, 12), L"\u00A9 WEIRD STUFF SOFTWARE", c.fonts->smallFont, kWin98DarkGray,
          DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
   }
 
@@ -174,7 +174,7 @@
     std::wstring sDate = DateTimeText();
     std::wstring labels[5] = { sStatus, sLogLines, sCpu, sRam, sDate };
 
-    int widths[5] = { 300, 250, 180, 180, 600 };
+    int widths[5] = { 300, 250, 180, 180, 626 };
     int px = 2;
     for (int i = 0; i < 5; ++i) {
       RECT pane = { status.left + S(c, px), status.top + S(c, 4), status.left + S(c, px + widths[i] - 4), status.bottom - S(c, 2) };

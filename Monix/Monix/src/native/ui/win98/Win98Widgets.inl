@@ -91,8 +91,7 @@
   }
 
   static void DrawMiniGraph(HDC dc, const Canvas& c, int x, int y, int w, int h,
-                             const std::vector<double>* vals, COLORREF color, const std::wstring& label,
-                             double fallbackBase = 40.0, double fallbackAmp = 20.0, double fallbackPhase = 0.0) {
+                             const std::vector<double>* vals, COLORREF color, const std::wstring& label) {
     RECT graph = R(c, x, y, w, h);
     Fill(dc, graph, kWin98ConsoleBg);
     Win98Bevel(dc, graph, true);
@@ -135,11 +134,7 @@
       const std::size_t begin = vals->size() > 60 ? vals->size() - 60 : 0;
       display.assign(vals->begin() + begin, vals->end());
     } else {
-      display.resize(60);
-      for (std::size_t i = 0; i < display.size(); ++i) {
-        double t = static_cast<double>(i) / 60.0;
-        display[i] = fallbackBase + fallbackAmp * std::sin(6.28 * t * 3.0 + fallbackPhase) + fallbackAmp * 0.3 * std::sin(6.28 * t * 7.0 + fallbackPhase * 2.0);
-      }
+      display.assign(60, 0.0);
     }
 
     HPEN pen = CreatePen(PS_SOLID, 2, color);

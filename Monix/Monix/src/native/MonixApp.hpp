@@ -284,6 +284,7 @@ private:
   void DrawLogSidebar(HDC dc, const RECT& sidebarRect);
   bool HitTestLogToolbar(const RECT& clientRect, POINT point);
   bool HitTestLogFilters(const RECT& clientRect, POINT point);
+  void ApplyLogToolbarAction(int idx);
   std::array<RECT, 6> LogFilterRects(const RECT& clientRect) const;
   LogToolbarRect LogToolbarRects(const RECT& clientRect) const;
   int CountFilteredLogs() const;

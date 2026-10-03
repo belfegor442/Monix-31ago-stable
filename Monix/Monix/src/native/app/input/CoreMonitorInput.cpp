@@ -144,14 +144,6 @@ bool MonixApp::HandleWin98TaskClick(HWND hwnd, const RECT& client, POINT wndPt) 
   auto taskHit = monix::ui::Win98Theme::HitTestTaskRow(client, wndPt);
   if (taskHit.hit) {
     std::vector<ProcessInfo> procs = state_.snapshot.processes;
-    if (procs.empty()) {
-      procs = {
-        { L"explorer.exe", 1840, 4, 1, 1.1, 34000000ull, 0.2, 0, L"Running", L"NORMAL", L"" },
-        { L"chrome.exe", 2672, 4, 1, 12.4, 420000000ull, 3.1, 0, L"Running", L"NORMAL", L"" },
-        { L"obs64.exe", 6216, 4, 1, 18.0, 820000000ull, 28.0, 0, L"Running", L"HIGH", L"" },
-        { L"Monix.exe", 3920, 4, 1, 2.3, 48000000ull, 2.0, 0, L"Running", L"NORMAL", L"" }
-      };
-    }
     std::sort(procs.begin(), procs.end(), [](const ProcessInfo& a, const ProcessInfo& b) {
       if (a.cpuPct != b.cpuPct) return a.cpuPct > b.cpuPct;
       return a.ramBytes > b.ramBytes;
@@ -165,7 +157,7 @@ bool MonixApp::HandleWin98TaskClick(HWND hwnd, const RECT& client, POINT wndPt) 
     return true;
   }
 
-  int toolbarBtn = monix::ui::Win98Theme::HitTestTaskToolbar(client, wndPt, smallFont_);
+  int toolbarBtn = monix::ui::Win98Theme::HitTestTaskToolbar(client, wndPt, win98Fonts_.smallFont);
   if (toolbarBtn >= 0) {
     state_.pressedButton = 100 + toolbarBtn;
     SetCapture(hwnd);
@@ -236,6 +228,20 @@ bool MonixApp::HandleWin98SettingsClick(HWND hwnd, const RECT& client, POINT wnd
 }
 
 bool MonixApp::HandleWin98ThemeClick(HWND hwnd, const RECT& client, POINT wndPt) {
+  const int titleBtn = monix::ui::Win98Theme::HitTestTitleButtons(client, wndPt);
+  if (titleBtn >= 0) {
+    state_.pressedButton = 300 + titleBtn;
+    SetCapture(hwnd);
+    if (titleBtn == 0) {
+      ShowWindow(hwnd, SW_MINIMIZE);
+    } else if (titleBtn == 1) {
+      ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+    } else {
+      PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    }
+    InvalidateRect(hwnd, nullptr, FALSE);
+    return true;
+  }
   int tabIndex = 0;
   if (monix::ui::Win98Theme::HitTestTabs(client, wndPt, tabIndex)) {
     state_.coreMonitorMenuIndex = tabIndex;
@@ -266,9 +272,27 @@ bool MonixApp::HandleWin98ThemeClick(HWND hwnd, const RECT& client, POINT wndPt)
     }
   }
   if (state_.coreMonitorMenuIndex == 0) {
+    const int logTool = monix::ui::Win98Theme::HitTestLogToolbar(client, wndPt, win98Fonts_.smallFont);
+    if (logTool >= 0) {
+      state_.pressedButton = logTool;
+      SetCapture(hwnd);
+      ApplyLogToolbarAction(logTool <= 5 ? logTool : 1);
+      InvalidateRect(hwnd, nullptr, FALSE);
+      return true;
+    }
+    const int logFilter = monix::ui::Win98Theme::HitTestLogFilters(client, wndPt, win98Fonts_.smallFont);
+    if (logFilter >= 0) {
+      static constexpr LogFilter kWin98LogFilterMap[5] = {
+        LogFilter::All, LogFilter::Info, LogFilter::Warn, LogFilter::Err, LogFilter::Crit
+      };
+      state_.logState.activeFilter = kWin98LogFilterMap[logFilter];
+      state_.logState.scroll = 0;
+      InvalidateRect(hwnd, nullptr, FALSE);
+      return true;
+    }
     const int scrollDir = monix::ui::Win98Theme::HitTestLogScrollbar(client, wndPt);
     if (scrollDir != 0) {
-      state_.logState.scroll = (std::max)(0, state_.logState.scroll + scrollDir);
+      state_.logState.scroll = std::clamp(state_.logState.scroll + scrollDir, 0, (std::max)(0, CountFilteredLogs() - 43));
       InvalidateRect(hwnd, nullptr, FALSE);
       return true;
     }
@@ -315,7 +339,7 @@ void MonixApp::HandleCoreMonitorWheel(HWND hwnd, WPARAM wParam) {
   const int taskIndex = win98 ? 1 : 2;
   if (state_.coreMonitorMenuIndex == logIndex) {
     const int visibleLines = win98 ? 43 : 24;
-    const int maxLogScroll = (std::max)(0, static_cast<int>(state_.logState.entries.size()) - visibleLines);
+    const int maxLogScroll = (std::max)(0, CountFilteredLogs() - visibleLines);
     state_.logState.scroll = std::clamp(state_.logState.scroll + step, 0, maxLogScroll);
   } else if (state_.coreMonitorMenuIndex == taskIndex) {
     const int visibleRows = win98 ? 49 : 18;

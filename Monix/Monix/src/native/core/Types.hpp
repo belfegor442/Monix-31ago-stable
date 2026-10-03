@@ -40,7 +40,8 @@ enum class LogFilter {
   Net,
   Crit,
   Err,
-  Kernel
+  Kernel,
+  Info
 };
 
 struct LogButtonRect {

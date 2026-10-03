@@ -12,9 +12,57 @@
         tabIndex = i;
         return true;
       }
-      tabX += tabW;
+      tabX += tabW + 4;
     }
     return false;
+  }
+
+  static int HitTestTitleButtons(const RECT& clientRect, POINT point) {
+    Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
+    if (!PtInRect(&c.rect, point)) return -1;
+    const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
+    const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
+    if (dy < 4.0f || dy > 22.0f) return -1;
+    const float right = 1536.0f;
+    if (dx >= right - 66.0f && dx <= right - 48.0f) return 0;
+    if (dx >= right - 44.0f && dx <= right - 26.0f) return 1;
+    if (dx >= right - 22.0f && dx <= right - 4.0f) return 2;
+    return -1;
+  }
+
+  static int HitTestLogToolbar(const RECT& clientRect, POINT point, HFONT font) {
+    Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
+    if (!PtInRect(&c.rect, point)) return -1;
+    const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
+    const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
+    if (dy < 112.0f || dy > 130.0f) return -1;
+    static const std::array<const wchar_t*, 6> toolBtns {{ L"  CLEAR  ", L"  PAUSE  ", L"  SEARCH  ", L"  JSON  ", L"  CSV  ", L"  COPY  " }};
+    int tbX = 20;
+    for (int ti = 0; ti < 6; ++ti) {
+      const int bw = static_cast<int>(MeasureTextWidth(nullptr, toolBtns[ti], static_cast<int>(wcslen(toolBtns[ti])), font) / c.scale) + 12;
+      if (dx >= tbX && dx < tbX + bw) return ti;
+      tbX += bw + 4;
+    }
+    if (dx >= 554.0f && dx < 714.0f) return 6;
+    return -1;
+  }
+
+  static int HitTestLogFilters(const RECT& clientRect, POINT point, HFONT font) {
+    Canvas c = MakeCanvas(clientRect, Win98ThemeFonts{}, Win98Assets{});
+    if (!PtInRect(&c.rect, point)) return -1;
+    const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
+    const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
+    if (dy < 138.0f || dy > 154.0f) return -1;
+    static const std::array<const wchar_t*, 5> labels {{ L"ALL", L"INFO", L"WARN", L"ERROR", L"CRIT" }};
+    int fbX = 20;
+    for (int fi = 0; fi < 5; ++fi) {
+      wchar_t buf[32];
+      swprintf_s(buf, L"%ls (%04d)", labels[fi], 0);
+      const int bw = static_cast<int>(MeasureTextWidth(nullptr, buf, static_cast<int>(wcslen(buf)), font) / c.scale) + 14;
+      if (dx >= fbX && dx < fbX + bw) return fi;
+      fbX += bw + 4;
+    }
+    return -1;
   }
 
   static bool HitTestSettingsCategories(const RECT& clientRect, POINT point, int& category) {
@@ -66,7 +114,7 @@
     static const std::array<const wchar_t*, 3> actions {{ L"  End Task  ", L"  End Process  ", L"  Priority ▼ " }};
     int btnX = 20;
     for (int i = 0; i < 3; ++i) {
-      int bw = MeasureTextWidth(nullptr, actions[i], static_cast<int>(wcslen(actions[i])), font) + 16;
+      int bw = static_cast<int>(MeasureTextWidth(nullptr, actions[i], static_cast<int>(wcslen(actions[i])), font) / c.scale) + 16;
       if (dx >= btnX && dx < btnX + bw) return i;
       btnX += bw + 6;
     }

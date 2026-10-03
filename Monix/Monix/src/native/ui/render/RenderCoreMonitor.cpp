@@ -40,6 +40,7 @@ void MonixApp::RenderCoreMonitorTheme(HDC dc, const RECT& clientRect) {
     ctx.livePaused = state_.logState.livePaused || config_.pauseLiveLogs;
     ctx.frameCount = openGl_.frameCount;
     ctx.updateState = &state_.updateState;
+    ctx.scram = &state_.scramState;
     ctx.activeFilter = static_cast<int>(state_.logState.activeFilter);
     ctx.pressedButton = state_.pressedButton;
     ctx.hoveredMenuIndex = state_.hoveredMenuIndex;

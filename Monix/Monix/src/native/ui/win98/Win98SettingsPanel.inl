@@ -134,7 +134,7 @@
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, sx + 8, sy + 24, sw - 16, 14), L"Uptime: " + Hms(s.uptimeSeconds), c.fonts->smallFont, kWin98Black,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-      Text(dc, R(c, sx + 8, sy + 40, sw - 16, 14), L"GPU: " + s.gpuModel + L" (" + s.gpuDriverVersion + L")", c.fonts->smallFont, kWin98Black,
+      Text(dc, R(c, sx + 8, sy + 40, sw - 16, 14), s.gpuModel.empty() ? std::wstring(L"GPU: N/A") : L"GPU: " + s.gpuModel + (s.gpuDriverVersion.empty() ? std::wstring() : L" (" + s.gpuDriverVersion + L")"), c.fonts->smallFont, kWin98Black,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
 
     } else if (selectedCat == 1) {
@@ -188,7 +188,7 @@
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, sx + 8, sy + 24, sw - 16, 14), L"CPU: " + Fixed(s.cpuPct, 1) + L"%  |  RAM: " + Fixed(BytesToGb(s.ramUsedBytes), 1) + L"/" + Fixed(BytesToGb(s.ramTotalBytes), 1) + L"GB",
            c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-      Text(dc, R(c, sx + 8, sy + 40, sw - 16, 14), L"GPU: " + Fixed(s.gpuPct, 1) + L"%  |  Temp: " + Fixed(s.cpuCoreTempC, 0) + L"\u00B0C",
+      Text(dc, R(c, sx + 8, sy + 40, sw - 16, 14), L"GPU: " + Fixed(s.gpuPct, 1) + L"%  |  Temp: " + (s.gpuTempC > 0.0 ? Fixed(s.gpuTempC, 0) + L"\u00B0C" : std::wstring(L"--")),
            c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, sx + 8, sy + 56, sw - 16, 14), L"Net: " + RateText(s.netDownBytesPerSec, 0.0) + L" / " + RateText(s.netUpBytesPerSec, 0.0),
            c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -318,8 +318,8 @@
       AboutLine(sy + 26, L"Shader:", ctx.shaderName);
       AboutLine(sy + 44, L"CPU:", std::string(s.cpuBrand).empty() ? L"Unknown" : [] (const char* b) { return std::wstring(b, b + strlen(b)); } (s.cpuBrand));
       AboutLine(sy + 62, L"Cores:", std::to_wstring(s.cpuCores) + L" physical / " + std::to_wstring(s.cpuLogicalCpus) + L" logical");
-      AboutLine(sy + 80, L"GPU:", s.gpuModel);
-      AboutLine(sy + 98, L"VRAM:", FormatBytes(s.gpuVramTotalBytes));
+      AboutLine(sy + 80, L"GPU:", s.gpuModel.empty() ? std::wstring(L"Unknown") : s.gpuModel);
+      AboutLine(sy + 98, L"VRAM:", s.gpuVramTotalBytes > 0 ? FormatBytes(s.gpuVramTotalBytes) : std::wstring(L"N/A"));
       AboutLine(sy + 116, L"RAM:", FormatBytes(s.ramTotalBytes));
       AboutLine(sy + 134, L"Display:", std::to_wstring(s.displayWidth) + L"x" + std::to_wstring(s.displayHeight) + L" @ " + std::to_wstring(s.displayRefreshRateHz) + L"Hz");
       AboutLine(sy + 152, L"BIOS:", s.biosVersion.empty() ? L"Unknown" : s.biosVersion);

@@ -26,58 +26,86 @@ int MonixApp::VisibleTaskRows(const RECT& tableRect) const {
   return std::max(4, static_cast<int>(tableRect.bottom - tableRect.top - 56) / rowHeight);
 }
 
+void MonixApp::ApplyLogToolbarAction(int idx) {
+  switch (idx) {
+    case 0: {
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+      if (logManager_) {
+        logManager_->Clear();
+        state_.logState.entries = logManager_->Entries();
+        state_.logState.counters = logManager_->Counters();
+        state_.logState.nextEventId = logManager_->NextEventId();
+        state_.logState.warnHistory = logManager_->WarnHistory();
+        state_.logState.errHistory = logManager_->ErrHistory();
+        state_.logState.critHistory = logManager_->CritHistory();
+        state_.logState.kernelHistory = logManager_->KernelHistory();
+        state_.logState.netHistory = logManager_->NetHistory();
+      } else {
+        state_.logState.entries.clear();
+        state_.logState.counters = SessionCounters{};
+      }
+      state_.logState.scroll = 0;
+      SetToast(L"Logs cleared");
+      break;
+    }
+    case 1: {
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+      state_.logState.livePaused = !state_.logState.livePaused;
+      SetToast(state_.logState.livePaused ? L"Live logs paused" : L"Live logs resumed");
+      break;
+    }
+    case 2:
+      SetToast(L"Search: use Ctrl+F to search logs");
+      break;
+    case 3:
+      ExportLogsJson();
+      SetToast(L"Exported logs as JSON");
+      break;
+    case 4:
+      ExportLogsCsv();
+      SetToast(L"Exported logs as CSV");
+      break;
+    case 5: {
+      std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+      if (!state_.logState.entries.empty()) {
+        std::wstring all;
+        for (const auto& e : state_.logState.entries) {
+          all += ComposeLogLine(e) + L"\r\n";
+        }
+        CopyToClipboard(all);
+        SetToast(L"Copied all logs to clipboard");
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
 bool MonixApp::HitTestLogToolbar(const RECT& clientRect, POINT point) {
   auto r = LogToolbarRects(clientRect);
   if (PtInRect(&r.clear, point)) {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    if (logManager_) {
-      logManager_->Clear();
-      state_.logState.entries = logManager_->Entries();
-      state_.logState.counters = logManager_->Counters();
-      state_.logState.nextEventId = logManager_->NextEventId();
-      state_.logState.warnHistory = logManager_->WarnHistory();
-      state_.logState.errHistory = logManager_->ErrHistory();
-      state_.logState.critHistory = logManager_->CritHistory();
-      state_.logState.kernelHistory = logManager_->KernelHistory();
-      state_.logState.netHistory = logManager_->NetHistory();
-    } else {
-      state_.logState.entries.clear();
-      state_.logState.counters = SessionCounters{};
-    }
-    state_.logState.scroll = 0;
-    SetToast(L"Logs cleared");
+    ApplyLogToolbarAction(0);
     return true;
   }
   if (PtInRect(&r.pause, point)) {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    state_.logState.livePaused = !state_.logState.livePaused;
-    SetToast(state_.logState.livePaused ? L"Live logs paused" : L"Live logs resumed");
+    ApplyLogToolbarAction(1);
     return true;
   }
   if (PtInRect(&r.search, point)) {
-    SetToast(L"Search: use Ctrl+F to search logs");
+    ApplyLogToolbarAction(2);
     return true;
   }
   if (PtInRect(&r.json, point)) {
-    ExportLogsJson();
-    SetToast(L"Exported logs as JSON");
+    ApplyLogToolbarAction(3);
     return true;
   }
   if (PtInRect(&r.csv, point)) {
-    ExportLogsCsv();
-    SetToast(L"Exported logs as CSV");
+    ApplyLogToolbarAction(4);
     return true;
   }
   if (PtInRect(&r.copy, point)) {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    if (!state_.logState.entries.empty()) {
-      std::wstring all;
-      for (const auto& e : state_.logState.entries) {
-        all += ComposeLogLine(e) + L"\r\n";
-      }
-      CopyToClipboard(all);
-      SetToast(L"Copied all logs to clipboard");
-    }
+    ApplyLogToolbarAction(5);
     return true;
   }
   return false;

@@ -249,6 +249,7 @@ struct CoreMonitorThemeContext {
   bool livePaused = false;
   std::uint64_t frameCount = 0;
   const UpdateState* updateState = nullptr;
+  const ScramState* scram = nullptr;
   int activeFilter = 0;
   int pressedButton = -1;
   int hoveredMenuIndex = -1;

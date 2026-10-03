@@ -149,15 +149,19 @@
     RECT realInner = Pad(realBtn, S(c, realPressed ? 3 : 2), S(c, realPressed ? 3 : 2), S(c, realPressed ? 3 : 2), S(c, realPressed ? 3 : 2));
     Text(dc, realInner, L"REAL", c.fonts->menuFont, kWin98Red, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
+    const ScramState* scram = ctx.scram;
+    const int severity = scram ? scram->currentSeverity : 0;
+    const wchar_t* statusText = severity >= 3 ? L"CRITICAL" : severity == 2 ? L"ALERT" : severity == 1 ? L"ELEVATED" : L"ARMED";
+    const COLORREF statusColor = severity >= 2 ? kWin98Red : severity == 1 ? RGB(180, 120, 0) : kWin98Navy;
     int sy = btnY + 44;
-    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Status: ARMED", c.fonts->menuFont, kWin98Navy,
+    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), std::wstring(L"Status: ") + statusText, c.fonts->menuFont, statusColor,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     sy += 22;
-    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Trigger count: 0", c.fonts->menuFont, kWin98Black,
+    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Risk score: " + std::to_wstring(scram ? scram->riskScore : 0), c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     sy += 22;
-    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Last trigger: Never", c.fonts->menuFont, kWin98Black,
-         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), scram ? scram->headline : std::wstring(L"SCRAM calibrating baseline\u2026"), c.fonts->menuFont, kWin98Black,
+         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
     sy += 30;
     Text(dc, R(c, panelX + 16, sy, panelW - 32, 18), L"Thresholds:", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);

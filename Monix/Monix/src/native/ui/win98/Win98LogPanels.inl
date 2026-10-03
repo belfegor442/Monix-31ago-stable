@@ -11,7 +11,7 @@
     static const std::array<const wchar_t*, 6> toolBtns {{ L"  CLEAR  ", L"  PAUSE  ", L"  SEARCH  ", L"  JSON  ", L"  CSV  ", L"  COPY  " }};
     int tbX = 20;
     for (int ti = 0; ti < 6; ++ti) {
-      int bw = MeasureTextWidth(dc, toolBtns[ti], static_cast<int>(wcslen(toolBtns[ti])), c.fonts->smallFont) + 12;
+      int bw = static_cast<int>(MeasureTextWidth(dc, toolBtns[ti], static_cast<int>(wcslen(toolBtns[ti])), c.fonts->smallFont) / c.scale) + 12;
       RECT btn = R(c, tbX, toolbarY + 2, bw, 18);
       const bool isPressed = (ctx.pressedButton == ti);
       Fill(dc, btn, kWin98ButtonFace);
@@ -23,7 +23,8 @@
 
     RECT pausedRect = R(c, width - 200, toolbarY + 2, 160, 18);
     Fill(dc, pausedRect, kWin98ButtonFace);
-    Win98Bevel(dc, pausedRect, true);
+    const bool livePressed = (ctx.pressedButton == 6);
+    Win98Bevel(dc, pausedRect, !livePressed);
     Text(dc, pausedRect, ctx.livePaused ? L"  LIVE [PAUSED]" : L"  LIVE [ACTIVE]", c.fonts->smallFont,
          ctx.livePaused ? RGB(180, 120, 0) : kWin98Navy, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
@@ -34,15 +35,29 @@
     Line(dc, filterBg.left, filterBg.bottom - 1, filterBg.right, filterBg.bottom - 1, kWin98ButtonHighlight);
 
     int infoCount = 0, warnCount = 0, errorCount = 0, critCount = 0;
+    int totalCount = 0;
+    std::vector<const LogEntry*> filtered;
     if (ctx.logs && !ctx.logs->empty()) {
+      totalCount = static_cast<int>(ctx.logs->size());
+      filtered.reserve(ctx.logs->size());
       for (const auto& e : *ctx.logs) {
         if (e.level == LogLevel::Info) ++infoCount;
         else if (e.level == LogLevel::Warn) ++warnCount;
         else if (e.level == LogLevel::Error) ++errorCount;
         else if (e.level == LogLevel::Critical) ++critCount;
+        bool match = false;
+        switch (static_cast<LogFilter>(ctx.activeFilter)) {
+          case LogFilter::Warn: match = e.level == LogLevel::Warn; break;
+          case LogFilter::Err: match = e.level == LogLevel::Error; break;
+          case LogFilter::Crit: match = e.level == LogLevel::Critical; break;
+          case LogFilter::Net: match = e.domain == L"NETWORK"; break;
+          case LogFilter::Kernel: match = e.domain == L"KERNEL"; break;
+          case LogFilter::Info: match = e.level == LogLevel::Info; break;
+          default: match = true; break;
+        }
+        if (match) filtered.push_back(&e);
       }
     }
-    int totalCount = infoCount + warnCount + errorCount + critCount;
 
     struct FilterBtn { const wchar_t* label; COLORREF color; int count; };
     FilterBtn filters[] = {
@@ -52,12 +67,12 @@
       { L"ERROR", kWin98Red, errorCount },
       { L"CRIT", RGB(200, 0, 0), critCount }
     };
-    static constexpr int kFilterMap[] = { 0, -1, 1, 4, 3 };
+    static constexpr int kFilterMap[] = { 0, 6, 1, 4, 3 };
     int fbX = 20;
     for (int fi = 0; fi < 5; ++fi) {
       wchar_t buf[32];
-      swprintf_s(buf, L"%ls (%d)", filters[fi].label, filters[fi].count);
-      int bw = MeasureTextWidth(dc, buf, static_cast<int>(wcslen(buf)), c.fonts->smallFont) + 14;
+      swprintf_s(buf, L"%ls (%04d)", filters[fi].label, filters[fi].count);
+      int bw = static_cast<int>(MeasureTextWidth(dc, buf, static_cast<int>(wcslen(buf)), c.fonts->smallFont) / c.scale) + 14;
       RECT fbtn = R(c, fbX, filterY + 2, bw, 16);
       const bool isActive = (ctx.activeFilter == kFilterMap[fi]);
       Fill(dc, fbtn, isActive ? kWin98Highlight : kWin98White);
@@ -116,51 +131,34 @@
 
     int logEntryCount = 0;
     if (ctx.logs) logEntryCount = static_cast<int>(ctx.logs->size());
-    int thumbH = (std::max)(16, static_cast<int>(static_cast<float>(scrollH - 24) * 20 / (std::max)(1, logEntryCount)));
-    float scrollRatio = logEntryCount > 20 ? 1.0f : 0.0f;
+    const int lineH = 17;
+    const int filteredCount = static_cast<int>(filtered.size());
+    const int maxLines = scrollH / (lineH + 1);
+    const int maxScroll = (std::max)(0, filteredCount - maxLines);
+    const int scroll = std::clamp(ctx.logScroll, 0, maxScroll);
+    int thumbH = (std::min)(scrollH - 24, (std::max)(16, (scrollH - 24) * maxLines / (std::max)(1, filteredCount)));
+    float scrollRatio = maxScroll > 0 ? 1.0f - static_cast<float>(scroll) / static_cast<float>(maxScroll) : 1.0f;
     int thumbTrackH = scrollH - 24 - thumbH;
-    int thumbY = consoleTopY + 14 + static_cast<int>(scrollRatio * thumbTrackH);
-    RECT scrollThumb = R(c, 1498, thumbY, 10, thumbH);
+    int thumbY = consoleTopY + 12 + static_cast<int>(scrollRatio * thumbTrackH);
+    RECT scrollThumb = R(c, 742, thumbY, 10, thumbH);
     Fill(dc, scrollThumb, kWin98ButtonFace);
     Win98Bevel(dc, scrollThumb, false);
 
     int ly = consoleTopY + 2;
-    const int lineH = 17;
     const int maxX = 16 + width - 56;
-    if (ctx.logs && !ctx.logs->empty()) {
-      const int maxLines = scrollH / (lineH + 1);
-      const int total = static_cast<int>(ctx.logs->size());
-      const int scroll = std::clamp(ctx.logScroll, 0, (std::max)(0, total - maxLines));
-      const int end = total - scroll;
+    if (!filtered.empty()) {
+      const int end = filteredCount - scroll;
       const int start = (std::max)(0, end - maxLines);
       for (int i = start; i < end; ++i) {
-        const auto& e = (*ctx.logs)[i];
+        const auto& e = *filtered[i];
         DrawConsoleLine(dc, c, 20, ly, maxX - 20, lineH, e.time, e.severity, e.message, c.fonts->logFont);
         ly += lineH + 1;
         if (ly > consoleTopY + scrollH - 4) break;
       }
     } else {
-      static const std::array<std::tuple<const wchar_t*, const wchar_t*, const wchar_t*>, 14> logs {{
-        { L"[12:03:15]", L"[INFO ]", L"Monix initialized successfully." },
-        { L"[12:03:15]", L"[INFO ]", L"OS: Windows 98 SE (4.10.2222)" },
-        { L"[12:03:15]", L"[INFO ]", L"User: WEIRD\\User" },
-        { L"[12:03:16]", L"[INFO ]", L"Monitoring system..." },
-        { L"[12:03:16]", L"[OK   ]", L"All systems operational." },
-        { L"[12:03:17]", L"[TASK ]", L"explorer.exe (PID: 1840) started." },
-        { L"[12:03:18]", L"[TASK ]", L"Monix.exe (PID: 3920) started." },
-        { L"[12:03:18]", L"[WARN ]", L"High memory usage detected (78%)." },
-        { L"[12:03:19]", L"[NET  ]", L"Connected to 8.8.8.8" },
-        { L"[12:03:20]", L"[OK   ]", L"Internet connection stable." },
-        { L"[12:03:21]", L"[TEMP ]", L"CPU Temp: 58\u00B0C" },
-        { L"[12:03:22]", L"[DISK ]", L"C:\\ Usage: 65% (312GB/476GB)" },
-        { L"[12:03:23]", L"[AI   ]", L"Context Engine updated." },
-        { L"[12:03:25]", L"[INFO ]", L"Log buffer: 256/2048 lines used." }
-      }};
-      for (const auto& [ts, lvl, msg] : logs) {
-        DrawConsoleLine(dc, c, 20, ly, maxX - 20, lineH, ts, lvl, msg, c.fonts->logFont);
-        ly += lineH + 1;
-        if (ly > consoleTopY + scrollH - 4) break;
-      }
+      const wchar_t* msg = (ctx.logs && !ctx.logs->empty()) ? L"No entries match the current filter." : L"Waiting for live telemetry logs...";
+      Text(dc, R(c, 20, consoleTopY + 6, maxX - 20, 40), msg, c.fonts->logFont, kWin98DarkGray,
+           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
 
     const int footerY = consoleTopY + scrollH + 2;
@@ -171,7 +169,7 @@
     std::wstring footerText = L"Lines: " + std::to_wstring(logEntryCount) + L" / " + std::to_wstring(logMax);
     Text(dc, R(c, 20, footerY + 2, 200, 16), footerText, c.fonts->smallFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    std::wstring footerRight = L"Visible: " + std::to_wstring((std::min)(logEntryCount, (scrollH - 4) / (lineH + 1))) + L" lines";
+    std::wstring footerRight = L"Visible: " + std::to_wstring((std::min)(filteredCount, maxLines)) + L" lines";
     Text(dc, R(c, width - 250, footerY + 2, 220, 16), footerRight, c.fonts->smallFont, kWin98Black,
          DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
   }

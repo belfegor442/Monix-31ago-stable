@@ -55,6 +55,9 @@ int MonixApp::CountFilteredLogs() const {
       case LogFilter::Kernel:
         if (e.domain == L"KERNEL") ++count;
         break;
+      case LogFilter::Info:
+        if (e.level == LogLevel::Info) ++count;
+        break;
       default:
         break;
     }
@@ -258,6 +261,9 @@ void MonixApp::DrawLogView(HDC dc, const RECT& clientRect) {
         break;
       case LogFilter::Kernel:
         if (e.domain == L"KERNEL") filteredIndices.push_back(i);
+        break;
+      case LogFilter::Info:
+        if (e.level == LogLevel::Info) filteredIndices.push_back(i);
         break;
     }
   }

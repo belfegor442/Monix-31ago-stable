@@ -42,10 +42,12 @@
     const Snapshot& s = SnapshotOrDefault(ctx);
     const double cpuPct = PercentOr(s.cpuPct, 42.0);
     const double ramPct = s.ramTotalBytes ? BytesToGb(s.ramUsedBytes) * 100.0 / (std::max)(0.1, BytesToGb(s.ramTotalBytes)) : 78.0;
-    const double gpuPct = PercentOr(s.gpuPct, 63.0);
-    const double swapPct = 35.0;
-    const double cpuTemp = s.cpuCoreTempC > 0.0 ? s.cpuCoreTempC : 0.0;
-    const double gpuTemp = s.gpuTempC > 0.0 ? s.gpuTempC : 54.0;
+    const bool gpuValid = s.gpuPctValid == 1;
+    const double gpuPct = gpuValid ? std::clamp(s.gpuPct, 0.0, 100.0) : 0.0;
+    const bool diskValid = s.diskTotalBytes > 0;
+    const double diskPct = diskValid ? std::clamp(s.diskPctUsed, 0.0, 100.0) : 0.0;
+    const double cpuTemp = s.cpuCoreTempC;
+    const double gpuTemp = s.gpuTempC;
     const std::uint64_t uptime = s.uptimeSeconds > 0 ? s.uptimeSeconds : 8253;
     const int processes = s.processCount > 0 ? s.processCount : 112;
     const int threads = s.threadCount > 0 ? s.threadCount : 1568;
@@ -77,14 +79,14 @@
     Text(dc, R(c, barX, ly, 100, barH), L"GPU Usage", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     DrawSegmentedBar(dc, c, barX + 100, ly, barW, barH, gpuPct, RGB(200, 0, 0));
-    Text(dc, R(c, barX + 100 + barW + 6, ly, 50, barH), Fixed(gpuPct, 0) + L"%", c.fonts->menuFont, kWin98Black,
+    Text(dc, R(c, barX + 100 + barW + 6, ly, 50, barH), gpuValid ? Fixed(gpuPct, 0) + L"%" : L"--", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 42;
 
-    Text(dc, R(c, barX, ly, 100, barH), L"Swap Usage", c.fonts->menuFont, kWin98Black,
+    Text(dc, R(c, barX, ly, 100, barH), L"Disk Usage", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    DrawSegmentedBar(dc, c, barX + 100, ly, barW, barH, swapPct, RGB(0, 0, 180));
-    Text(dc, R(c, barX + 100 + barW + 6, ly, 50, barH), Fixed(swapPct, 0) + L"%", c.fonts->menuFont, kWin98Black,
+    DrawSegmentedBar(dc, c, barX + 100, ly, barW, barH, diskPct, RGB(0, 0, 180));
+    Text(dc, R(c, barX + 100 + barW + 6, ly, 50, barH), diskValid ? Fixed(diskPct, 0) + L"%" : L"--", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     int infoY = 290;
@@ -92,8 +94,8 @@
     int infoH = 44;
     struct InfoBox { int x; const wchar_t* label; std::wstring value; };
     InfoBox boxes[] = {
-      { panelX + 12, L"CPU Temp", Fixed(cpuTemp, 0) + L"\u00B0C" },
-      { panelX + 12 + infoW + 12, L"GPU Temp", Fixed(gpuTemp, 0) + L"\u00B0C" },
+      { panelX + 12, L"CPU Temp", cpuTemp > 0.0 ? Fixed(cpuTemp, 0) + L"\u00B0C" : L"--" },
+      { panelX + 12 + infoW + 12, L"GPU Temp", gpuTemp > 0.0 ? Fixed(gpuTemp, 0) + L"\u00B0C" : L"--" },
       { panelX + 12 + (infoW + 12) * 2, L"Uptime", Hms(uptime) }
     };
     for (const auto& b : boxes) {
@@ -131,11 +133,11 @@
     const int gw = (panelW - 40) / 2;
     const int gh = 160;
     const int gx = panelX + 12;
-    DrawMiniGraph(dc, c, gx, 114, gw, gh, ctx.cpuHistory, RGB(0, 200, 0), L"CPU", 42.0, 15.0, 0.0);
-    DrawMiniGraph(dc, c, gx + gw + 8, 114, gw, gh, ctx.ramHistory, RGB(200, 200, 0), L"RAM", 78.0, 5.0, 1.5);
+    DrawMiniGraph(dc, c, gx, 114, gw, gh, ctx.cpuHistory, RGB(0, 200, 0), L"CPU");
+    DrawMiniGraph(dc, c, gx + gw + 8, 114, gw, gh, ctx.ramHistory, RGB(200, 200, 0), L"RAM");
 
     const int gy = 114 + gh + 8;
-    DrawMiniGraph(dc, c, gx, gy, gw, gh, ctx.gpuHistory, RGB(200, 0, 0), L"GPU", 55.0, 25.0, 3.0);
-    DrawMiniGraph(dc, c, gx + gw + 8, gy, gw, gh, ctx.netHistory, RGB(200, 0, 200), L"NET", 30.0, 20.0, 4.5);
+    DrawMiniGraph(dc, c, gx, gy, gw, gh, ctx.gpuHistory, RGB(200, 0, 0), L"GPU");
+    DrawMiniGraph(dc, c, gx + gw + 8, gy, gw, gh, ctx.netHistory, RGB(200, 0, 200), L"NET");
   }
 

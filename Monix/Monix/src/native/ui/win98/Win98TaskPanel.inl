@@ -13,7 +13,7 @@
     static const std::array<const wchar_t*, 3> actions {{ L"  End Task  ", L"  End Process  ", L"  Priority \u25BC " }};
     int btnX = 20;
     for (int ai = 0; ai < 3; ++ai) {
-      int bw = MeasureTextWidth(dc, actions[ai], static_cast<int>(wcslen(actions[ai])), c.fonts->smallFont) + 16;
+      int bw = static_cast<int>(MeasureTextWidth(dc, actions[ai], static_cast<int>(wcslen(actions[ai])), c.fonts->smallFont) / c.scale) + 16;
       RECT btn = R(c, btnX, contentY + 19, bw, 20);
       const bool isPressed = (ctx.pressedButton == 100 + ai);
       Fill(dc, btn, kWin98ButtonFace);
@@ -44,8 +44,8 @@
     static const std::array<Col, 10> cols {{
       { 20, 48, L"PID" },
       { 70, 240, L"IMAGE NAME" },
-      { 312, 55, L"SESSION" },
-      { 370, 55, L"CPU%" },
+      { 312, 62, L"SESSION" },
+      { 374, 51, L"CPU%" },
       { 428, 72, L"RAM (KB)" },
       { 502, 50, L"RAM%" },
       { 554, 48, L"GPU%" },
@@ -69,38 +69,8 @@
 
     std::vector<ProcessInfo> processes = s.processes;
     if (processes.empty()) {
-      processes = {
-        { L"explorer.exe", 1840, 4, 1, 1.1, 34000000ull, 0.2, 0, L"Running", L"NORMAL", L"" },
-        { L"chrome.exe", 2672, 4, 1, 12.4, 420000000ull, 3.1, 0, L"Running", L"NORMAL", L"" },
-        { L"chrome.exe", 3104, 4, 1, 2.8, 89000000ull, 0.5, 0, L"Running", L"NORMAL", L"" },
-        { L"chrome.exe", 5520, 4, 1, 1.6, 67000000ull, 0.3, 0, L"Running", L"NORMAL", L"" },
-        { L"Discord.exe", 3280, 4, 1, 3.8, 200000000ull, 1.2, 0, L"Running", L"NORMAL", L"" },
-        { L"obs64.exe", 6216, 4, 1, 18.0, 820000000ull, 28.0, 0, L"Running", L"HIGH", L"" },
-        { L"Spotify.exe", 2104, 4, 1, 0.7, 120000000ull, 0.1, 0, L"Running", L"NORMAL", L"" },
-        { L"Monix.exe", 3920, 4, 1, 2.3, 48000000ull, 2.0, 0, L"Running", L"NORMAL", L"" },
-        { L"MsMpEng.exe", 1508, 0, 0, 5.6, 110000000ull, 0.0, 0, L"Running", L"HIGH", L"" },
-        { L"dwm.exe", 1020, 0, 0, 0.4, 50000000ull, 0.8, 0, L"Running", L"HIGH", L"" },
-        { L"svchost.exe", 888, 0, 0, 0.2, 3000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"svchost.exe", 1200, 0, 0, 0.1, 8000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"lsass.exe", 644, 0, 0, 0.3, 12000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"services.exe", 720, 0, 0, 0.2, 9000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"csrss.exe", 520, 0, 0, 0.1, 4000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"wininit.exe", 492, 0, 0, 0.0, 2000000ull, 0.0, 0, L"Running", L"HIGH", L"" },
-        { L"fontdrvhost.exe", 1068, 0, 0, 0.0, 1500000ull, 0.0, 0, L"Running", L"HIGH", L"" },
-        { L"smss.exe", 380, 0, 0, 0.0, 1000000ull, 0.0, 0, L"Running", L"HIGH", L"" },
-        { L"NvTyServer.exe", 4100, 4, 1, 0.3, 15000000ull, 1.5, 0, L"Running", L"NORMAL", L"" },
-        { L"Steam.exe", 7800, 4, 1, 4.2, 280000000ull, 0.8, 0, L"Running", L"NORMAL", L"" },
-        { L"notepad.exe", 9120, 4, 1, 0.0, 5000000ull, 0.0, 0, L"Suspended", L"NORMAL", L"" },
-        { L"SearchProtocol", 3400, 4, 1, 0.1, 22000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"SearchUI.exe", 5500, 4, 1, 0.4, 35000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"ShellExperience", 6100, 4, 1, 0.2, 28000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"RuntimeBroker.exe", 4800, 4, 1, 0.1, 18000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"TextInputHost.exe", 7200, 4, 1, 0.1, 12000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"SecurityHealthSy", 2200, 4, 1, 0.3, 45000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"ctfmon.exe", 2900, 4, 1, 0.0, 8000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"igfxEM.exe", 3300, 4, 1, 0.1, 10000000ull, 0.0, 0, L"Running", L"NORMAL", L"" },
-        { L"Memory Compactor", 4400, 0, 0, 0.0, 2000000ull, 0.0, 0, L"Running", L"REALTIME", L"" }
-      };
+      Text(dc, R(c, 20, tableY + 40, 1460, 40), L"No process data available.", c.fonts->logFont, kWin98DarkGray,
+           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
     std::sort(processes.begin(), processes.end(), [](const ProcessInfo& a, const ProcessInfo& b) {
       if (a.cpuPct != b.cpuPct) return a.cpuPct > b.cpuPct;
@@ -133,7 +103,7 @@
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, 70, ty, 240, rowH), ShortText(p.name, 32), c.fonts->logFont, textColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-      Text(dc, R(c, 312, ty, 55, rowH), std::to_wstring(p.sessionId), c.fonts->logFont, textColor,
+      Text(dc, R(c, 312, ty, 62, rowH), std::to_wstring(p.sessionId), c.fonts->logFont, textColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
       COLORREF cpuColor = isSelected ? kWin98White : kWin98Black;
@@ -141,7 +111,7 @@
         if (p.cpuPct >= 50.0) cpuColor = kWin98Red;
         else if (p.cpuPct >= 20.0) cpuColor = RGB(180, 120, 0);
       }
-      Text(dc, R(c, 370, ty, 55, rowH), Fixed(p.cpuPct, 1), c.fonts->logFont, cpuColor,
+      Text(dc, R(c, 374, ty, 51, rowH), Fixed(p.cpuPct, 1), c.fonts->logFont, cpuColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, 428, ty, 72, rowH), std::to_wstring(static_cast<int>(ramKb)), c.fonts->logFont, textColor,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -227,7 +197,7 @@
 
     std::wstring footerL = L"CPU Usage: " + Fixed(cpuTotal, 0) + L"%";
     std::wstring footerM = L"Physical Memory: " + Fixed(usedRamGb, 1) + L" / " + Fixed(totalRamGb, 1) + L" GB";
-    std::wstring footerR = L"Processes: " + std::to_wstring(static_cast<int>(processes.size()));
+    std::wstring footerR = L"Processes: " + std::to_wstring(s.processCount > 0 ? s.processCount : static_cast<int>(processes.size()));
 
     Text(dc, R(c, 20, contentY + contentH - 28, 300, 24), footerL, c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     Text(dc, R(c, 400, contentY + contentH - 28, 400, 24), footerM, c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);

@@ -47,6 +47,7 @@ static int DrawLogo(HDC dc, int x, int y, int maxW) {
       const wchar_t* candidates[] = {
         L"..\\login\\ami.png",
         L"login\\ami.png",
+        L"..\\..\\login\\ami.png",
         L"ami.png"
       };
       for (const auto* rel : candidates) {

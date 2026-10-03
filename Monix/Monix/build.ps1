@@ -705,7 +705,15 @@ if ($compiledCount -gt 0) {
 }
 
 $relinked = $false
-if ($compiledCount -gt 0 -or $forceLink -or -not (Test-Path $output)) {
+$exeStale = $false
+if (Test-Path -LiteralPath $output) {
+  $exeTimeUtc = (Get-Item -LiteralPath $output).LastWriteTimeUtc
+  foreach ($o in $linkObjs) {
+    $oInfo = Get-Item -LiteralPath $o -ErrorAction SilentlyContinue
+    if ($null -ne $oInfo -and $oInfo.LastWriteTimeUtc -gt $exeTimeUtc) { $exeStale = $true; break }
+  }
+}
+if ($compiledCount -gt 0 -or $forceLink -or -not (Test-Path -LiteralPath $output) -or $exeStale) {
   Write-Host "Linking with static CRT..."
   $linkExe = (Get-Command link.exe -ErrorAction Stop).Source
   $linkRsp = Join-Path $outputDir "link.rsp"

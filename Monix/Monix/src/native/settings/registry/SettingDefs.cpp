@@ -11,7 +11,7 @@ namespace {
 const wchar_t* kAccentColorNames[] = { L"GREEN", L"BLUE", L"RED", L"PURPLE", L"AMBER", L"CYAN" };
 const wchar_t* kDefaultTabNames[] = { L"LOG", L"TASKS", L"HARDWARE", L"NETWORK", L"SCRAM", L"SETTINGS" };
 const wchar_t* kCrtScanlineModeNames[] = { L"FLAT", L"CURVED", L"DIAMOND" };
-const wchar_t* kBorderImagePresetNames[] = { L"CRT2", L"CRT3", L"WOOD", L"METAL", L"NONE" };
+const wchar_t* kBorderImagePresetNames[] = { L"CRT2", L"CRT3", L"NONE" };
 const wchar_t* kLanguageNames[] = { L"ENGLISH", L"ESPANOL", L"FRANCAIS" };
 const wchar_t* kThemeModeNames[] = { L"DARK", L"LIGHT", L"SYSTEM", L"CORE MONITOR", L"WINDOWS 98", L"MODERN" };
 const wchar_t* kProcessPriorityNames[] = { L"NORMAL", L"HIGH", L"REALTIME" };
@@ -460,7 +460,7 @@ const std::array<SettingDef, kSettingCount>& BuildRegistry() {
         L"Border Preset",
         "border_image_preset",
         SettingType::Enum,
-        0.0, 4.0, 1.0, 0, nullptr, 5, kBorderImagePresetNames
+        0.0, 2.0, 1.0, 0, nullptr, 3, kBorderImagePresetNames
       },
       {
         SettingId::Language,

@@ -226,7 +226,7 @@ std::wstring RegistrySettingValueText(SettingId id, const Config& config) {
     }
     case SettingId::BorderImagePreset: {
       const wchar_t* const* names = GetBorderImagePresetNames();
-      if (static_cast<int>(config.borderImagePreset) >= 0 && static_cast<int>(config.borderImagePreset) < 5)
+      if (static_cast<int>(config.borderImagePreset) >= 0 && static_cast<int>(config.borderImagePreset) < 3)
         return names[static_cast<int>(config.borderImagePreset)];
       return L"UNKNOWN";
     }
@@ -927,7 +927,7 @@ bool RegistryLoadSetting(const std::string& key, const std::string& rawValue, Co
         }
         case SettingId::BorderImagePreset: {
           int v;
-          if (TryParseInt(value, v)) { config.borderImagePreset = std::clamp(v, 0, 4); return true; }
+          if (TryParseInt(value, v)) { config.borderImagePreset = std::clamp(v, 0, 2); return true; }
           return false;
         }
         case SettingId::Language: {

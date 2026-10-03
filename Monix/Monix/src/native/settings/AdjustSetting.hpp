@@ -309,19 +309,17 @@ inline SettingMutation AdjustSetting(Config& cfg, SettingId id, int direction,
       break;
     }
     case SettingId::BorderImagePreset: {
-      int index = std::clamp(cfg.borderImagePreset, 0, 4);
+      int index = std::clamp(cfg.borderImagePreset, 0, 2);
       index += step;
-      if (index < 0) index = 4;
-      if (index > 4) index = 0;
+      if (index < 0) index = 2;
+      if (index > 2) index = 0;
       if (index != cfg.borderImagePreset) {
         cfg.borderImagePreset = index;
-        const wchar_t* names[] = { L"CRT2", L"CRT3", L"WOOD", L"METAL", L"" };
-        if (index >= 0 && index <= 4) {
-          if (index < 4)
-            cfg.borderImage = std::wstring(L"borders\\") + names[index] + L".png";
-          else
-            cfg.borderImage = L"";
-        }
+        const wchar_t* names[] = { L"CRT2", L"CRT3", L"" };
+        if (index < 2)
+          cfg.borderImage = std::wstring(L"borders\\") + names[index] + L".png";
+        else
+          cfg.borderImage = L"";
         mutation.changed = true;
       }
       break;

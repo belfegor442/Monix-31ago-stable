@@ -93,32 +93,27 @@ inline std::vector<FontEntry> ScanFontDirectory(const std::filesystem::path& fon
   std::vector<FontEntry> result;
   std::error_code existsEc;
   if (!std::filesystem::exists(fontsDir, existsEc) || existsEc) return result;
-  std::error_code outerEc;
-  std::filesystem::directory_iterator outer(fontsDir, outerEc);
-  const std::filesystem::directory_iterator dirEnd;
-  while (!outerEc && outer != dirEnd) {
+  std::error_code iterEc;
+  std::filesystem::recursive_directory_iterator it(
+      fontsDir, std::filesystem::directory_options::skip_permission_denied, iterEc);
+  const std::filesystem::recursive_directory_iterator end;
+  std::vector<std::wstring> seenFaces;
+  while (!iterEc && it != end) {
     std::error_code entryEc;
-    const bool isDir = outer->is_directory(entryEc);
-    if (!entryEc && isDir) {
-      std::wstring dirName = outer->path().filename().wstring();
-      std::filesystem::directory_iterator inner(outer->path(), entryEc);
-      while (!entryEc && inner != dirEnd) {
-        std::error_code fileEc;
-        const bool regular = inner->is_regular_file(fileEc);
-        if (!fileEc && regular) {
-          auto ext = inner->path().extension().wstring();
-          for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
-          if (ext == L".ttf" || ext == L".otf") {
-            std::wstring faceName = ReadTtfFaceName(inner->path());
-            if (faceName.empty()) faceName = dirName;
-            result.push_back({ dirName, inner->path().wstring(), faceName });
-            break;
-          }
+    const bool regular = it->is_regular_file(entryEc);
+    if (!entryEc && regular) {
+      auto ext = it->path().extension().wstring();
+      for (auto& c : ext) c = static_cast<wchar_t>(towlower(c));
+      if (ext == L".ttf" || ext == L".otf") {
+        std::wstring faceName = ReadTtfFaceName(it->path());
+        if (faceName.empty()) faceName = it->path().stem().wstring();
+        if (std::find(seenFaces.begin(), seenFaces.end(), faceName) == seenFaces.end()) {
+          seenFaces.push_back(faceName);
+          result.push_back({ it->path().stem().wstring(), it->path().wstring(), faceName });
         }
-        inner.increment(entryEc);
       }
     }
-    outer.increment(outerEc);
+    it.increment(iterEc);
   }
   std::sort(result.begin(), result.end(), [](const FontEntry& a, const FontEntry& b) {
     return a.displayName < b.displayName;
@@ -187,8 +182,8 @@ inline CRTSettings BuildCrtSettings(const Config& cfg) {
 
 inline bool HasRepoMarkers(const std::filesystem::path& candidate) {
   std::error_code ec;
-  return std::filesystem::exists(candidate / "src" / "native" / "collect.ps1", ec) && !ec &&
-         std::filesystem::exists(candidate / "tools" / "vhs-gothic.ttf", ec) && !ec;
+  return std::filesystem::exists(candidate / "borders" / "CRT2.png", ec) && !ec &&
+         std::filesystem::is_directory(candidate / "themes", ec) && !ec;
 }
 
 inline AppPaths ResolveAppPaths() {
@@ -262,6 +257,9 @@ inline AppPaths ResolveAppPaths() {
   paths.fontFile = paths.rootDir / "tools" / "vhs-gothic.ttf";
   paths.fontsDir = paths.rootDir / "fonts";
   paths.fontList = ScanFontDirectory(paths.fontsDir);
+  if (paths.fontList.empty()) {
+    paths.fontList = ScanFontDirectory(paths.rootDir / "themes");
+  }
   if (paths.fontList.empty()) {
     paths.fontList.push_back({ L"Terminal", L"", L"Terminal" });
   }
@@ -352,7 +350,8 @@ inline bool SaveConfigToFile(const std::filesystem::path& configFile, const Conf
       // function re-emits itself so it does not duplicate on every save.
       if (bare[0] == ';' || bare[0] == '#' || bare[0] == '[') {
         if (bare.find("Monix runtime configuration") == std::string::npos &&
-            bare.find("Settings can be edited live") == std::string::npos) {
+            bare.find("Settings can be edited live") == std::string::npos &&
+            bare.find("Preserved keys (managed by other subsystems)") == std::string::npos) {
           preservedComments.push_back(bare);
         }
         continue;

@@ -180,6 +180,11 @@ StormResult StormProtector::evaluateRate(const StormEvent& event) {
 
 StormResult StormProtector::evaluateQueue(const StormEvent& event) {
   auto& cs = states_[event.collector];
+  auto now_ms = event.timestamp_ms;
+  if (now_ms - cs.last_decay_ms >= 1000) {
+    cs.queue_size /= 2;
+    cs.last_decay_ms = now_ms;
+  }
   if (cs.queue_size >= config_.queue_limit) {
     return {false, LossReason::QueueLimit, "queue full"};
   }

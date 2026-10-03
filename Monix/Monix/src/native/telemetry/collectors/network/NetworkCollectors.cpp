@@ -37,6 +37,7 @@ int IcmpPingGateway() {
   std::vector<BYTE> aaBuf(aaSize);
   auto* aa = reinterpret_cast<PIP_ADAPTER_ADDRESSES>(aaBuf.data());
   if (GetAdaptersAddresses(AF_INET, 0, nullptr, aa, &aaSize) != NO_ERROR) { IcmpCloseHandle(hIcmp); return -1; }
+  int rtt = -1;
   for (auto* a = aa; a; a = a->Next) {
     if (a->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
     for (auto* ga = a->FirstGatewayAddress; ga; ga = ga->Next) {
@@ -46,16 +47,16 @@ int IcmpPingGateway() {
       if (sa->sin_addr.S_un.S_addr == 0) continue;
       char replyBuf[512] {};
       DWORD result = IcmpSendEcho(hIcmp, sa->sin_addr.S_un.S_addr, nullptr, 0, nullptr, replyBuf, sizeof(replyBuf), 2000);
-      IcmpCloseHandle(hIcmp);
       if (result > 0) {
         auto* reply = reinterpret_cast<ICMP_ECHO_REPLY*>(replyBuf);
-        return static_cast<int>(reply->RoundTripTime);
+        rtt = static_cast<int>(reply->RoundTripTime);
+        break;
       }
-      return -1;
     }
+    if (rtt >= 0) break;
   }
   IcmpCloseHandle(hIcmp);
-  return -1;
+  return rtt;
 }
 
 int ProbeDnsResolution() {

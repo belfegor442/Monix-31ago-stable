@@ -245,6 +245,7 @@ struct UpdateState {
   std::wstring releaseNotes;
   std::wstring downloadUrl;
   std::wstring installStatus;
+  std::wstring checkError;
   int hoverButton = -1; // 0=OK, 1=Cancel
 };
 

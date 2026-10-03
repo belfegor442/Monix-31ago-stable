@@ -5,18 +5,22 @@
 using namespace monix;
 
 void MonixApp::HandleCoreMonitorKeyDown(HWND hwnd, WPARAM wParam) {
+  const int maxIndex = config_.themeMode == monix::ui::kWin98ThemeMode
+    ? 4
+    : monix::ui::CoreMonitorTheme::kMenuCount - 1;
+  state_.coreMonitorMenuIndex = (std::clamp)(state_.coreMonitorMenuIndex, 0, maxIndex);
   if (wParam >= '1' && wParam <= '9') {
-    state_.coreMonitorMenuIndex = static_cast<int>(wParam - '1');
+    state_.coreMonitorMenuIndex = (std::min)(static_cast<int>(wParam - '1'), maxIndex);
     InvalidateRect(hwnd, nullptr, FALSE);
     return;
   }
   if (wParam == VK_UP) {
-    state_.coreMonitorMenuIndex = (state_.coreMonitorMenuIndex + monix::ui::CoreMonitorTheme::kMenuCount - 1) % monix::ui::CoreMonitorTheme::kMenuCount;
+    state_.coreMonitorMenuIndex = (state_.coreMonitorMenuIndex + maxIndex) % (maxIndex + 1);
     InvalidateRect(hwnd, nullptr, FALSE);
     return;
   }
   if (wParam == VK_DOWN) {
-    state_.coreMonitorMenuIndex = (state_.coreMonitorMenuIndex + 1) % monix::ui::CoreMonitorTheme::kMenuCount;
+    state_.coreMonitorMenuIndex = (state_.coreMonitorMenuIndex + 1) % (maxIndex + 1);
     InvalidateRect(hwnd, nullptr, FALSE);
     return;
   }
@@ -27,8 +31,20 @@ void MonixApp::HandleCoreMonitorKeyDown(HWND hwnd, WPARAM wParam) {
     return;
   }
   if (wParam == VK_F5 && !(GetKeyState(VK_SHIFT) & 0x8000)) {
-    state_.logState.entries.clear();
-    state_.logState.counters = SessionCounters{};
+    if (logManager_) {
+      logManager_->Clear();
+      state_.logState.entries = logManager_->Entries();
+      state_.logState.counters = logManager_->Counters();
+      state_.logState.nextEventId = logManager_->NextEventId();
+      state_.logState.warnHistory = logManager_->WarnHistory();
+      state_.logState.errHistory = logManager_->ErrHistory();
+      state_.logState.critHistory = logManager_->CritHistory();
+      state_.logState.kernelHistory = logManager_->KernelHistory();
+      state_.logState.netHistory = logManager_->NetHistory();
+    } else {
+      state_.logState.entries.clear();
+      state_.logState.counters = SessionCounters{};
+    }
     state_.logState.scroll = 0;
     InvalidateRect(hwnd, nullptr, FALSE);
     return;

@@ -38,6 +38,21 @@ class LogManager {
     std::lock_guard<std::mutex> lock(mutex_);
     return {entries_.begin(), entries_.end()};
   }
+  std::size_t EntriesSize() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return entries_.size();
+  }
+  std::uint64_t FrontEventId() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return entries_.empty() ? 0 : entries_.front().eventId;
+  }
+  std::vector<LogEntry> EntriesFrom(std::size_t index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (index >= entries_.size()) {
+      return {};
+    }
+    return {entries_.begin() + static_cast<std::ptrdiff_t>(index), entries_.end()};
+  }
   SessionCounters Counters() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return counters_;
@@ -73,6 +88,8 @@ class LogManager {
   }
 
   void Clear();
+
+  void Seed(const std::vector<LogEntry>& entries);
 
   void SetMinLevel(LogLevel level) {
     std::lock_guard<std::mutex> lock(mutex_);

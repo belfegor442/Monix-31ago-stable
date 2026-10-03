@@ -28,6 +28,7 @@ struct PresetAstEntry {
     std::string key;
     std::string value;
     int line = 0;
+    std::filesystem::path baseDir;
 };
 
 struct PresetAst {
@@ -37,6 +38,7 @@ struct PresetAst {
     Diagnostics diagnostics;
 
     std::optional<std::string> get(std::string_view key) const;
+    const PresetAstEntry* getEntry(std::string_view key) const;
     std::vector<PresetAstEntry> findPrefix(std::string_view prefix) const;
 };
 

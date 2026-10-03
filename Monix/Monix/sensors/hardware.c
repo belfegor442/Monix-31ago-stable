@@ -95,223 +95,6 @@ uint64_t hw_get_uptime_ms(void)
 
 
 /* ============================================================
-   DISK IO
-   ============================================================ */
-
-DiskIoRate hw_read_disk_io(void)
-{
-    DiskIoRate rate;
-
-    memset(&rate, 0, sizeof(rate));
-
-
-    HANDLE snapshot =
-        CreateToolhelp32Snapshot(
-            TH32CS_SNAPPROCESS,
-            0
-        );
-
-
-    if (snapshot == INVALID_HANDLE_VALUE)
-        return rate;
-
-
-
-    PROCESSENTRY32W entry;
-
-    entry.dwSize = sizeof(entry);
-
-
-
-    uint64_t totalRead = 0;
-    uint64_t totalWrite = 0;
-
-
-
-    if (Process32FirstW(snapshot, &entry))
-    {
-        do
-        {
-            HANDLE process =
-                OpenProcess(
-                    PROCESS_QUERY_LIMITED_INFORMATION,
-                    FALSE,
-                    entry.th32ProcessID
-                );
-
-
-            if (process)
-            {
-                IO_COUNTERS io;
-
-
-                if (GetProcessIoCounters(process, &io))
-                {
-                    totalRead += io.ReadTransferCount;
-                    totalWrite += io.WriteTransferCount;
-                }
-
-
-                CloseHandle(process);
-            }
-
-
-        } while(Process32NextW(snapshot, &entry));
-    }
-
-
-    CloseHandle(snapshot);
-
-
-
-    rate.readBytesPerSec = totalRead;
-    rate.writeBytesPerSec = totalWrite;
-
-
-    return rate;
-}
-
-
-
-/* ============================================================
-   NETWORK
-   ============================================================ */
-
-NetStats hw_read_network(void)
-{
-    NetStats stats;
-
-    memset(&stats, 0, sizeof(stats));
-
-
-
-    ULONG size = 0;
-
-    GetIfTable(NULL, &size, FALSE);
-
-
-
-    if (size)
-    {
-        BYTE* buffer =
-            (BYTE*)HeapAlloc(
-                GetProcessHeap(),
-                HEAP_ZERO_MEMORY,
-                size
-            );
-
-
-        if (buffer)
-        {
-            MIB_IFTABLE* table =
-                (MIB_IFTABLE*)buffer;
-
-
-
-            if (GetIfTable(table, &size, FALSE) == NO_ERROR)
-            {
-                for (DWORD i = 0;
-                     i < table->dwNumEntries;
-                     i++)
-                {
-                    MIB_IFROW* row =
-                        &table->table[i];
-
-
-                    if (row->dwOperStatus ==
-                        IF_OPER_STATUS_OPERATIONAL)
-                    {
-                        stats.inBytesPerSec +=
-                            row->dwInOctets;
-
-                        stats.outBytesPerSec +=
-                            row->dwOutOctets;
-                    }
-                }
-            }
-
-
-            HeapFree(
-                GetProcessHeap(),
-                0,
-                buffer
-            );
-        }
-    }
-
-
-
-
-    DWORD tcpSize = 0;
-
-
-    GetExtendedTcpTable(
-        NULL,
-        &tcpSize,
-        FALSE,
-        AF_INET,
-        TCP_TABLE_OWNER_PID_ALL,
-        0
-    );
-
-
-    if (tcpSize)
-    {
-        BYTE* buffer =
-            (BYTE*)HeapAlloc(
-                GetProcessHeap(),
-                HEAP_ZERO_MEMORY,
-                tcpSize
-            );
-
-
-        if (buffer)
-        {
-            MIB_TCPTABLE_OWNER_PID* table =
-                (MIB_TCPTABLE_OWNER_PID*)buffer;
-
-
-            if (GetExtendedTcpTable(
-                table,
-                &tcpSize,
-                FALSE,
-                AF_INET,
-                TCP_TABLE_OWNER_PID_ALL,
-                0
-            ) == NO_ERROR)
-            {
-                for (DWORD i = 0;
-                     i < table->dwNumEntries;
-                     i++)
-                {
-                    DWORD state =
-                        table->table[i].dwState;
-
-
-                    if (state == MIB_TCP_STATE_ESTAB)
-                        stats.inboundConnections++;
-
-                    else if (state == MIB_TCP_STATE_LISTEN)
-                        stats.outboundConnections++;
-                }
-            }
-
-
-            HeapFree(
-                GetProcessHeap(),
-                0,
-                buffer
-            );
-        }
-    }
-
-
-    return stats;
-}
-
-
-
-/* ============================================================
    CPU META
    ============================================================ */
 
@@ -558,10 +341,19 @@ void hw_read_storage_info(StorageInfo* out)
     ULARGE_INTEGER totalBytes;
     ULARGE_INTEGER available;
 
+    wchar_t sysDriveRoot[4] = { L'C', L':', L'\\', L'\0' };
+    wchar_t winDir[MAX_PATH];
+
+    if (GetWindowsDirectoryW(winDir, MAX_PATH) > 0 && winDir[0] != L'\0' && winDir[1] == L':')
+    {
+        sysDriveRoot[0] = winDir[0];
+        sysDriveRoot[1] = winDir[1];
+    }
+
 
 
     if (GetDiskFreeSpaceExW(
-        L"C:\\",
+        sysDriveRoot,
         &available,
         &totalBytes,
         &freeBytes

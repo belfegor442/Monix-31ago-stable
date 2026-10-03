@@ -37,7 +37,6 @@ public:
     NormalizeThermal(snap);
     NormalizePower(snap);
     NormalizeTime(snap);
-    NormalizeIops(snap);
   }
 
   const std::vector<NormalizeEvent>& Events() const { return events_; }
@@ -147,7 +146,11 @@ private:
 
   void NormalizePower(Snapshot& s) {
     if (s.batteryLifePercent < -1) s.batteryLifePercent = -1;
-    if (s.batteryLifePercent > 100) s.batteryLifePercent = 100;
+    if (s.batteryLifePercent == 0xFF) {
+      s.batteryLifePercent = -1;
+    } else if (s.batteryLifePercent > 100) {
+      s.batteryLifePercent = 100;
+    }
     if (s.batteryChargePercent < -1) s.batteryChargePercent = -1;
     if (s.batteryChargePercent > 100) s.batteryChargePercent = 100;
     if (s.batteryWearLevel < -1) s.batteryWearLevel = -1;
@@ -161,15 +164,6 @@ private:
       Emit("uptimeMs", NormalizeResult::Converted,
         static_cast<double>(s.uptimeSeconds), static_cast<double>(s.uptimeMs), "secondsToMs");
     }
-  }
-
-  void NormalizeIops(Snapshot& s) {
-    if (s.diskReadIops < 0) s.diskReadIops = 0;
-    if (s.diskWriteIops < 0) s.diskWriteIops = 0;
-    if (s.diskReadBytesPerSec < 0) s.diskReadBytesPerSec = 0;
-    if (s.diskWriteBytesPerSec < 0) s.diskWriteBytesPerSec = 0;
-    if (s.netUpBytesPerSec < 0) s.netUpBytesPerSec = 0;
-    if (s.netDownBytesPerSec < 0) s.netDownBytesPerSec = 0;
   }
 
   std::vector<NormalizeEvent> events_;

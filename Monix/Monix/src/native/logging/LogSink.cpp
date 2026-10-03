@@ -166,13 +166,29 @@ void MonixApp::PushLog(
   std::wstring metadata,
   monix::EventType eventType
 ) {
+  {
+    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+    if (logManager_->EntriesSize() == 0 && !state_.logState.entries.empty()) {
+      logManager_->Seed(state_.logState.entries);
+    }
+  }
+
   const bool isNewEntry = logManager_->Push(std::move(domain), std::move(severity), std::move(message),
                      color, std::move(module), std::move(service), std::move(metadata),
                      eventType);
 
   {
     std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    state_.logState.entries = logManager_->Entries();
+    const std::size_t managerSize = logManager_->EntriesSize();
+    const std::size_t mirrorSize = state_.logState.entries.size();
+    const bool frontMatches = managerSize > 0 && mirrorSize > 0 &&
+      logManager_->FrontEventId() == state_.logState.entries.front().eventId;
+    if (mirrorSize == 0 || managerSize < mirrorSize || !frontMatches) {
+      state_.logState.entries = logManager_->Entries();
+    } else if (managerSize > mirrorSize) {
+      const std::vector<LogEntry> tail = logManager_->EntriesFrom(mirrorSize);
+      state_.logState.entries.insert(state_.logState.entries.end(), tail.begin(), tail.end());
+    }
     state_.logState.counters = logManager_->Counters();
     state_.logState.nextEventId = logManager_->NextEventId();
     state_.logState.warnHistory = logManager_->WarnHistory();
@@ -186,7 +202,7 @@ void MonixApp::PushLog(
 
   const auto& logEntries = state_.logState.entries;
   if (!logEntries.empty()) {
-    const auto& entry = logEntries.front();
+    const auto& entry = logEntries.back();
     std::unique_lock<std::shared_mutex> cfgLock(configMutex_);
     if (config_.logPlainEnabled) {
       std::wstring plain = entry.fullTimestamp +

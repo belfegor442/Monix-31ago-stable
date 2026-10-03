@@ -518,7 +518,8 @@ Snapshot MonixApp::PollNativeSnapshot() {
   }
 
   const bool schedulerOk = snapshot.schedulerSampleValid;
-  if (nativeBaselineReady_ && elapsedSeconds > 0.0 && schedulerOk) {
+  static bool s_schedulerBaselineValid = true;
+  if (nativeBaselineReady_ && s_schedulerBaselineValid && elapsedSeconds > 0.0 && schedulerOk) {
     const uint64_t csDelta = snapshot.totalContextSwitches >= baseline_.totalContextSwitches ?
       snapshot.totalContextSwitches - baseline_.totalContextSwitches : 0;
     const double csRate = static_cast<double>(csDelta) / elapsedSeconds;
@@ -568,6 +569,13 @@ Snapshot MonixApp::PollNativeSnapshot() {
     baseline_.totalInterruptCount = snapshot.totalInterruptCount;
     baseline_.totalDpcCount = snapshot.totalDpcCount;
     baseline_.totalIsrCount = snapshot.totalIsrCount;
+    s_schedulerBaselineValid = true;
+  } else {
+    baseline_.totalContextSwitches = 0;
+    baseline_.totalInterruptCount = 0;
+    baseline_.totalDpcCount = 0;
+    baseline_.totalIsrCount = 0;
+    s_schedulerBaselineValid = false;
   }
   snapshot.uptimeSeconds = hw_get_uptime_ms() / 1000ull;
   snapshot.uptimeMs = GetTickCount64();

@@ -12,7 +12,7 @@
         tabIndex = i;
         return true;
       }
-      tabX += tabW + 4;
+      tabX += tabW;
     }
     return false;
   }
@@ -45,14 +45,13 @@
     const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
     const int contentY = 96;
     const int tableY = contentY + 42;
-    const int headerH = 20;
     const int rowH = 16;
     const int tableX1 = 16;
     const int tableW = 1480;
-    const int tableH = 810;
     if (dx < tableX1 || dx > tableX1 + tableW) return {};
-    if (dy < tableY + headerH || dy > tableY + headerH + tableH - 24 - headerH) return {};
-    int row = static_cast<int>((dy - tableY - headerH) / rowH);
+    const int rowOrigin = tableY + 22;
+    if (dy < rowOrigin || dy > rowOrigin + 49 * rowH) return {};
+    int row = static_cast<int>((dy - rowOrigin) / rowH);
     if (row < 0 || row >= 49) return {};
     return { true, row };
   }
@@ -79,9 +78,9 @@
     if (!PtInRect(&c.rect, point)) return 0;
     const float dx = static_cast<float>(point.x - c.rect.left) / c.scale;
     const float dy = static_cast<float>(point.y - c.rect.top) / c.scale;
-    if (dx >= 740 && dx <= 754) {
-      if (dy >= 112 && dy <= 124) return 1;
-      if (dy >= 958 && dy <= 970) return -1;
+    if (dx >= 742 && dx <= 752) {
+      if (dy >= 175 && dy <= 185) return 1;
+      if (dy >= 951 && dy <= 961) return -1;
     }
     return 0;
   }

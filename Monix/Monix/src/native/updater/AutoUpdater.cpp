@@ -100,13 +100,6 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
     return false;
   }
 
-  if (flags & WINHTTP_FLAG_SECURE) {
-    DWORD secFlags = SECURITY_FLAG_IGNORE_UNKNOWN_CA |
-                     SECURITY_FLAG_IGNORE_CERT_CN_INVALID |
-                     SECURITY_FLAG_IGNORE_CERT_DATE_INVALID;
-    WinHttpSetOption(hRequest, WINHTTP_OPTION_SECURITY_FLAGS, &secFlags, sizeof(secFlags));
-  }
-
   BOOL sent = WinHttpSendRequest(
     hRequest,
     WINHTTP_NO_ADDITIONAL_HEADERS, 0,
@@ -142,19 +135,23 @@ bool AutoUpdater::HttpsGet(const std::wstring& url, std::string& responseBody) {
   }
 
   responseBody.clear();
+  bool ok = true;
   DWORD bytesAvailable = 0;
   while (WinHttpQueryDataAvailable(hRequest, &bytesAvailable) && bytesAvailable > 0) {
     std::vector<char> buffer(bytesAvailable + 1, 0);
     DWORD bytesRead = 0;
     if (WinHttpReadData(hRequest, buffer.data(), bytesAvailable, &bytesRead)) {
       responseBody.append(buffer.data(), bytesRead);
+    } else {
+      ok = false;
+      break;
     }
     bytesAvailable = 0;
   }
 
   WinHttpCloseHandle(hRequest);
   WinHttpCloseHandle(hConnect);
-  return !responseBody.empty();
+  return ok && !responseBody.empty();
 }
 
 bool AutoUpdater::ParseJsonString(const std::string& json, const std::string& key, std::string& value) {
@@ -269,12 +266,18 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
                            : serverUrl_ + L"/api/v1/update/version?package=monix";
 
     std::string response;
-    if (!versionUrl.empty() && HttpsGet(versionUrl, response)) {
+    if (versionUrl.empty()) {
+      info.error = L"update service not configured";
+    } else if (!HttpsGet(versionUrl, response)) {
+      info.error = L"request failed";
+    } else {
       std::string version, notes, downloadPath;
-
-      if (ParseJsonString(response, "version", version) && !version.empty()) {
+      const bool parsedVersion = ParseJsonString(response, "version", version) && !version.empty();
+      if (parsedVersion) {
         info.tagName = monix::Utf8ToWide(version);
         info.latestVersion = info.tagName;
+      } else {
+        info.error = L"invalid response";
       }
 
       if (ParseJsonString(response, "release_notes", notes)) {
@@ -285,6 +288,7 @@ void AutoUpdater::CheckForUpdateAsync(Callback callback) {
         info.exeDownloadUrl = serverUrl_ + monix::Utf8ToWide(downloadPath);
       }
 
+      info.checked = parsedVersion;
       if (!info.tagName.empty()) {
         info.available = CompareVersions(info.tagName, info.currentVersion);
       }
@@ -307,14 +311,22 @@ bool AutoUpdater::CheckForUpdateSync(UpdateInfo& info) {
   info.htmlUrl = versionUrl;
 
   std::string response;
-  if (versionUrl.empty() || !HttpsGet(versionUrl, response)) {
+  if (versionUrl.empty()) {
+    info.error = L"update service not configured";
+    return false;
+  }
+  if (!HttpsGet(versionUrl, response)) {
+    info.error = L"request failed";
     return false;
   }
 
   std::string version, notes, downloadPath;
-  if (ParseJsonString(response, "version", version) && !version.empty()) {
+  const bool parsedVersion = ParseJsonString(response, "version", version) && !version.empty();
+  if (parsedVersion) {
     info.tagName = monix::Utf8ToWide(version);
     info.latestVersion = info.tagName;
+  } else {
+    info.error = L"invalid response";
   }
   if (ParseJsonString(response, "release_notes", notes)) {
     info.body = monix::Utf8ToWide(notes);
@@ -323,6 +335,7 @@ bool AutoUpdater::CheckForUpdateSync(UpdateInfo& info) {
     info.exeDownloadUrl = serverUrl_ + monix::Utf8ToWide(downloadPath);
   }
 
+  info.checked = parsedVersion;
   if (!info.tagName.empty()) {
     info.available = CompareVersions(info.tagName, info.currentVersion);
   }
@@ -547,17 +560,19 @@ bool AutoUpdater::PerformApply(const std::wstring& downloadUrl, std::wstring& er
     }
   }
 
-  HINSTANCE launched = ShellExecuteW(nullptr, L"open", batPath.c_str(), nullptr, nullptr, SW_HIDE);
-  if (reinterpret_cast<INT_PTR>(launched) <= 32) {
-    error = L"cannot start update script";
-    return false;
-  }
-
   ec.clear();
   const std::filesystem::path bakPath = exePath.wstring() + L".bak";
   std::filesystem::rename(exePath, bakPath, ec);
   if (ec) {
     error = L"cannot replace running executable: " + monix::Utf8ToWide(ec.message());
+    return false;
+  }
+
+  HINSTANCE launched = ShellExecuteW(nullptr, L"open", batPath.c_str(), nullptr, nullptr, SW_HIDE);
+  if (reinterpret_cast<INT_PTR>(launched) <= 32) {
+    std::error_code restoreEc;
+    std::filesystem::rename(bakPath, exePath, restoreEc);
+    error = L"cannot start update script";
     return false;
   }
   return true;

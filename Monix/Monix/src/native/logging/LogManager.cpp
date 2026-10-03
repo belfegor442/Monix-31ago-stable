@@ -6,12 +6,11 @@
 namespace monix {
 
 static std::uint64_t MonotonicNs() {
-  static std::atomic<LARGE_INTEGER> freq = {};
-  LARGE_INTEGER expected{};
-  if (freq.compare_exchange_strong(expected, {})) {
-    QueryPerformanceFrequency(&expected);
-    freq.store(expected);
-  }
+  static const std::atomic<LARGE_INTEGER> freq{ [] {
+    LARGE_INTEGER f{};
+    QueryPerformanceFrequency(&f);
+    return f;
+  }() };
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
   return static_cast<std::uint64_t>(now.QuadPart) * 1000000000ULL /
@@ -53,9 +52,10 @@ bool LogManager::Push(std::wstring domain,
     }
 
     if (config_.deduplicate && domain != L"SCRAM" && !entries_.empty()) {
-      const int scanLimit = (std::min)(static_cast<int>(entries_.size()), 100);
+      const int total = static_cast<int>(entries_.size());
+      const int scanLimit = (std::min)(total, 100);
       for (int i = 0; i < scanLimit; ++i) {
-        auto& existing = entries_[i];
+        auto& existing = entries_[total - 1 - i];
         if (existing.domain == domain &&
             existing.severity == normalizedSeverity &&
             existing.message == message &&
@@ -127,13 +127,41 @@ void LogManager::Clear() {
   netHistory_.clear();
 }
 
-void LogManager::UpdateCounters(LogLevel level, ColorRole /*color*/) {
+void LogManager::Seed(const std::vector<LogEntry>& entries) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (const LogEntry& source : entries) {
+    LogEntry entry = source;
+    if (entry.eventId >= nextEventId_) {
+      nextEventId_ = entry.eventId + 1;
+    }
+    if (entry.sequenceId >= nextSequenceId_) {
+      nextSequenceId_ = entry.sequenceId + 1;
+    }
+    UpdateCounters(entry.level, entry.color);
+    UpdateHistory(entry.level, entry.color);
+    entries_.push_back(std::move(entry));
+    while (static_cast<int>(entries_.size()) > config_.bufferSize) {
+      entries_.pop_front();
+    }
+  }
+}
+
+void LogManager::UpdateCounters(LogLevel level, ColorRole color) {
   switch (level) {
     case LogLevel::Debug: ++counters_.debug; break;
     case LogLevel::Info: ++counters_.info; break;
     case LogLevel::Warn: ++counters_.warnings; break;
     case LogLevel::Error: ++counters_.errors; break;
     case LogLevel::Critical: ++counters_.critical; break;
+  }
+  if (color == ColorRole::Network) {
+    ++counters_.network;
+  } else if (color == ColorRole::Kernel) {
+    ++counters_.kernel;
+  } else if (color == ColorRole::UserInput) {
+    ++counters_.userInput;
+  } else if (color == ColorRole::Storage) {
+    ++counters_.storage;
   }
 }
 

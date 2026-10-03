@@ -154,7 +154,8 @@ void PowerBatteryRule::Evaluate(const Snapshot& current,
   }
 
   // 12. Suspended power state
-  if (current.sleepStateActive == 1 && prev.sleepStateActive == 0) {
+  if (current.sleepStateActive >= 0 && prev.sleepStateActive >= 0 &&
+      current.sleepStateActive == 1 && prev.sleepStateActive == 0) {
     findings.push_back({
       L"Suspended power state.",
       L"System has entered a suspended state.",
@@ -164,7 +165,8 @@ void PowerBatteryRule::Evaluate(const Snapshot& current,
   }
 
   // 13. Modern standby entry
-  if (current.modernStandbyActive == 1 && prev.modernStandbyActive != 1) {
+  if (current.modernStandbyActive >= 0 && prev.modernStandbyActive >= 0 &&
+      current.modernStandbyActive == 1 && prev.modernStandbyActive != 1) {
     findings.push_back({
       L"Modern standby entry.",
       L"System has entered Modern Standby (S0 Low Power Idle).",
@@ -174,7 +176,8 @@ void PowerBatteryRule::Evaluate(const Snapshot& current,
   }
 
   // 14. Modern standby exit
-  if (current.modernStandbyActive == 0 && prev.modernStandbyActive == 1) {
+  if (current.modernStandbyActive >= 0 && prev.modernStandbyActive >= 0 &&
+      current.modernStandbyActive == 0 && prev.modernStandbyActive == 1) {
     findings.push_back({
       L"Modern standby exit.",
       L"System has exited Modern Standby.",
@@ -186,7 +189,8 @@ void PowerBatteryRule::Evaluate(const Snapshot& current,
   // 15. Sleep state entry (removed: duplicate of rule 12)
 
   // 16. Sleep state exit
-  if (current.sleepStateActive == 0 && prev.sleepStateActive == 1) {
+  if (current.sleepStateActive >= 0 && prev.sleepStateActive >= 0 &&
+      current.sleepStateActive == 0 && prev.sleepStateActive == 1) {
     findings.push_back({
       L"Sleep state exit.",
       L"System has exited sleep state.",
@@ -196,7 +200,8 @@ void PowerBatteryRule::Evaluate(const Snapshot& current,
   }
 
   // 17. Hibernate entry
-  if (current.hibernateActive == 1 && prev.hibernateActive == 0) {
+  if (current.hibernateActive >= 0 && prev.hibernateActive >= 0 &&
+      current.hibernateActive == 1 && prev.hibernateActive == 0) {
     findings.push_back({
       L"Hibernate entry.",
       L"System is entering hibernation.",
@@ -206,7 +211,8 @@ void PowerBatteryRule::Evaluate(const Snapshot& current,
   }
 
   // 18. Hibernate exit
-  if (current.hibernateActive == 0 && prev.hibernateActive == 1) {
+  if (current.hibernateActive >= 0 && prev.hibernateActive >= 0 &&
+      current.hibernateActive == 0 && prev.hibernateActive == 1) {
     findings.push_back({
       L"Hibernate exit.",
       L"System has exited hibernation.",

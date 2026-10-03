@@ -16,7 +16,7 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   const Snapshot& prev = *previous;
 
   // 1. Embedded controller event
-  if (current.ecEvents > prev.ecEvents) {
+  if (current.ecEvents >= 0 && prev.ecEvents >= 0 && current.ecEvents > prev.ecEvents) {
     findings.push_back({
       L"Embedded controller event detected.",
       L"Embedded controller event count increased, indicating low-level hardware event.",
@@ -118,7 +118,7 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   }
 
   // 10. PCIe bus error
-  if (current.pcieErrors > prev.pcieErrors) {
+  if (current.pcieErrors >= 0 && prev.pcieErrors >= 0 && current.pcieErrors > prev.pcieErrors) {
     findings.push_back({
       L"PCIe bus error detected.",
       L"PCIe bus error count increased, indicating link instability.",
@@ -128,7 +128,7 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   }
 
   // 11. USB controller reset
-  if (current.usbResets > prev.usbResets) {
+  if (current.usbResets >= 0 && prev.usbResets >= 0 && current.usbResets > prev.usbResets) {
     findings.push_back({
       L"USB controller reset detected.",
       L"USB controller has been reset, indicating USB device or controller instability.",
@@ -138,7 +138,7 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   }
 
   // 12. SATA controller reset
-  if (current.sataResets > prev.sataResets) {
+  if (current.sataResets >= 0 && prev.sataResets >= 0 && current.sataResets > prev.sataResets) {
     findings.push_back({
       L"SATA controller reset detected.",
       L"SATA controller has been reset, indicating storage link instability.",
@@ -148,7 +148,8 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   }
 
   // 13. Thunderbolt controller event
-  if (current.thunderboltEvents > prev.thunderboltEvents) {
+  if (current.thunderboltEvents >= 0 && prev.thunderboltEvents >= 0 &&
+      current.thunderboltEvents > prev.thunderboltEvents) {
     findings.push_back({
       L"Thunderbolt controller event.",
       L"Thunderbolt controller event detected, indicating dock or device connectivity change.",
@@ -194,7 +195,9 @@ void HardwareSensorsRule::Evaluate(const Snapshot& current,
   }
 
   // 17. CMOS battery low
-  if (current.cmosBatteryOk == 0 && prev.cmosBatteryOk == 1) {
+  if ((current.cmosBatteryOk == 0 || current.cmosBatteryOk == 1) &&
+      (prev.cmosBatteryOk == 0 || prev.cmosBatteryOk == 1) &&
+      current.cmosBatteryOk == 0 && prev.cmosBatteryOk == 1) {
     findings.push_back({
       L"CMOS battery low.",
       L"CMOS battery voltage is low, settings may be lost on power cycle.",

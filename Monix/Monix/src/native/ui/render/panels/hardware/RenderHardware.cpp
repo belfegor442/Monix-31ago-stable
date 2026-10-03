@@ -68,5 +68,5 @@ void MonixApp::DrawHardwareView(HDC dc, const RECT& clientRect) {
 
   DrawTextLine(dc, botRight.left + 20, botRight.top + 56, botRight.right - botRight.left - 40, L"Upload: " + FormatRate(state_.snapshot.netUpBytesPerSec), ColorRole::Network, bodyFont_);
   DrawTextLine(dc, botRight.left + 20, botRight.top + 96, botRight.right - botRight.left - 40, L"Download: " + FormatRate(state_.snapshot.netDownBytesPerSec), ColorRole::Network, bodyFont_);
-  DrawTextLine(dc, botRight.left + 20, botRight.top + 136, botRight.right - botRight.left - 40, L"Inbound: " + std::to_wstring(state_.snapshot.inboundConnections) + L"  |  Outbound: " + std::to_wstring(state_.snapshot.outboundConnections), ColorRole::Dim, bodyFont_);
+  DrawTextLine(dc, botRight.left + 20, botRight.top + 136, botRight.right - botRight.left - 40, L"Established: " + std::to_wstring(state_.snapshot.outboundConnections) + L"  |  Listening: " + std::to_wstring(state_.snapshot.inboundConnections), ColorRole::Dim, bodyFont_);
 }

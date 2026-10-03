@@ -539,12 +539,6 @@ void hw_read_battery_info(
 );
 
 
-DiskIoRate hw_read_disk_io(void);
-
-
-NetStats hw_read_network(void);
-
-
 uint64_t hw_get_uptime_ms(void);
 
 

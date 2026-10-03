@@ -70,12 +70,16 @@ class WebSocketServer {
       closesocket(listenFd_);
       listenFd_ = INVALID_SOCKET;
     }
+    if (acceptThread_.joinable()) acceptThread_.join();
     {
       std::lock_guard lock(clientsMutex_);
       for (auto& c : clients_) closesocket(c.fd);
       clients_.clear();
     }
-    if (acceptThread_.joinable()) acceptThread_.join();
+    for (auto& t : workerThreads_) {
+      if (t.joinable()) t.join();
+    }
+    workerThreads_.clear();
   }
 
   void Broadcast(const std::string& json) {
@@ -155,7 +159,7 @@ class WebSocketServer {
         clients_.push_back({clientFd, {}});
       }
 
-      std::thread(&WebSocketServer::ReadLoop, this, clientFd).detach();
+      workerThreads_.emplace_back(&WebSocketServer::ReadLoop, this, clientFd);
     }
   }
 
@@ -248,11 +252,14 @@ class WebSocketServer {
       }
     }
 
-    closesocket(fd);
-    std::lock_guard lock(clientsMutex_);
-    for (auto it = clients_.begin(); it != clients_.end(); ++it) {
-      if (it->fd == fd) { clients_.erase(it); break; }
+    bool owned = false;
+    if (running_.load()) {
+      std::lock_guard lock(clientsMutex_);
+      for (auto it = clients_.begin(); it != clients_.end(); ++it) {
+        if (it->fd == fd) { clients_.erase(it); owned = true; break; }
+      }
     }
+    if (owned) closesocket(fd);
   }
 
   static std::string ComputeAcceptKey(const std::string& key) {
@@ -359,6 +366,7 @@ class WebSocketServer {
   std::thread acceptThread_;
   mutable std::mutex clientsMutex_;
   std::vector<Client> clients_;
+  std::vector<std::thread> workerThreads_;
   MessageHandler onMessage_;
 };
 

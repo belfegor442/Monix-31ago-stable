@@ -97,7 +97,7 @@ static bool test_storm_100k() {
   StormProtector protector(cfg);
 
   for (int i = 0; i < 100000; i++) {
-    StormEvent e{"E" + std::to_string(i), "net", "connection", StormPriority::Normal, 1000 + i, 0};
+    StormEvent e{"E" + std::to_string(i), "net", "connection", StormPriority::Normal, 1000 + i / 10, 0};
     protector.ingest(e);
   }
 

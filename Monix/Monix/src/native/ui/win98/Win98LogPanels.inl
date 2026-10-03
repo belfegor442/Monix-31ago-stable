@@ -52,13 +52,14 @@
       { L"ERROR", kWin98Red, errorCount },
       { L"CRIT", RGB(200, 0, 0), critCount }
     };
+    static constexpr int kFilterMap[] = { 0, -1, 1, 4, 3 };
     int fbX = 20;
     for (int fi = 0; fi < 5; ++fi) {
       wchar_t buf[32];
       swprintf_s(buf, L"%ls (%d)", filters[fi].label, filters[fi].count);
       int bw = MeasureTextWidth(dc, buf, static_cast<int>(wcslen(buf)), c.fonts->smallFont) + 14;
       RECT fbtn = R(c, fbX, filterY + 2, bw, 16);
-      const bool isActive = (fi == ctx.activeFilter);
+      const bool isActive = (ctx.activeFilter == kFilterMap[fi]);
       Fill(dc, fbtn, isActive ? kWin98Highlight : kWin98White);
       Win98Bevel(dc, fbtn, !isActive);
       Text(dc, fbtn, buf, c.fonts->smallFont, isActive ? kWin98HighlightText : filters[fi].color,
@@ -127,9 +128,12 @@
     const int lineH = 17;
     const int maxX = 16 + width - 56;
     if (ctx.logs && !ctx.logs->empty()) {
-      int maxLines = scrollH / (lineH + 1);
-      int start = (std::max)(0, static_cast<int>(ctx.logs->size()) - maxLines);
-      for (int i = start; i < static_cast<int>(ctx.logs->size()); ++i) {
+      const int maxLines = scrollH / (lineH + 1);
+      const int total = static_cast<int>(ctx.logs->size());
+      const int scroll = std::clamp(ctx.logScroll, 0, (std::max)(0, total - maxLines));
+      const int end = total - scroll;
+      const int start = (std::max)(0, end - maxLines);
+      for (int i = start; i < end; ++i) {
         const auto& e = (*ctx.logs)[i];
         DrawConsoleLine(dc, c, 20, ly, maxX - 20, lineH, e.time, e.severity, e.message, c.fonts->logFont);
         ly += lineH + 1;

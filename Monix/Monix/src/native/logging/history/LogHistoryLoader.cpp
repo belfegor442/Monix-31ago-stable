@@ -85,8 +85,10 @@ void MonixApp::LoadRecentLogHistory() {
   };
 
   std::uint64_t highestEventId = 0;
-  for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
-    const std::wstring raw = Utf8ToWide(*it);
+  std::vector<LogEntry> history;
+  history.reserve(lines.size());
+  for (const std::string& rawLine : lines) {
+    const std::wstring raw = Utf8ToWide(rawLine);
     const std::size_t firstSpace = raw.find(L' ');
     if (firstSpace == std::wstring::npos) {
       continue;
@@ -141,8 +143,12 @@ void MonixApp::LoadRecentLogHistory() {
     entry.severity = LogLevelText(entry.level);
     entry.color = resolveColor(entry.domain, entry.level);
     highestEventId = std::max(highestEventId, entry.eventId);
-    state_.logState.entries.push_back(std::move(entry));
+    history.push_back(std::move(entry));
   }
 
+  state_.logState.entries.insert(state_.logState.entries.end(), history.begin(), history.end());
   state_.logState.nextEventId = std::max(state_.logState.nextEventId, highestEventId + 1);
+  if (logManager_ && !history.empty()) {
+    logManager_->Seed(history);
+  }
 }

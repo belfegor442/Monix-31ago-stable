@@ -99,8 +99,12 @@ void MonixApp::TelemetryLoop() {
         ConsumeSnapshot(std::move(snapshot));
       } catch (const std::exception& ex) {
         internal::LogSehToCrashLog("ConsumeSnapshot", 0, ex.what());
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+        state_.hasPreviousSnapshot = false;
       } catch (...) {
         internal::LogSehToCrashLog("ConsumeSnapshot", 0, "UNKNOWN");
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+        state_.hasPreviousSnapshot = false;
       }
 
       HWND curHwnd = hwnd_.load();
@@ -120,11 +124,11 @@ void MonixApp::TelemetryLoop() {
       }
       std::uint64_t scaledDelay = baseDelay;
       if (risk >= 70.0) {
-        scaledDelay = baseDelay * 5ull;
+        scaledDelay = baseDelay / 5ull;
       } else if (risk >= 50.0) {
-        scaledDelay = baseDelay * 3ull;
+        scaledDelay = baseDelay / 3ull;
       } else if (risk >= 30.0) {
-        scaledDelay = baseDelay * 2ull;
+        scaledDelay = baseDelay / 2ull;
       }
       delay = static_cast<UINT>(std::clamp<std::uint64_t>(scaledDelay, 75ull, 5000ull));
     }

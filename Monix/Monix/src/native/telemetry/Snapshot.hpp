@@ -297,10 +297,10 @@ struct Snapshot {
   double voltage33V = 0.0;
   double voltageVcore = 0.0;
   double voltageVram = 0.0;
-  int tpmPresent = 0;
-  int tpmReady = 0;
-  int tpmVersion = 0;
-  int cmosBatteryOk = 1;
+  int tpmPresent = -1;
+  int tpmReady = -1;
+  int tpmVersion = -1;
+  int cmosBatteryOk = -1;
   int sensorPollFailures = 0;
   int pcieErrors = 0;
   int usbResets = 0;

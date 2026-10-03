@@ -136,8 +136,12 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     anomalyDetector_.RecordBaseline(L"processes.count",
       static_cast<double>(sysSnap.processes.count));
 
-    if (lastAnomalyNs_.size() > 256) {
-      lastAnomalyNs_.clear();
+    while (lastAnomalyNs_.size() > 256) {
+      auto oldest = lastAnomalyNs_.begin();
+      for (auto it = lastAnomalyNs_.begin(); it != lastAnomalyNs_.end(); ++it) {
+        if (it->second < oldest->second) oldest = it;
+      }
+      lastAnomalyNs_.erase(oldest);
     }
     for (const auto& anomaly : anomalyDetector_.Detect(sysSnap, monotonicNs)) {
       std::wstring dedupeKey = anomaly.metricName + L"|" + anomaly.anomalyType;
@@ -406,9 +410,9 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
     }
 
     // Resource spike: window-over-window comparison
-    if (state_.hasPreviousSnapshot) {
-      const double prevCpu = previous.cpuPct;
-      const double cpuDelta = avgCpu - prevCpu;
+    static double lastWindowAvgCpu = -1.0;
+    if (lastWindowAvgCpu >= 0.0) {
+      const double cpuDelta = avgCpu - lastWindowAvgCpu;
       const int procDelta = snapshot.processCount - avgProc;
       if (cpuDelta > 20.0 || procDelta > 20) {
         state_.ueoCorrelator.AddSignal({L"cpu_spike", L"delta=" + std::to_wstring(static_cast<int>(cpuDelta)), avgCpu, monotonicNs});
@@ -421,6 +425,7 @@ void MonixApp::ConsumeSnapshot(Snapshot snapshot) {
           L"resource", L"spike", corrMeta + L"event=resource_spike");
       }
     }
+    lastWindowAvgCpu = avgCpu;
 
     // Network: only if high throughput sustained in window
     if (avgNetDown > 10485760.0) {

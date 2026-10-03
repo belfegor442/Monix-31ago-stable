@@ -220,7 +220,7 @@ private:
   bool HandleUpdateDialogClick(HWND hwnd, const RECT& clientRect, POINT wndPt);
   bool HandleUpdateDialogKey(HWND hwnd, WPARAM wParam);
   void HandleUpdateRequestMessage(HWND hwnd);
-  void HandleCoreMonitorClick(HWND hwnd, const RECT& clientRect, POINT wndPt, POINT point);
+  void HandleCoreMonitorClick(HWND hwnd, const RECT& clientRect, POINT wndPt);
   bool HandleDevShellChar(HWND hwnd, WPARAM wParam);
   bool HandleDevShellKey(HWND hwnd, WPARAM wParam, bool ctrlHeld, bool shiftHeld, bool altHeld);
   bool HandleDevHotkeys(HWND hwnd, WPARAM wParam, bool ctrlHeld, bool shiftHeld);

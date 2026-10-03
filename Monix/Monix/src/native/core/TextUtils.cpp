@@ -113,7 +113,15 @@ std::wstring EscapeJson(std::wstring value) {
       case L'\r': escaped += L"\\r"; break;
       case L'\n': escaped += L"\\n"; break;
       case L'\t': escaped += L"\\t"; break;
-      default: escaped.push_back(ch); break;
+      default:
+        if (ch < 0x20) {
+          wchar_t buf[8];
+          swprintf_s(buf, L"\\u%04x", static_cast<unsigned>(ch));
+          escaped += buf;
+        } else {
+          escaped.push_back(ch);
+        }
+        break;
     }
   }
   return escaped;

@@ -213,13 +213,13 @@ private:
   }
 
   void ValidateScheduler(const Snapshot& s, const Snapshot* prev) {
-    if (s.processorQueueLength < 0) {
+    if (s.processorQueueLength < 0 && s.processorQueueLength != -1) {
       Issue("processorQueueLength", ValidationLevel::Invalid, "negative");
     }
-    if (s.contextSwitchesPerSec < 0) {
+    if (s.contextSwitchesPerSec < 0 && s.contextSwitchesPerSec != -1) {
       Issue("contextSwitchesPerSec", ValidationLevel::Invalid, "negative");
     }
-    if (s.interruptsPerSec < 0) {
+    if (s.interruptsPerSec < 0 && s.interruptsPerSec != -1) {
       Issue("interruptsPerSec", ValidationLevel::Invalid, "negative");
     }
     if (prev) {

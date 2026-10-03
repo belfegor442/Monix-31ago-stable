@@ -7,6 +7,8 @@
 
 #include <windows.h>
 #include <mmsystem.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
 
 #include <cstdint>
 #include <string>
@@ -30,11 +32,33 @@ void CollectAudioData(Snapshot& snapshot) {
     snapshot.audioSystemMuted = (masterVol == 0) ? 1 : 0;
   }
 
-  if (snapshot.audioInputDeviceCount > 0) {
-    WAVEINCAPSW wic;
-    if (waveInGetDevCapsW(0, &wic, sizeof(wic)) == MMSYSERR_NOERROR) {
-      snapshot.audioSampleRate = 0;
+  snapshot.audioSampleRate = -1;
+  HRESULT coHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  if (SUCCEEDED(coHr)) {
+    IMMDeviceEnumerator* deviceEnumerator = nullptr;
+    HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                                  __uuidof(IMMDeviceEnumerator), reinterpret_cast<void**>(&deviceEnumerator));
+    if (SUCCEEDED(hr) && deviceEnumerator) {
+      IMMDevice* defaultDevice = nullptr;
+      hr = deviceEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &defaultDevice);
+      if (SUCCEEDED(hr) && defaultDevice) {
+        IAudioClient* audioClient = nullptr;
+        hr = defaultDevice->Activate(__uuidof(IAudioClient), CLSCTX_INPROC_SERVER, nullptr,
+                                     reinterpret_cast<void**>(&audioClient));
+        if (SUCCEEDED(hr) && audioClient) {
+          WAVEFORMATEX* mixFormat = nullptr;
+          hr = audioClient->GetMixFormat(&mixFormat);
+          if (SUCCEEDED(hr) && mixFormat) {
+            snapshot.audioSampleRate = static_cast<int>(mixFormat->nSamplesPerSec);
+            CoTaskMemFree(mixFormat);
+          }
+          audioClient->Release();
+        }
+        defaultDevice->Release();
+      }
+      deviceEnumerator->Release();
     }
+    CoUninitialize();
   }
 
   snapshot.audioWaveOutOpen = 0;

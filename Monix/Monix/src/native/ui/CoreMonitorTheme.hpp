@@ -245,6 +245,7 @@ struct CoreMonitorThemeContext {
   int selectedTaskIndex = -1;
   int selectedTaskPid = 0;
   int taskScroll = 0;
+  int logScroll = 0;
   bool livePaused = false;
   std::uint64_t frameCount = 0;
   const UpdateState* updateState = nullptr;
@@ -286,11 +287,14 @@ class CoreMonitorTheme {
     }
     const double x = (point.x - canvas.rect.left) / canvas.scale;
     const double y = (point.y - canvas.rect.top) / canvas.scale;
-    if (x < 50.0 || x > 264.0 || y < 136.0 || y > 369.0) {
+    if (x < 46.0 || x > 250.0 || y < 136.0) {
       return false;
     }
     const int index = static_cast<int>((y - 136.0) / 26.0);
     if (index < 0 || index >= kMenuCount) {
+      return false;
+    }
+    if (y >= 136.0 + index * 26.0 + 25.0) {
       return false;
     }
     menuIndex = index;

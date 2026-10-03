@@ -66,6 +66,7 @@ void CollectGpuDisplayInfo(Snapshot& snapshot) {
   }
 
   snapshot.displayMonitorCount = 0;
+  snapshot.displayNames.clear();
   DISPLAY_DEVICEW dd {};
   dd.cb = sizeof(dd);
   for (int i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); ++i) {

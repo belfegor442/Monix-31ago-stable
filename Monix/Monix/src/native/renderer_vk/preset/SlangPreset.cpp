@@ -26,6 +26,15 @@ std::optional<std::string> PresetAst::get(std::string_view key) const {
     return std::nullopt;
 }
 
+const PresetAstEntry* PresetAst::getEntry(std::string_view key) const {
+    for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
+        if (it->key == key) {
+            return &*it;
+        }
+    }
+    return nullptr;
+}
+
 std::vector<PresetAstEntry> PresetAst::findPrefix(std::string_view prefix) const {
     std::vector<PresetAstEntry> result;
     for (const auto& entry : entries) {

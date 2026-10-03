@@ -395,6 +395,7 @@ inline bool SaveConfigToFile(const std::filesystem::path& configFile, const Conf
   output << "log_buffer_size=" << cfg.logBufferSize << "\n";
   output << "log_max_file_bytes=" << cfg.logMaxFileBytes << "\n";
   output << "user_id=" << WideToUtf8(cfg.userId) << "\n";
+  output << "update_server=" << WideToUtf8(cfg.updateServer) << "\n";
 
   if (!preservedExtras.empty()) {
     output << "\n; Preserved keys (managed by other subsystems)\n";

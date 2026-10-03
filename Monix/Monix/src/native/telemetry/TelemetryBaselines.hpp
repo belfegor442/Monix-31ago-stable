@@ -94,9 +94,9 @@ struct TelemetryBaselines {
   double voltageVcore = 0.0;
 
   // --- Hardware Board ---
-  int tpmPresent = 0;
-  int tpmReady = 0;
-  int cmosBatteryOk = 0;
+  int tpmPresent = -1;
+  int tpmReady = -1;
+  int cmosBatteryOk = -1;
   int sensorPollFailures = 0;
 
   // --- Filesystem ---

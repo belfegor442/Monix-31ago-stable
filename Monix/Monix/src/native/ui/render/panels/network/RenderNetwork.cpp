@@ -111,8 +111,10 @@ void MonixApp::DrawNetworkView(HDC dc, const RECT& clientRect) {
     return;
   }
 
-  for (std::size_t i = 0; i < networkLogs.size() && i < 6; ++i) {
-    DrawTextLine(dc, logPanel.left + 16, y, logPanel.right - logPanel.left - 32, ComposeLogLine(networkLogs[i]), networkLogs[i].color, smallFont_);
+  const std::size_t shownLogs = (std::min)(networkLogs.size(), static_cast<std::size_t>(6));
+  for (std::size_t i = 0; i < shownLogs; ++i) {
+    const LogEntry& entry = networkLogs[networkLogs.size() - shownLogs + i];
+    DrawTextLine(dc, logPanel.left + 16, y, logPanel.right - logPanel.left - 32, ComposeLogLine(entry), entry.color, smallFont_);
     y += logLineHeight_ + 6;
   }
 }

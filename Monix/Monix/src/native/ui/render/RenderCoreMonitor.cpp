@@ -36,6 +36,7 @@ void MonixApp::RenderCoreMonitorTheme(HDC dc, const RECT& clientRect) {
     ctx.selectedTaskIndex = state_.selectedTaskIndex;
     ctx.selectedTaskPid = state_.selectedTaskPid;
     ctx.taskScroll = state_.taskScroll;
+    ctx.logScroll = state_.logState.scroll;
     ctx.livePaused = state_.logState.livePaused || config_.pauseLiveLogs;
     ctx.frameCount = openGl_.frameCount;
     ctx.updateState = &state_.updateState;

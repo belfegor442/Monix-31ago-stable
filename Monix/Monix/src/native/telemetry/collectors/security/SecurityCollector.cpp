@@ -103,10 +103,10 @@ void CollectSecurityData(Snapshot& snapshot) {
   static const std::set<std::wstring> kKernelImages = {
     L"ntoskrnl.exe", L"hal.dll", L"bootvid.dll", L"kdcom.dll",
     L"ci.dll", L"msrpc.sys", L"pshed.dll", L"wmilib.sys",
-    L"CLASSPNP.SYS", L"disk.sys", L"partmgr.sys", L"volmgr.sys",
+    L"classpnp.sys", L"disk.sys", L"partmgr.sys", L"volmgr.sys",
     L"mountmgr.sys", L"volsnap.sys", L"rdyboost.sys", L"mssmbios.sys",
     L"intelppm.sys", L"msisadrv.sys", L"swenum.sys", L"rdpbus.sys",
-    L"umbus.sys", L"CompositeBus.sys", L"ACPI.sys", L"msdxm.ocx",
+    L"umbus.sys", L"compositebus.sys", L"acpi.sys", L"msdxm.ocx",
   };
 
   DWORD bytesNeeded = 0;
@@ -292,11 +292,11 @@ void CollectSecurityData(Snapshot& snapshot) {
           return false;
         };
 
-        if (me.modBaseAddr && me.modBaseSize > sizeof(IMAGE_DOS_HEADER)) {
+        if (me.modBaseAddr && me.modBaseSize > sizeof(IMAGE_DOS_HEADER) + sizeof(IMAGE_NT_HEADERS)) {
           PIMAGE_DOS_HEADER dosHeader = reinterpret_cast<PIMAGE_DOS_HEADER>(me.modBaseAddr);
           if (dosHeader->e_magic == IMAGE_DOS_SIGNATURE &&
-              dosHeader->e_lfanew > 0 &&
-              static_cast<DWORD>(dosHeader->e_lfanew) < me.modBaseSize - sizeof(IMAGE_NT_HEADERS)) {
+              dosHeader->e_lfanew >= static_cast<LONG>(sizeof(IMAGE_DOS_HEADER)) &&
+              static_cast<DWORD>(dosHeader->e_lfanew) <= me.modBaseSize - sizeof(IMAGE_NT_HEADERS)) {
             PIMAGE_NT_HEADERS ntHeaders = reinterpret_cast<PIMAGE_NT_HEADERS>(
               reinterpret_cast<BYTE*>(me.modBaseAddr) + dosHeader->e_lfanew);
             if (ntHeaders->Signature == IMAGE_NT_SIGNATURE) {

@@ -1,4 +1,5 @@
 #include "ui/render/RenderDispatcher.hpp"
+#include "ui/Win98Theme.hpp"
 #include "ui/render/primitives/RenderPrimitives.hpp"
 #include "ui/render/overlays/RenderOverlay.hpp"
 #include "ui/render/RenderCoreMonitor.hpp"
@@ -47,6 +48,14 @@ void MonixApp::Render(HDC dc, const RECT& clientRect) {
 
   if (IsCoreMonitorThemeActive()) {
     RenderCoreMonitorTheme(dc, clientRect);
+    if (state_.updateState.dialogVisible && config_.themeMode != monix::ui::kWin98ThemeMode) {
+      if (win98Assets_.windowBase == nullptr) {
+        monix::ui::Win98Theme::LoadAssets(win98Assets_, paths_.rootDir);
+      }
+      const auto updateCanvas = monix::ui::Win98Theme::MakeCanvas(clientRect, win98Fonts_, win98Assets_);
+      monix::ui::Win98Theme::EnsureScaledFonts(win98Fonts_, updateCanvas.scale, paths_.rootDir);
+      monix::ui::Win98Theme::DrawUpdateDialog(dc, updateCanvas, state_.updateState);
+    }
     DrawToast(dc, clientRect);
     DrawClickDebug(dc, clientRect);
     return;
@@ -72,4 +81,12 @@ void MonixApp::Render(HDC dc, const RECT& clientRect) {
   DrawClickDebug(dc, clientRect);
   DrawNotifications(dc, clientRect);
   DrawDevShell(dc, clientRect);
+  if (state_.updateState.dialogVisible) {
+    if (win98Assets_.windowBase == nullptr) {
+      monix::ui::Win98Theme::LoadAssets(win98Assets_, paths_.rootDir);
+    }
+    const auto updateCanvas = monix::ui::Win98Theme::MakeCanvas(clientRect, win98Fonts_, win98Assets_);
+    monix::ui::Win98Theme::EnsureScaledFonts(win98Fonts_, updateCanvas.scale, paths_.rootDir);
+    monix::ui::Win98Theme::DrawUpdateDialog(dc, updateCanvas, state_.updateState);
+  }
 }

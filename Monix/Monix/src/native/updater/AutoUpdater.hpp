@@ -22,6 +22,8 @@ namespace monix::updater {
 
 struct UpdateInfo {
   bool available = false;
+  bool checked = false;
+  std::wstring error;
   std::wstring latestVersion;
   std::wstring currentVersion;
   std::wstring tagName;

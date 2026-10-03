@@ -144,7 +144,8 @@ Result<PresetAst> SlangPresetParser::parseFileInternal(
         auto value = stripQuotes(std::string_view(clean).substr(equal + 1).data());
         value = stripQuotes(value);
         if (!key.empty()) {
-            ast.entries.push_back(PresetAstEntry{std::move(key), std::move(value), lineNumber});
+            ast.entries.push_back(PresetAstEntry{std::move(key), std::move(value), lineNumber,
+                                                 ast.baseDirectory});
         }
     }
 
@@ -176,15 +177,16 @@ Result<PresetIr> SlangPresetParser::buildIr(const PresetAst& ast) const {
     }
 
     for (int i = 0; i < shaderCount; ++i) {
-        const auto shader = ast.get(indexedKey("shader", i));
-        if (!shader || shader->empty()) {
+        const auto* shaderEntry = ast.getEntry(indexedKey("shader", i));
+        if (!shaderEntry || shaderEntry->value.empty()) {
             return Status::failure("Missing shader" + std::to_string(i) + " in " + ast.path.string());
         }
 
         PresetPassIr pass;
         pass.index = i;
-        pass.shaderPathRaw = *shader;
-        pass.shaderPath = FileSystem::normalize(ast.baseDirectory / *shader);
+        pass.shaderPathRaw = shaderEntry->value;
+        const auto& shaderBase = shaderEntry->baseDir.empty() ? ast.baseDirectory : shaderEntry->baseDir;
+        pass.shaderPath = FileSystem::normalize(shaderBase / shaderEntry->value);
         if (auto alias = ast.get(indexedKey("alias", i))) pass.alias = *alias;
         if (auto value = ast.get(indexedKey("filter_linear", i))) pass.filterLinear = parseBool(*value, pass.filterLinear);
         if (auto value = ast.get(indexedKey("wrap_mode", i))) pass.wrapMode = parseWrapMode(*value);
@@ -217,16 +219,17 @@ Result<PresetIr> SlangPresetParser::buildIr(const PresetAst& ast) const {
     }
 
     for (int i = 0; i < textureCount; ++i) {
-        const auto texture = ast.get(indexedKey("texture", i));
-        if (!texture || texture->empty()) {
+        const auto* textureEntry = ast.getEntry(indexedKey("texture", i));
+        if (!textureEntry || textureEntry->value.empty()) {
             ir.diagnostics.warning("Missing texture" + std::to_string(i) + " entry");
             continue;
         }
         PresetTextureIr external;
         external.textureIndex = i;
         external.aliasIndex = shaderCount + i;
-        external.pathRaw = *texture;
-        external.path = FileSystem::normalize(ast.baseDirectory / *texture);
+        external.pathRaw = textureEntry->value;
+        const auto& textureBase = textureEntry->baseDir.empty() ? ast.baseDirectory : textureEntry->baseDir;
+        external.path = FileSystem::normalize(textureBase / textureEntry->value);
         if (auto alias = aliasByFlatIndex.find(external.aliasIndex); alias != aliasByFlatIndex.end()) {
             external.alias = alias->second;
         }

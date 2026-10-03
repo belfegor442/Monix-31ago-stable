@@ -110,12 +110,14 @@ void EventQueue::close() {
   std::lock_guard<std::mutex> lock(mu_);
   closed_ = true;
   notEmpty_.notify_all();
+  notFull_.notify_all();
 }
 
 void EventQueue::reopen() {
   std::lock_guard<std::mutex> lock(mu_);
   closed_ = false;
   backpressure_.update(queue_.size());
+  notFull_.notify_all();
 }
 
 QueuePressure EventQueue::pressure() const {

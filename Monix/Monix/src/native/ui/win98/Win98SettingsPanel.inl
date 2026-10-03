@@ -114,7 +114,7 @@
       DrawToggleRow(sx, sy, sw, L"Start Maximized", cfg.startMaximized); sy += 28;
       DrawToggleRow(sx, sy, sw, L"Save Window Position", cfg.saveWindowPosition); sy += 28;
       DrawToggleRow(sx, sy, sw, L"Show FPS", cfg.showFps); sy += 28;
-      DrawToggleRow(sx, sy, sw, L"V-Sync", cfg.vSyncEnabled); sy += 32;
+      DrawToggleRow(sx, sy, sw, L"V-Sync", cfg.vSyncEnabled); sy += 28;
 
       std::wstring themeNames[] = { L"Dark", L"Light", L"System", L"Core Monitor", L"Windows 98", L"Modern" };
       int themeIdx = std::clamp(cfg.themeMode, 0, 5);
@@ -179,7 +179,7 @@
       DrawSettingRow(sx, sy, sw, L"History Capacity", std::to_wstring(cfg.historyCapacity), 30); sy += 28;
       DrawSettingRow(sx, sy, sw, L"Telemetry Interval", std::to_wstring(cfg.telemetryIntervalMs) + L"ms", 31); sy += 28;
       DrawSettingRow(sx, sy, sw, L"Frame Interval", std::to_wstring(cfg.frameIntervalMs) + L"ms", 32); sy += 28;
-      DrawSettingRow(sx, sy, sw, L"Target FPS", std::to_wstring(cfg.frameTargetFps) + L" (0=auto)", 33); sy += 32;
+      DrawSettingRow(sx, sy, sw, L"Target FPS", std::to_wstring(cfg.frameTargetFps) + L" (0=auto)", 33); sy += 28;
 
       RECT infoBg = R(c, sx, sy + 4, sw, 100);
       Fill(dc, infoBg, kWin98White);
@@ -209,7 +209,7 @@
       DrawToggleRow(sx, sy, sw, L"JSON Output", cfg.logJsonEnabled); sy += 28;
       DrawToggleRow(sx, sy, sw, L"Plain Output", cfg.logPlainEnabled); sy += 28;
       DrawToggleRow(sx, sy, sw, L"Deduplicate Logs", cfg.logDeduplicate); sy += 28;
-      DrawToggleRow(sx, sy, sw, L"Pause Live Logs", cfg.pauseLiveLogs); sy += 32;
+      DrawToggleRow(sx, sy, sw, L"Pause Live Logs", cfg.pauseLiveLogs); sy += 28;
 
       DrawSettingRow(sx, sy, sw, L"Visible Lines", std::to_wstring(cfg.logVisibleLines), 41); sy += 28;
       DrawSettingRow(sx, sy, sw, L"Flush Interval", std::to_wstring(cfg.logFlushIntervalMs) + L"ms", 42); sy += 28;
@@ -239,7 +239,7 @@
            c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       Text(dc, R(c, sx + 8, sy + 44, sw - 16, 14), L"emergency protocols on critical events.",
            c.fonts->smallFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-      sy += 88;
+      sy += 84;
 
       int riskLevel = 0;
       if (s.cpuCoreTempC > 85.0) riskLevel += 2;
@@ -261,10 +261,10 @@
       Text(dc, R(c, sx + 4, sy + 4, sw - 8, 20), L"Risk Level: " + std::to_wstring(riskLevel) + L"/10", c.fonts->menuFont,
            riskLevel <= 2 ? kWin98Navy : (riskLevel <= 5 ? RGB(180, 120, 0) : kWin98Red),
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-      sy += 36;
+      sy += 28;
 
       DrawToggleRow(sx, sy, sw, L"Notifications Enabled", cfg.notificationsEnabled); sy += 28;
-      DrawToggleRow(sx, sy, sw, L"Sound Alerts", cfg.soundEnabled); sy += 32;
+      DrawToggleRow(sx, sy, sw, L"Sound Alerts", cfg.soundEnabled); sy += 28;
 
       RECT scramInfo = R(c, sx, sy + 4, sw, 80);
       Fill(dc, scramInfo, kWin98White);

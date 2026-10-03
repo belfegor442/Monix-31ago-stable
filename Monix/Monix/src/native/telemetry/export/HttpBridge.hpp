@@ -68,6 +68,15 @@ class HttpBridge {
       listenFd_ = INVALID_SOCKET;
     }
     if (acceptThread_.joinable()) acceptThread_.join();
+    {
+      std::lock_guard lock(handlerSocketsMutex_);
+      for (SOCKET fd : handlerSockets_) closesocket(fd);
+      handlerSockets_.clear();
+    }
+    for (auto& t : handlerThreads_) {
+      if (t.joinable()) t.join();
+    }
+    handlerThreads_.clear();
   }
 
   bool IsRunning() const { return running_.load(); }
@@ -92,14 +101,18 @@ class HttpBridge {
       SOCKET clientFd = accept(listenFd_, reinterpret_cast<sockaddr*>(&clientAddr), &addrLen);
       if (clientFd == INVALID_SOCKET) continue;
 
-      std::thread(&HttpBridge::HandleRequest, this, clientFd).detach();
+      {
+        std::lock_guard lock(handlerSocketsMutex_);
+        handlerSockets_.push_back(clientFd);
+      }
+      handlerThreads_.emplace_back(&HttpBridge::HandleRequest, this, clientFd);
     }
   }
 
   void HandleRequest(SOCKET fd) {
     char buf[4096]{};
     int n = recv(fd, buf, sizeof(buf) - 1, 0);
-    if (n <= 0) { closesocket(fd); return; }
+    if (n <= 0) { ReleaseHandlerSocket(fd); return; }
 
     std::string request(buf, n);
     std::string path = ExtractPath(request);
@@ -130,7 +143,18 @@ class HttpBridge {
 
     std::string resp = response.str();
     send(fd, resp.c_str(), static_cast<int>(resp.size()), 0);
-    closesocket(fd);
+    ReleaseHandlerSocket(fd);
+  }
+
+  void ReleaseHandlerSocket(SOCKET fd) {
+    bool owned = false;
+    if (running_.load()) {
+      std::lock_guard lock(handlerSocketsMutex_);
+      for (auto it = handlerSockets_.begin(); it != handlerSockets_.end(); ++it) {
+        if (*it == fd) { handlerSockets_.erase(it); owned = true; break; }
+      }
+    }
+    if (owned) closesocket(fd);
   }
 
   static std::string ExtractPath(const std::string& request) {
@@ -145,6 +169,9 @@ class HttpBridge {
   std::atomic<bool> running_{false};
   SOCKET listenFd_ = INVALID_SOCKET;
   std::thread acceptThread_;
+  mutable std::mutex handlerSocketsMutex_;
+  std::vector<SOCKET> handlerSockets_;
+  std::vector<std::thread> handlerThreads_;
   StatusProvider statusProvider_;
   HistoryProvider historyProvider_;
 };

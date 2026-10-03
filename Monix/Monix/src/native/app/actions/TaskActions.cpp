@@ -8,10 +8,10 @@ using namespace monix;
 
 int MonixApp::HitTestTaskRow(const RECT& clientRect, POINT point) const {
   const RECT outer = ContentRect(clientRect);
-  RECT tableRect = outer;
-  tableRect.right = outer.right - 380;
-  tableRect.top += 68;
-  tableRect.bottom -= 18;
+  RECT tablePanel = outer;
+  tablePanel.right -= 380;
+  RECT tableRect = ShrinkRect(tablePanel, 14);
+  tableRect.top += 34;
 
   if (!PtInRect(&tableRect, point)) {
     return -1;

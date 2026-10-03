@@ -30,8 +30,20 @@ bool MonixApp::HitTestLogToolbar(const RECT& clientRect, POINT point) {
   auto r = LogToolbarRects(clientRect);
   if (PtInRect(&r.clear, point)) {
     std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    state_.logState.entries.clear();
-    state_.logState.counters = SessionCounters{};
+    if (logManager_) {
+      logManager_->Clear();
+      state_.logState.entries = logManager_->Entries();
+      state_.logState.counters = logManager_->Counters();
+      state_.logState.nextEventId = logManager_->NextEventId();
+      state_.logState.warnHistory = logManager_->WarnHistory();
+      state_.logState.errHistory = logManager_->ErrHistory();
+      state_.logState.critHistory = logManager_->CritHistory();
+      state_.logState.kernelHistory = logManager_->KernelHistory();
+      state_.logState.netHistory = logManager_->NetHistory();
+    } else {
+      state_.logState.entries.clear();
+      state_.logState.counters = SessionCounters{};
+    }
     state_.logState.scroll = 0;
     SetToast(L"Logs cleared");
     return true;

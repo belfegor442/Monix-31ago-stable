@@ -128,25 +128,27 @@ void CollectFilesystemData(Snapshot& snapshot) {
     }
   }
 
-  DWORD mountCount = 0;
   std::vector<wchar_t> mountPoints(8192, L'\0');
-  if (GetVolumePathNamesForVolumeNameW(L"C:\\", mountPoints.data(), 8192, &mountCount)) {
-    snapshot.fsMountPointCount = 0;
-    wchar_t* p = mountPoints.data();
-    while (*p) {
-      snapshot.fsMountPointCount++;
-      p += wcslen(p) + 1;
-    }
+  wchar_t volName[MAX_PATH + 1] = {};
+  HANDLE hVol = FindFirstVolumeW(volName, MAX_PATH + 1);
+  if (hVol != INVALID_HANDLE_VALUE) {
+    do {
+      DWORD mountCount = 0;
+      if (GetVolumePathNamesForVolumeNameW(volName, mountPoints.data(), static_cast<DWORD>(mountPoints.size()), &mountCount)) {
+        wchar_t* p = mountPoints.data();
+        while (*p) {
+          snapshot.fsMountPointCount++;
+          p += wcslen(p) + 1;
+        }
+      }
+    } while (FindNextVolumeW(hVol, volName, MAX_PATH + 1));
+    FindVolumeClose(hVol);
   }
 
   wchar_t testPath[MAX_PATH] = {};
   wcscpy_s(testPath, winDir);
   wcscat_s(testPath, L"\\System32\\ntoskrnl.exe");
   snapshot.fsAdsWithDataCount = CountAlternateDataStreams(testPath);
-
-  if (snapshot.fsVolumeDirtyBit == 0) {
-    snapshot.fsCorruptionWarnings = 0;
-  }
 }
 
 }

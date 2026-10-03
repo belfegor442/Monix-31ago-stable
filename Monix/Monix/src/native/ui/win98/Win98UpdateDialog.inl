@@ -54,6 +54,10 @@
       } else {
         Text(dc, notesBg, L"No release notes.", c.fonts->smallFont, kWin98DarkGray, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       }
+    } else if (!us.checkError.empty()) {
+      Text(dc, R(c, 0, cy, dlgW, 20), us.checkError, c.fonts->menuFont, kWin98Red, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+      cy += static_cast<int>(24 * c.scale);
+      Text(dc, R(c, 0, cy, dlgW, 20), L"Version: " + us.currentVersion, c.fonts->smallFont, kWin98DarkGray, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     } else {
       Text(dc, R(c, 0, cy, dlgW, 20), L"You are running the latest version!", c.fonts->menuFont, kWin98BrightGreen, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       cy += static_cast<int>(24 * c.scale);

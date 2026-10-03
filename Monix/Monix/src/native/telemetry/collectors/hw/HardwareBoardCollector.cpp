@@ -63,12 +63,12 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
   snapshot.voltageVcore = 0.0;
   snapshot.voltageVram = 0.0;
   snapshot.sensorPollFailures = 0;
-  snapshot.pcieErrors = 0;
-  snapshot.usbResets = 0;
-  snapshot.sataResets = 0;
-  snapshot.thunderboltEvents = 0;
-  snapshot.ecEvents = 0;
-  snapshot.cmosBatteryOk = 1;
+  snapshot.pcieErrors = -1;
+  snapshot.usbResets = -1;
+  snapshot.sataResets = -1;
+  snapshot.thunderboltEvents = -1;
+  snapshot.ecEvents = -1;
+  snapshot.cmosBatteryOk = -1;
   snapshot.boardTempHotspot = 0.0;
 
   HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -151,6 +151,33 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
         pEnumerator = nullptr;
         hr = pSvc->ExecQuery(
           bstr_t("WQL"),
+          bstr_t("SELECT * FROM Win32_BaseBoard"),
+          WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+          nullptr, &pEnumerator);
+        if (SUCCEEDED(hr)) {
+          IWbemClassObject* pObj = nullptr;
+          ULONG returned = 0;
+          if (pEnumerator->Next(WBEM_INFINITE, 1, &pObj, &returned) == S_OK && returned > 0) {
+            VARIANT vt;
+            if (SUCCEEDED(pObj->Get(L"HostingBoard", 0, &vt, nullptr, nullptr))) {
+              VariantClear(&vt);
+            }
+            pObj->Release();
+          }
+          pEnumerator->Release();
+        }
+
+        pSvc->Release();
+      }
+
+      IWbemServices* pTpmSvc = nullptr;
+      hr = pLoc->ConnectServer(_bstr_t(L"ROOT\\CIMV2\\MICROSOFT\\TPM"), nullptr, nullptr, nullptr, 0, nullptr, nullptr, &pTpmSvc);
+      if (SUCCEEDED(hr)) {
+        CoSetProxyBlanket(pTpmSvc, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
+
+        IEnumWbemClassObject* pEnumerator = nullptr;
+        hr = pTpmSvc->ExecQuery(
+          bstr_t("WQL"),
           bstr_t("SELECT * FROM Win32_Tpm"),
           WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
           nullptr, &pEnumerator);
@@ -178,27 +205,7 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
           }
           pEnumerator->Release();
         }
-
-        pEnumerator = nullptr;
-        hr = pSvc->ExecQuery(
-          bstr_t("WQL"),
-          bstr_t("SELECT * FROM Win32_BaseBoard"),
-          WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
-          nullptr, &pEnumerator);
-        if (SUCCEEDED(hr)) {
-          IWbemClassObject* pObj = nullptr;
-          ULONG returned = 0;
-          if (pEnumerator->Next(WBEM_INFINITE, 1, &pObj, &returned) == S_OK && returned > 0) {
-            VARIANT vt;
-            if (SUCCEEDED(pObj->Get(L"HostingBoard", 0, &vt, nullptr, nullptr))) {
-              VariantClear(&vt);
-            }
-            pObj->Release();
-          }
-          pEnumerator->Release();
-        }
-
-        pSvc->Release();
+        pTpmSvc->Release();
       }
       pLoc->Release();
     }

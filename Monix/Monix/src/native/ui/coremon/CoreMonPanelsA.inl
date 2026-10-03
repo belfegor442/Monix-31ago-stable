@@ -95,8 +95,11 @@
   static std::vector<std::wstring> BuildEventRows(const CoreMonitorThemeContext& ctx, int maxRows) {
     std::vector<std::wstring> rows;
     if (ctx.logs && !ctx.logs->empty()) {
-      const int begin = std::max(0, static_cast<int>(ctx.logs->size()) - maxRows);
-      for (int i = begin; i < static_cast<int>(ctx.logs->size()); ++i) {
+      const int total = static_cast<int>(ctx.logs->size());
+      const int scroll = std::clamp(ctx.logScroll, 0, (std::max)(0, total - maxRows));
+      const int end = total - scroll;
+      const int begin = (std::max)(0, end - maxRows);
+      for (int i = begin; i < end; ++i) {
         const LogEntry& e = (*ctx.logs)[i];
       std::wstring time = e.time.empty() ? ClockText() : e.time;
       if (time.size() > 5) {

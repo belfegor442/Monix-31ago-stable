@@ -64,7 +64,10 @@ void MonixApp::HandleUpdateInfoMessage(HWND hwnd) {
   state_.updateState.currentVersion = info.currentVersion;
   state_.updateState.releaseNotes = info.body;
   state_.updateState.downloadUrl = !info.exeDownloadUrl.empty() ? info.exeDownloadUrl : info.htmlUrl;
-  state_.updateState.checkedThisSession = true;
+  state_.updateState.checkError = info.checked ? std::wstring() : (L"Update check failed: " + info.error);
+  if (info.checked) {
+    state_.updateState.checkedThisSession = true;
+  }
   if (s_updateManualCheck || info.available) {
     state_.updateState.dialogVisible = true;
     if (!s_updateManualCheck && info.available) {

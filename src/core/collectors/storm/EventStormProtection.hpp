@@ -128,6 +128,7 @@ private:
     std::size_t rate_count = 0;
     std::int64_t rate_window_start = 0;
     std::size_t queue_size = 0;
+    std::int64_t last_decay_ms = 0;
     std::size_t pending_loss = 0;
     std::int64_t loss_window_start = 0;
     std::int64_t loss_window_end = 0;

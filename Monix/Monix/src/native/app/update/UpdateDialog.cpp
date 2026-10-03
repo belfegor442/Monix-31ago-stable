@@ -45,23 +45,25 @@ bool MonixApp::HandleUpdateDialogClick(HWND hwnd, const RECT& client, POINT wndP
   if (!state_.updateState.dialogVisible) {
     return false;
   }
+  const UpdateDialogRects rects = ComputeUpdateDialogRects(client, state_.updateState.updateAvailable);
+  if (!PtInRect(&rects.dialog, wndPt)) {
+    return false;
+  }
   if (state_.updateState.installing) {
+    InvalidateRect(hwnd, nullptr, FALSE);
     return true;
   }
-  const UpdateDialogRects rects = ComputeUpdateDialogRects(client, state_.updateState.updateAvailable);
-  if (PtInRect(&rects.dialog, wndPt)) {
-    if (PtInRect(&rects.close, wndPt)) {
+  if (PtInRect(&rects.close, wndPt)) {
+    state_.updateState.dialogVisible = false;
+  } else if (state_.updateState.updateAvailable) {
+    if (PtInRect(&rects.ok, wndPt)) {
+      BeginUpdateInstall();
+    } else if (PtInRect(&rects.cancel, wndPt)) {
       state_.updateState.dialogVisible = false;
-    } else if (state_.updateState.updateAvailable) {
-      if (PtInRect(&rects.ok, wndPt)) {
-        BeginUpdateInstall();
-      } else if (PtInRect(&rects.cancel, wndPt)) {
-        state_.updateState.dialogVisible = false;
-      }
-    } else {
-      if (PtInRect(&rects.ok, wndPt)) {
-        state_.updateState.dialogVisible = false;
-      }
+    }
+  } else {
+    if (PtInRect(&rects.ok, wndPt)) {
+      state_.updateState.dialogVisible = false;
     }
   }
   InvalidateRect(hwnd, nullptr, FALSE);

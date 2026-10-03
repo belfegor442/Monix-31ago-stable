@@ -24,10 +24,13 @@ SettingId ToggleSettingForCategory(int category, int index, bool& found) {
       break;
     }
     case 1: {
-      static constexpr SettingId kToggles[] = {
+      static constexpr SettingId kCrtToggles[] = {
         SettingId::CrtEnabled, SettingId::CrtBurnInEnabled, SettingId::BorderEnabled
       };
-      if (index < 3) { found = true; return kToggles[index]; }
+      static constexpr int kCrtRows[] = { 0, 13, 15 };
+      for (int i = 0; i < 3; ++i) {
+        if (index == kCrtRows[i]) { found = true; return kCrtToggles[i]; }
+      }
       break;
     }
     case 2: {
@@ -40,14 +43,17 @@ SettingId ToggleSettingForCategory(int category, int index, bool& found) {
         SettingId::LogMilliseconds, SettingId::LogJsonEnabled, SettingId::LogPlainEnabled,
         SettingId::LogDeduplicate, SettingId::PauseLiveLogs
       };
-      if (index < 5) { found = true; return kToggles[index]; }
+      if (index >= 1 && index <= 5) { found = true; return kToggles[index - 1]; }
       break;
     }
     case 4: {
       static constexpr SettingId kToggles[] = {
         SettingId::NotificationsEnabled, SettingId::SoundEnabled
       };
-      if (index < 2) { found = true; return kToggles[index]; }
+      static constexpr int kSecurityRows[] = { 4, 5 };
+      for (int i = 0; i < 2; ++i) {
+        if (index == kSecurityRows[i]) { found = true; return kToggles[i]; }
+      }
       break;
     }
   }
@@ -92,13 +98,17 @@ SettingId AdjustSettingForCategory(int category, int row, bool& found) {
       }
       break;
     case 3:
-      if (row >= 5 && row <= 7) {
+      if (row == 0) {
+        found = true;
+        return SettingId::LogLevel;
+      }
+      if (row >= 6 && row <= 8) {
         static constexpr SettingId kAdjust[] = {
           SettingId::LogVisibleLines, SettingId::LogFlushIntervalMs,
           SettingId::LogRetentionDays
         };
         found = true;
-        return kAdjust[row - 5];
+        return kAdjust[row - 6];
       }
       break;
   }
@@ -185,7 +195,7 @@ bool MonixApp::HandleWin98TaskClick(HWND hwnd, const RECT& client, POINT wndPt) 
 
   int taskScrollDir = monix::ui::Win98Theme::HitTestTaskScrollbar(client, wndPt);
   if (taskScrollDir != 0) {
-    const int maxScroll = (std::max)(0, static_cast<int>(state_.snapshot.processes.size()) - 28);
+    const int maxScroll = (std::max)(0, static_cast<int>(state_.snapshot.processes.size()) - 49);
     state_.taskScroll = std::clamp(state_.taskScroll + taskScrollDir, 0, maxScroll);
     InvalidateRect(hwnd, nullptr, FALSE);
     return true;
@@ -200,6 +210,17 @@ bool MonixApp::HandleWin98SettingsClick(HWND hwnd, const RECT& client, POINT wnd
     InvalidateRect(hwnd, nullptr, FALSE);
     return true;
   }
+  int adjRow = -1, adjDir = 0;
+  if (monix::ui::Win98Theme::HitTestSettingsAdjust(client, wndPt, adjRow, adjDir) && adjRow >= 0 && adjDir != 0) {
+    bool found = false;
+    const SettingId sid = AdjustSettingForCategory(state_.settingsCategory, adjRow, found);
+    if (found) {
+      CommitSettingMutation(AdjustSetting(sid, adjDir));
+      SetToast(L"Setting adjusted");
+      InvalidateRect(hwnd, nullptr, FALSE);
+      return true;
+    }
+  }
   int toggleIdx = -1;
   if (monix::ui::Win98Theme::HitTestSettingsToggle(client, wndPt, toggleIdx) && toggleIdx >= 0) {
     bool found = false;
@@ -210,17 +231,6 @@ bool MonixApp::HandleWin98SettingsClick(HWND hwnd, const RECT& client, POINT wnd
       InvalidateRect(hwnd, nullptr, FALSE);
       return true;
     }
-  }
-  int adjRow = -1, adjDir = 0;
-  if (monix::ui::Win98Theme::HitTestSettingsAdjust(client, wndPt, adjRow, adjDir) && adjRow >= 0 && adjDir != 0) {
-    bool found = false;
-    const SettingId sid = AdjustSettingForCategory(state_.settingsCategory, adjRow, found);
-    if (found) {
-      CommitSettingMutation(AdjustSetting(sid, adjDir));
-      SetToast(L"Setting adjusted");
-    }
-    InvalidateRect(hwnd, nullptr, FALSE);
-    return true;
   }
   return false;
 }
@@ -271,23 +281,22 @@ bool MonixApp::HandleWin98ThemeClick(HWND hwnd, const RECT& client, POINT wndPt)
   return false;
 }
 
-void MonixApp::HandleCoreMonitorClick(HWND hwnd, const RECT& client, POINT wndPt, POINT point) {
+void MonixApp::HandleCoreMonitorClick(HWND hwnd, const RECT& client, POINT wndPt) {
   if (config_.themeMode == monix::ui::kWin98ThemeMode) {
-    if (HandleWin98ThemeClick(hwnd, client, wndPt)) {
-      return;
-    }
+    HandleWin98ThemeClick(hwnd, client, wndPt);
+    return;
   }
 
-  if (state_.coreMonitorMenuIndex != 4) {
+  if (config_.themeMode != monix::ui::kWin98ThemeMode) {
     int direction = 0;
-    if (monix::ui::CoreMonitorTheme::HitTestThemeControl(client, point, direction)) {
+    if (monix::ui::CoreMonitorTheme::HitTestThemeControl(client, wndPt, direction)) {
       CommitSettingMutation(AdjustSetting(SettingId::ThemeMode, direction));
       InvalidateRect(hwnd, nullptr, FALSE);
       return;
     }
 
     int menuIndex = 0;
-    if (monix::ui::CoreMonitorTheme::HitTestMenu(client, point, menuIndex)) {
+    if (monix::ui::CoreMonitorTheme::HitTestMenu(client, wndPt, menuIndex)) {
       state_.coreMonitorMenuIndex = menuIndex;
       InvalidateRect(hwnd, nullptr, FALSE);
       return;
@@ -301,11 +310,16 @@ void MonixApp::HandleCoreMonitorClick(HWND hwnd, const RECT& client, POINT wndPt
 void MonixApp::HandleCoreMonitorWheel(HWND hwnd, WPARAM wParam) {
   const int delta = GET_WHEEL_DELTA_WPARAM(wParam);
   const int step = delta > 0 ? -3 : 3;
-  if (state_.coreMonitorMenuIndex == 0) {
-    const int maxLogScroll = (std::max)(0, static_cast<int>(state_.logState.entries.size()) - 20);
+  const bool win98 = config_.themeMode == monix::ui::kWin98ThemeMode;
+  const int logIndex = win98 ? 0 : 1;
+  const int taskIndex = win98 ? 1 : 2;
+  if (state_.coreMonitorMenuIndex == logIndex) {
+    const int visibleLines = win98 ? 43 : 24;
+    const int maxLogScroll = (std::max)(0, static_cast<int>(state_.logState.entries.size()) - visibleLines);
     state_.logState.scroll = std::clamp(state_.logState.scroll + step, 0, maxLogScroll);
-  } else if (state_.coreMonitorMenuIndex == 1) {
-    const int maxScroll = (std::max)(0, static_cast<int>(state_.snapshot.processes.size()) - 49);
+  } else if (state_.coreMonitorMenuIndex == taskIndex) {
+    const int visibleRows = win98 ? 49 : 18;
+    const int maxScroll = (std::max)(0, static_cast<int>(state_.snapshot.processes.size()) - visibleRows);
     state_.taskScroll = std::clamp(state_.taskScroll + step, 0, maxScroll);
   }
   InvalidateRect(hwnd, nullptr, FALSE);

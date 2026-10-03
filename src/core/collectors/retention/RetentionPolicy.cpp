@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
+#include <vector>
 
 namespace monix::collectors::retention {
 
@@ -92,6 +94,10 @@ RetentionResult RetentionPolicy::enforce(eventstore::EventStorage& storage) {
     filter.event_type = rule.event_type;
     filter.min_severity = rule.min_severity;
     filter.max_severity = rule.max_severity;
+    filter.max_results = std::numeric_limits<std::size_t>::max();
+    if (rule.max_age_ms > 0) {
+      filter.time_to_ms = now_ms - static_cast<std::int64_t>(rule.max_age_ms);
+    }
 
     auto events = storage.query(filter);
     std::size_t removed = 0;
@@ -102,6 +108,49 @@ RetentionResult RetentionPolicy::enforce(eventstore::EventStorage& storage) {
     }
     result.events_removed += removed;
     result.events_kept += (events.size() - removed);
+    if (removed > 0 && rule.mode == RetentionMode::Delete) {
+      storage.retain(filter);
+    }
+  }
+
+  if (config_.global_max_age_ms > 0) {
+    eventstore::QueryFilter filter;
+    filter.max_results = std::numeric_limits<std::size_t>::max();
+    filter.time_to_ms = now_ms - static_cast<std::int64_t>(config_.global_max_age_ms);
+    std::size_t total = storage.count();
+    std::size_t removed = storage.count(filter);
+    if (removed > 0) {
+      storage.retain(filter);
+      result.events_removed += removed;
+      result.events_kept += (total - removed);
+    }
+  }
+
+  if (config_.global_max_events > 0) {
+    eventstore::QueryFilter all;
+    all.max_results = std::numeric_limits<std::size_t>::max();
+    auto events = storage.query(all);
+    if (events.size() > config_.global_max_events) {
+      std::size_t overflow = events.size() - config_.global_max_events;
+      std::vector<std::int64_t> timestamps;
+      timestamps.reserve(events.size());
+      for (const auto& e : events) {
+        timestamps.push_back(e.timestamp_ms);
+      }
+      std::nth_element(timestamps.begin(),
+        timestamps.begin() + static_cast<std::ptrdiff_t>(overflow - 1), timestamps.end());
+      eventstore::QueryFilter filter;
+      filter.max_results = std::numeric_limits<std::size_t>::max();
+      filter.time_to_ms = timestamps[overflow - 1];
+      if (filter.time_to_ms > 0) {
+        std::size_t removed = storage.count(filter);
+        if (removed > 0) {
+          storage.retain(filter);
+          result.events_removed += removed;
+          result.events_kept += (events.size() - removed);
+        }
+      }
+    }
   }
 
   return result;

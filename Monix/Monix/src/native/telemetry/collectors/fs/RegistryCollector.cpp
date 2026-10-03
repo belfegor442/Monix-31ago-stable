@@ -25,7 +25,12 @@ unsigned long HashRegistryValues(HKEY hKey) {
   while (index < kMaxValues) {
     valueNameLen = 128;
     dataLen = 256;
-    if (RegEnumValueW(hKey, index, valueName, &valueNameLen, nullptr, &valueType, data, &dataLen) != ERROR_SUCCESS) break;
+    LONG rc = RegEnumValueW(hKey, index, valueName, &valueNameLen, nullptr, &valueType, data, &dataLen);
+    if (rc == ERROR_MORE_DATA) {
+      ++index;
+      continue;
+    }
+    if (rc != ERROR_SUCCESS) break;
     for (DWORD i = 0; i < valueNameLen; ++i) {
       hash ^= static_cast<unsigned char>(valueName[i]);
       hash *= 16777619u;
@@ -62,6 +67,7 @@ void CollectRegistryData(Snapshot& snapshot) {
   snapshot.regKeyCountShellExt = snapshot.regValueCountShellExt = 0; snapshot.regHashShellExt = 0;
   snapshot.regKeyCountDefApp = snapshot.regValueCountDefApp = 0; snapshot.regHashDefApp = 0;
   snapshot.regKeyCountFileAssoc = snapshot.regValueCountFileAssoc = 0; snapshot.regHashFileAssoc = 0;
+  snapshot.regKeyCountConfigFile = snapshot.regValueCountConfigFile = 0; snapshot.regHashConfigFile = 0;
   snapshot.regHashEnvPath = 0;
   snapshot.regHiveValidBits = 0;
   snapshot.startupFolderCount = 0;
@@ -80,7 +86,7 @@ void CollectRegistryData(Snapshot& snapshot) {
     { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\Run", &snapshot.regKeyCountShell, &snapshot.regValueCountShell, &snapshot.regHashShell, kRegHiveShell },
     { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies", &snapshot.regKeyCountPolicies, &snapshot.regValueCountPolicies, &snapshot.regHashPolicies, kRegHivePolicies },
     { L"SYSTEM\\CurrentControlSet\\Services", &snapshot.regKeyCountServices, &snapshot.regValueCountServices, &snapshot.regHashServices, kRegHiveServices },
-    { L"SYSTEM\\CurrentControlSet\\Services", &snapshot.regKeyCountDrivers, &snapshot.regValueCountDrivers, &snapshot.regHashDrivers, kRegHiveDrivers },
+    { L"SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}", &snapshot.regKeyCountDrivers, &snapshot.regValueCountDrivers, &snapshot.regHashDrivers, kRegHiveDrivers },
     { L"SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy", &snapshot.regKeyCountFirewall, &snapshot.regValueCountFirewall, &snapshot.regHashFirewall, kRegHiveFirewall },
     { L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", &snapshot.regKeyCountUac, &snapshot.regValueCountUac, &snapshot.regHashUac, kRegHiveUac },
     { L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache", &snapshot.regKeyCountTaskSched, &snapshot.regValueCountTaskSched, &snapshot.regHashTaskSched, kRegHiveTaskSched },
@@ -141,6 +147,31 @@ void CollectRegistryData(Snapshot& snapshot) {
       h *= 16777619u;
     }
     snapshot.regHashEnvPath = h;
+  }
+
+  wchar_t configModulePath[MAX_PATH] {};
+  DWORD configModuleLen = GetModuleFileNameW(nullptr, configModulePath, MAX_PATH);
+  if (configModuleLen > 0 && configModuleLen < MAX_PATH) {
+    std::wstring configPath(configModulePath, configModuleLen);
+    const auto slashPos = configPath.find_last_of(L"\\/");
+    if (slashPos != std::wstring::npos) {
+      configPath.resize(slashPos + 1);
+    }
+    configPath += L"monix.ini";
+    WIN32_FILE_ATTRIBUTE_DATA configAttr {};
+    if (GetFileAttributesExW(configPath.c_str(), GetFileExInfoStandard, &configAttr)) {
+      const DWORD configStamp[4] = {
+        configAttr.nFileSizeHigh, configAttr.nFileSizeLow,
+        configAttr.ftLastWriteTime.dwLowDateTime, configAttr.ftLastWriteTime.dwHighDateTime
+      };
+      const BYTE* configStampBytes = reinterpret_cast<const BYTE*>(configStamp);
+      unsigned long configHash = 2166136261u;
+      for (size_t i = 0; i < sizeof(configStamp); ++i) {
+        configHash ^= configStampBytes[i];
+        configHash *= 16777619u;
+      }
+      snapshot.regHashConfigFile = configHash;
+    }
   }
 
   int startupCount = 0;

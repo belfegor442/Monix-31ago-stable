@@ -188,7 +188,9 @@ void CollectSchedulerData(Snapshot& snapshot) {
         case 1: totalReady++; break;
         case 2: case 3: totalReady++; break;
         case 4: break;
-        case 5: totalWaiting++; break;
+        case 5:
+          if (thread->WaitReason == 5) { totalSuspended++; } else { totalWaiting++; }
+          break;
         case 6: totalWaiting++; break;
         case 7: totalReady++; break;
         default: totalWaiting++; break;

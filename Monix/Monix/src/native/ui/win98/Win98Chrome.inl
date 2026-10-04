@@ -24,15 +24,16 @@
 
   static void DrawTitleBar(HDC dc, const Canvas& c, const CoreMonitorThemeContext& ctx) {
     RECT titleBar = R(c, 0, 0, 1536, 28);
-    for (int x = titleBar.left; x < titleBar.right; ++x) {
-      float t = static_cast<float>(x - titleBar.left) / static_cast<float>(titleBar.right - titleBar.left);
-      int r = static_cast<int>(10 + t * 6.0);
-      int g = static_cast<int>(36 + t * 16.0);
-      int b = static_cast<int>(106 + t * 60.0);
-      RECT col = { x, titleBar.top, x + 1, titleBar.bottom };
-      Fill(dc, col, RGB(r, g, b));
+    if (c.assets && c.assets->windowHeaderResizable) {
+      BlitAsset(dc, c.assets->windowHeaderResizable, titleBar, 0, 0, 48, 45);
+    } else {
+      Fill(dc, titleBar, kWin98Navy);
     }
-    DrawTitleBarIcon(dc, c, 3, 5);
+    if (c.assets && c.assets->titleIcon) {
+      DrawIconEx(dc, X(c, 3), Y(c, 5), c.assets->titleIcon, S(c, 16), S(c, 16), 0, nullptr, DI_NORMAL);
+    } else {
+      DrawTitleBarIcon(dc, c, 3, 5);
+    }
     RECT textRect = Pad(titleBar, 2, 24, 2, 120);
     Text(dc, textRect, L"MONIX 1.0.0 - WEIRD STUFF SOFTWARE", c.fonts->titleBar, kWin98White,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -44,15 +45,55 @@
     const bool minP = (ctx.pressedButton == 300);
     const bool maxP = (ctx.pressedButton == 301);
     const bool closeP = (ctx.pressedButton == 302);
-    Fill(dc, btnMin, kWin98ButtonFace);
-    Win98Bevel(dc, btnMin, !minP);
-    Text(dc, minP ? Pad(btnMin, S(c,1),S(c,1),S(c,1),S(c,1)) : btnMin, L"_", c.fonts->menuFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    Fill(dc, btnMax, kWin98ButtonFace);
-    Win98Bevel(dc, btnMax, !maxP);
-    Text(dc, maxP ? Pad(btnMax, S(c,1),S(c,1),S(c,1),S(c,1)) : btnMax, L"\u25A1", c.fonts->menuFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    Fill(dc, btnClose, kWin98ButtonFace);
-    Win98Bevel(dc, btnClose, !closeP);
-    Text(dc, closeP ? Pad(btnClose, S(c,1),S(c,1),S(c,1),S(c,1)) : btnClose, L"X", c.fonts->titleBar, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+
+    auto drawCaptionBtn = [&](const RECT& b, bool pressed) {
+      const Gdiplus::Bitmap* img = pressed ? c.assets->buttonPressed : c.assets->buttonNormal;
+      if (img) {
+        BlitAsset(dc, img, b);
+      } else {
+        Fill(dc, b, kWin98ButtonFace);
+        Win98Bevel(dc, b, !pressed);
+      }
+    };
+    drawCaptionBtn(btnMin, minP);
+    drawCaptionBtn(btnMax, maxP);
+    drawCaptionBtn(btnClose, closeP);
+
+    const int gw = S(c, 1);
+    auto glyphOff = [](bool pressed) { return pressed ? 1 : 0; };
+
+    {
+      const int o = glyphOff(minP);
+      const int bw = btnMin.right - btnMin.left;
+      const int bh = btnMin.bottom - btnMin.top;
+      const int gy = btnMin.top + (bh * 7) / 10 + o;
+      Line(dc, btnMin.left + bw / 4 + o, gy, btnMin.right - bw / 4 + o, gy, kWin98Black, gw);
+    }
+    {
+      const int o = glyphOff(maxP);
+      const int bw = btnMax.right - btnMax.left;
+      const int bh = btnMax.bottom - btnMax.top;
+      const int l = btnMax.left + bw / 5 + o;
+      const int r = btnMax.right - bw / 5 + o;
+      const int t = btnMax.top + bh / 5 + o;
+      const int btm = btnMax.bottom - bh / 5 + o;
+      Line(dc, l, t, r, t, kWin98Black, gw);
+      Line(dc, l, t + gw, r, t + gw, kWin98Black, gw);
+      Line(dc, l, t, l, btm, kWin98Black, gw);
+      Line(dc, r, t, r, btm, kWin98Black, gw);
+      Line(dc, l, btm, r, btm, kWin98Black, gw);
+    }
+    {
+      const int o = glyphOff(closeP);
+      const int bw = btnClose.right - btnClose.left;
+      const int bh = btnClose.bottom - btnClose.top;
+      const int l = btnClose.left + bw / 4 + o;
+      const int r = btnClose.right - bw / 4 + o;
+      const int t = btnClose.top + bh / 4 + o;
+      const int btm = btnClose.bottom - bh / 4 + o;
+      Line(dc, l, t, r, btm, kWin98Black, gw);
+      Line(dc, r, t, l, btm, kWin98Black, gw);
+    }
     Line(dc, titleBar.left, titleBar.bottom - 1, titleBar.right, titleBar.bottom - 1, kWin98ButtonDkShadow);
   }
 

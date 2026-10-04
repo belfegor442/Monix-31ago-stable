@@ -303,6 +303,7 @@ $units = [System.Collections.Generic.List[object]]::new()
 
 function Add-Unit {
   param([string]$Src, [string]$Obj, [string]$Flags)
+  $Flags = "$Flags$script:tpFlags"
   $units.Add([pscustomobject]@{
     Src  = $Src
     Obj  = $Obj
@@ -351,6 +352,10 @@ $ulSrc = Join-Path $projectRoot "src\core"
 $ulTests = Join-Path $projectRoot "tests\core"
 $ulInc = "/I`"$ulSrc\events`" /I`"$ulSrc\eventbus`" /I`"$ulSrc\validation`" /I`"$ulSrc\collectors`" /I`"$ulSrc\security`" /I`"$ulSrc\integration`" /I`"$ulSrc\platform`" /I`"$ulSrc\platform\windows`" /I`"$ulSrc`" /I`"$projectRoot\src\native\kernel`" $collectorSubInc"
 $ulFlags = "/MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD $ulInc"
+
+# --- Vendored third_party (nlohmann/json, fmt, doctest, stb, spdlog) ---
+$thirdPartyDir = Join-Path $root "third_party"
+$script:tpFlags = " /I`"$thirdPartyDir`" /I`"$thirdPartyDir\fmt\include`" /D FMT_HEADER_ONLY /D SPDLOG_FMT_EXTERNAL /external:anglebrackets /external:W0 /external:I`"$thirdPartyDir`" /external:I`"$thirdPartyDir\fmt\include`""
 
 $units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Flags = ""; Args = "/c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`""; Exe = "ml64.exe"; Fp = $null; TrackDeps = $false; IsPch = $false; PchPath = $null })
 Add-Unit $hwCSource $hwCObjOutput "/MT /O1 /Zm200 /utf-8 $incSensors /W4"
@@ -419,6 +424,14 @@ Add-Scan (Join-Path $root "src\native\settings") "*.cpp" "native_" $nativeCommon
 Add-Scan (Join-Path $root "src\native\scram\rules") "*.cpp" "native_" $nativeCommon $true
 Add-Scan (Join-Path $root "src\native\updater") "*.cpp" "native_" $nativeCommon $true
 Add-Scan (Join-Path $root "src\native\ui") "*.cpp" "native_" $nativeCommon $false @("ShaderBrowserPanel.cpp")
+# Third-party library tests (doctest)
+$tpTestsDir = Join-Path $root "src\native\tests\thirdparty"
+if (Test-Path $tpTestsDir) {
+  foreach ($f in (Get-ChildItem -Path $tpTestsDir -Filter "*.cpp" -File)) {
+    $linkArgsStr += " `"$outputDir\native_$($f.BaseName).obj`""
+  }
+  Add-Scan $tpTestsDir "*.cpp" "native_" $nativeCommon $false
+}
 
 $coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform", "universal")
 foreach ($d in $coreDirs) {
@@ -447,12 +460,12 @@ if (-not (Test-Path $pchDir)) { New-Item -ItemType Directory -Path $pchDir | Out
 $winPchContent = "#ifndef NOMINMAX`r`n#define NOMINMAX`r`n#endif`r`n#include <windows.h>`r`n#include <string>`r`n#include <vector>`r`n#include <memory>`r`n#include <mutex>`r`n#include <atomic>`r`n#include <optional>`r`n#include <functional>`r`n#include <cstdint>`r`n"
 $appPchContent = "#include `"MonixApp.hpp`"`r`n"
 $pchGroups = @(
-  @{ Flags = $nativeCommon; App = $true },
-  @{ Flags = $nativeWithVk; App = $true },
-  @{ Flags = $nativeCommon; App = $false },
-  @{ Flags = $nativeWithVk; App = $false },
-  @{ Flags = $vkScanFlags;  App = $false },
-  @{ Flags = $ulFlags;      App = $false }
+  @{ Flags = "$nativeCommon$script:tpFlags"; App = $true },
+  @{ Flags = "$nativeWithVk$script:tpFlags"; App = $true },
+  @{ Flags = "$nativeCommon$script:tpFlags"; App = $false },
+  @{ Flags = "$nativeWithVk$script:tpFlags"; App = $false },
+  @{ Flags = "$vkScanFlags$script:tpFlags";  App = $false },
+  @{ Flags = "$ulFlags$script:tpFlags";      App = $false }
 )
 $pchSpecs = [System.Collections.Generic.List[object]]::new()
 $specN = 0

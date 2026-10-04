@@ -36,6 +36,59 @@
     }
   }
 
+  static void BlitAsset(HDC dc, const Gdiplus::Bitmap* img, const RECT& dest,
+                        int srcX = 0, int srcY = 0, int srcW = -1, int srcH = -1) {
+    if (!img) return;
+    if (dest.right <= dest.left || dest.bottom <= dest.top) return;
+    Gdiplus::Bitmap* raw = const_cast<Gdiplus::Bitmap*>(img);
+    const int iw = static_cast<int>(raw->GetWidth());
+    const int ih = static_cast<int>(raw->GetHeight());
+    if (srcW < 0) srcW = iw - srcX;
+    if (srcH < 0) srcH = ih - srcY;
+    if (srcW <= 0 || srcH <= 0 || srcX < 0 || srcY < 0 || srcX >= iw || srcY >= ih) return;
+    if (srcX + srcW > iw) srcW = iw - srcX;
+    if (srcY + srcH > ih) srcH = ih - srcY;
+    Gdiplus::Graphics gr(dc);
+    gr.SetInterpolationMode(Gdiplus::InterpolationModeNearestNeighbor);
+    gr.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHalf);
+    gr.SetSmoothingMode(Gdiplus::SmoothingModeNone);
+    const Gdiplus::Rect d(dest.left, dest.top, dest.right - dest.left, dest.bottom - dest.top);
+    gr.DrawImage(raw, d, srcX, srcY, srcW, srcH, Gdiplus::UnitPixel);
+  }
+
+  static void FillAssetPattern(HDC dc, const RECT& dest, const Gdiplus::Bitmap* img) {
+    if (!img) return;
+    if (dest.right <= dest.left || dest.bottom <= dest.top) return;
+    static const Gdiplus::Bitmap* cachedSrc = nullptr;
+    static HBRUSH cachedBrush = nullptr;
+    if (cachedSrc != img) {
+      if (cachedBrush) {
+        DeleteObject(cachedBrush);
+        cachedBrush = nullptr;
+      }
+      HBITMAP hbm = nullptr;
+      if (const_cast<Gdiplus::Bitmap*>(img)->GetHBITMAP(Gdiplus::Color(255, 0, 0, 0), &hbm) == Gdiplus::Ok && hbm) {
+        cachedBrush = CreatePatternBrush(hbm);
+        DeleteObject(hbm);
+      }
+      cachedSrc = img;
+    }
+    if (!cachedBrush) return;
+    HGDIOBJ old = SelectObject(dc, cachedBrush);
+    PatBlt(dc, dest.left, dest.top, dest.right - dest.left, dest.bottom - dest.top, PATCOPY);
+    SelectObject(dc, old);
+  }
+
+  static void Divider(HDC dc, const Canvas& c, int x1, int y, int x2) {
+    RECT r = { X(c, x1), Y(c, y), X(c, x2), Y(c, y + 2) };
+    if (c.assets && c.assets->dividerLine) {
+      BlitAsset(dc, c.assets->dividerLine, r);
+    } else {
+      Line(dc, r.left, r.top, r.right, r.top, kWin98ButtonShadow);
+      Line(dc, r.left, r.top + 1, r.right, r.top + 1, kWin98ButtonHighlight);
+    }
+  }
+
   static void Text(HDC dc, RECT rect, const std::wstring& text, HFONT font, COLORREF color, UINT format) {
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ oldFont = SelectObject(dc, font);

@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdint>
 #include <deque>
+#include <fmt/format.h>
+#include <fmt/xchar.h>
 #include <map>
 #include <mutex>
 #include <string>
@@ -96,17 +98,50 @@ public:
   void Clear() {
     std::lock_guard<std::mutex> lock(mutex_);
     baselines_.clear();
+    lastEmittedNs_.clear();
     snapshots_.clear();
     processHistory_.clear();
   }
 
 private:
+  // Absolute throughput/count limits are meaningless on modern hardware
+  // (NVMe bursts dwarf 100 MB/s), so those metrics only fire on statistical
+  // spikes relative to their own baseline (thresholds 0 = disabled).
+  // Physically bounded metrics keep real safety thresholds.
+  enum class ValueKind { kPercent, kTemp, kMs, kBytes, kCount };
+
+  static constexpr uint64_t kEmitCooldownNs = 300ULL * 1000000000ULL;  // 5 min
+
+  static std::wstring HumanValue(ValueKind kind, double value) {
+    switch (kind) {
+      case ValueKind::kBytes:  return fmt::format(L"{:.1f} MB/s", value / 1048576.0);
+      case ValueKind::kTemp:   return fmt::format(L"{:.0f}\u00B0C", value);
+      case ValueKind::kMs:     return fmt::format(L"{:.0f} ms", value);
+      case ValueKind::kCount:  return fmt::format(L"{:.0f}", value);
+      case ValueKind::kPercent:
+      default:                 return fmt::format(L"{:.0f}%", value);
+    }
+  }
+
+  // Rate-limits re-emission of the same anomaly: a sustained condition logs
+  // once, then stays quiet instead of re-firing every telemetry tick.
+  bool AllowEmit(const std::wstring& key, uint64_t tsNs) {
+    const auto it = lastEmittedNs_.find(key);
+    if (it != lastEmittedNs_.end() &&
+        tsNs >= it->second && (tsNs - it->second) < kEmitCooldownNs) {
+      return false;
+    }
+    lastEmittedNs_[key] = tsNs;
+    return true;
+  }
+
   void DetectSimple(std::vector<AnomalyResult>& results, uint64_t tsNs) {
     if (snapshots_.empty()) return;
     const auto& snap = snapshots_.back();
 
     auto check = [&](const std::wstring& name, double value,
-                      double warningThreshold, double criticalThreshold) {
+                      double warningThreshold, double criticalThreshold,
+                      ValueKind kind) {
       if (!std::isfinite(value)) return;
 
       const bool warningExceeded = warningThreshold > 0.0 && value >= warningThreshold;
@@ -142,29 +177,34 @@ private:
       r.severity = (criticalExceeded || deviation > 4.0 || deviation < -4.0) ?
         EventSeverity::Critical : EventSeverity::High;
       r.correlationId = L"ANOM-" + name + L"-" + std::to_wstring(tsNs);
+      if (!AllowEmit(name + L"|" + r.anomalyType, tsNs)) return;
       if (warningExceeded) {
-        r.description = name + L" exceeded threshold: " +
-          std::to_wstring(value) +
-          (criticalExceeded ? L" (critical)" : L" (warning)");
+        r.description = name + L" " +
+          (criticalExceeded ? L"critical" : L"warning") + L": " +
+          HumanValue(kind, value) + L" (limit " +
+          HumanValue(kind, criticalExceeded ? criticalThreshold : warningThreshold) +
+          L")";
       } else {
         r.description = name + L" " + r.anomalyType + L": " +
-          std::to_wstring(static_cast<int>(deviation)) + L"σ from mean";
+          HumanValue(kind, value) + L" (" +
+          fmt::format(L"{:+.0f}\u03C3", deviation) + L" from mean " +
+          HumanValue(kind, mean) + L")";
       }
       results.push_back(std::move(r));
     };
 
     double memUsedPct = (snap.memory.totalBytes > 0) ?
       (static_cast<double>(snap.memory.usedBytes) / static_cast<double>(snap.memory.totalBytes)) * 100.0 : 0.0;
-    check(L"cpu.pct", snap.cpu.pct, 80.0, 95.0);
-    check(L"memory.usedPct", memUsedPct, 85.0, 95.0);
-    check(L"gpu.pct", snap.gpu.pct, 80.0, 95.0);
-    check(L"gpu.tempC", snap.gpu.tempC, 80.0, 90.0);
-    check(L"thermal.cpuCoreTempC", snap.thermal.cpuCoreTempC, 75.0, 85.0);
-    check(L"network.latencyMs", static_cast<double>(snap.network.latencyMs), 100.0, 200.0);
-    check(L"network.pingRttMs", static_cast<double>(snap.network.pingRttMs), 100.0, 200.0);
-    check(L"storage.readBytesPerSec", static_cast<double>(snap.storage.readBytesPerSec), 50000000.0, 100000000.0);
-    check(L"storage.writeBytesPerSec", static_cast<double>(snap.storage.writeBytesPerSec), 50000000.0, 100000000.0);
-    check(L"processes.count", static_cast<double>(snap.processes.count), 500.0, 1000.0);
+    check(L"cpu.pct", snap.cpu.pct, 80.0, 95.0, ValueKind::kPercent);
+    check(L"memory.usedPct", memUsedPct, 85.0, 95.0, ValueKind::kPercent);
+    check(L"gpu.pct", snap.gpu.pct, 80.0, 95.0, ValueKind::kPercent);
+    check(L"gpu.tempC", snap.gpu.tempC, 80.0, 90.0, ValueKind::kTemp);
+    check(L"thermal.cpuCoreTempC", snap.thermal.cpuCoreTempC, 75.0, 85.0, ValueKind::kTemp);
+    check(L"network.latencyMs", static_cast<double>(snap.network.latencyMs), 0.0, 0.0, ValueKind::kMs);
+    check(L"network.pingRttMs", static_cast<double>(snap.network.pingRttMs), 0.0, 0.0, ValueKind::kMs);
+    check(L"storage.readBytesPerSec", static_cast<double>(snap.storage.readBytesPerSec), 0.0, 0.0, ValueKind::kBytes);
+    check(L"storage.writeBytesPerSec", static_cast<double>(snap.storage.writeBytesPerSec), 0.0, 0.0, ValueKind::kBytes);
+    check(L"processes.count", static_cast<double>(snap.processes.count), 0.0, 0.0, ValueKind::kCount);
   }
 
   void DetectPattern(std::vector<AnomalyResult>& results, uint64_t tsNs) {
@@ -191,7 +231,8 @@ private:
       r.severity = EventSeverity::Medium;
       r.correlationId = L"PATTERN-CPU-RISING-" + std::to_wstring(tsNs);
       r.description = L"CPU showing monotonic rise over 5 samples";
-      results.push_back(std::move(r));
+      if (AllowEmit(r.metricName + L"|" + r.anomalyType, tsNs))
+        results.push_back(std::move(r));
     }
 
     std::vector<double> tempVals;
@@ -215,7 +256,8 @@ private:
       r.correlationId = L"PATTERN-TEMP-RISING-" + std::to_wstring(tsNs);
       r.description = L"CPU temperature rising with " +
         std::to_wstring(static_cast<int>(tempVals.front())) + L"C current";
-      results.push_back(std::move(r));
+      if (AllowEmit(r.metricName + L"|" + r.anomalyType, tsNs))
+        results.push_back(std::move(r));
     }
   }
 
@@ -254,7 +296,8 @@ private:
           r.description = proc.name + L" (PID " + std::to_wstring(proc.pid) +
             L") CPU burst: " + std::to_wstring(static_cast<int>(proc.cpuPct)) +
             L"% vs avg " + std::to_wstring(static_cast<int>(avg)) + L"%";
-          results.push_back(std::move(r));
+          if (AllowEmit(L"process.cpu|burst|" + std::to_wstring(proc.pid), tsNs))
+            results.push_back(std::move(r));
         }
       }
     }
@@ -278,6 +321,7 @@ private:
   };
 
   std::map<std::wstring, BaselineEntry> baselines_;
+  std::map<std::wstring, uint64_t> lastEmittedNs_;
   std::deque<SystemSnapshot> snapshots_;
   std::map<int, ProcessHistory> processHistory_;
   uint64_t detectTick_ = 0;

@@ -23,12 +23,36 @@ SDK 10.0.26100. El build compila con **0 avisos**.
 ## Tests
 
 ```powershell
+# Suite principal (pipeline + presets + doctest):
 & "Monix\Monix\build\Monix.exe" --test
+
+# Suite Vulkan runtime (requiere GPU + Vulkan):
+& "Monix\Monix\build\Monix.exe" --test-vulkan
 ```
 
-- Core (colecciones + pipeline de eventos): **17/17**
-- Renderer (pipeline + runtime Vulkan): **19/21** — los 2 FAIL requieren
-  `slangc.exe` en PATH (ausente en este entorno; preexistente)
+`--test` (todo PASS, exit code 0):
+
+- Compilation Pipeline: **19/19**
+- Mega Drive Preset: **3/3**
+- doctest (libs third-party + ThemeManifest): **8/8 cases, 27 assertions**
+
+`--test-vulkan` (suite runtime Vulkan): **9/10** — el FAIL es
+`two_pass_pixels` (preexistente, no relacionado con `slangc`;
+`slangc_available` PASS).
+
+Las suites de core (`tests/core` — events, eventbus, validation, collectors)
+se ejecutan **in-app desde la pestaña de Diagnósticos** (KernelSelfTest), no
+vía `--test`.
+
+## Dependencias (third_party)
+
+| Lib | Uso |
+|-----|-----|
+| `nlohmann/json` | serialización JSON de registros de log |
+| `fmt` | formateo de strings/telemetría (header-only) |
+| `doctest` | framework de tests unitarios (`--test`) |
+| `stb_image` | decodificación de PNG (assets del tema) |
+| `spdlog` | logging con sinks (acoplado a fmt) |
 
 ## Layout
 
@@ -36,8 +60,8 @@ SDK 10.0.26100. El build compila con **0 avisos**.
 |------|---------|
 | `src/native` | App: MonixApp, UI, runtime de telemetría, scrm, updater |
 | `src/core` | Ultra Logger: colecciones, eventbus, validación, seguridad |
-| `tests/core` | Tests unitarios de core (suite `--test`) |
-| `Monix/Monix` | Fuentes de la app, assets y `build.ps1` |
+| `tests/core` | Tests unitarios de core (corren in-app en Diagnósticos) |
+| `Monix/Monix` | Fuentes de la app, assets, `build.ps1`, `third_party/` |
 | `docs` | Arquitectura, auditorías, plan de refactor, convenciones |
 
 ## Docs

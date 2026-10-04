@@ -10,6 +10,9 @@ SoundPlayer::SoundPlayer(std::filesystem::path soundDir, bool enabled, bool logg
 void SoundPlayer::PlayLogSound() {
   if (!enabled_ || !loggedIn_) return;
 
+  const std::filesystem::path soundFile = soundDir_ / L"Log" / L"log.wav";
+  if (!std::filesystem::exists(soundFile)) return;
+
   static const wchar_t* logAliases[] = {
     L"monix_log0", L"monix_log1", L"monix_log2",
     L"monix_log3", L"monix_log4", L"monix_log5",
@@ -21,8 +24,7 @@ void SoundPlayer::PlayLogSound() {
   const std::wstring alias = logAliases[idx % kMaxLogAliases];
   std::lock_guard<std::mutex> lock(mciMutex_);
   mciSendStringW((L"close " + alias).c_str(), nullptr, 0, nullptr);
-  const std::wstring soundFile = (soundDir_ / L"Log" / L"log.wav").wstring();
-  const std::wstring cmd = L"open \"" + soundFile + L"\" type waveaudio alias " + alias;
+  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type waveaudio alias " + alias;
   if (mciSendStringW(cmd.c_str(), nullptr, 0, nullptr) == 0) {
     mciSendStringW((L"play " + alias + L" from 0").c_str(), nullptr, 0, nullptr);
   }
@@ -35,10 +37,10 @@ void SoundPlayer::PlayAlertSound(int logLevel) {
   switch (static_cast<LogLevel>(logLevel)) {
     case LogLevel::Critical:
     case LogLevel::Error:
-      soundFile = soundDir_ / L"Log" / L"Error.mp3";
+      soundFile = soundDir_ / L"Log" / L"Error.wav";
       break;
     case LogLevel::Warn:
-      soundFile = soundDir_ / L"Log" / L"Warning.mp3";
+      soundFile = soundDir_ / L"Log" / L"Warning.wav";
       break;
     default:
       return;
@@ -48,7 +50,7 @@ void SoundPlayer::PlayAlertSound(int logLevel) {
 
   std::lock_guard<std::mutex> lock(mciMutex_);
   mciSendStringW(L"close monix_alert", nullptr, 0, nullptr);
-  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type mpegvideo alias monix_alert";
+  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type waveaudio alias monix_alert";
   if (mciSendStringW(cmd.c_str(), nullptr, 0, nullptr) == 0) {
     mciSendStringW(L"play monix_alert notify", nullptr, 0, nullptr);
   }
@@ -57,12 +59,12 @@ void SoundPlayer::PlayAlertSound(int logLevel) {
 void SoundPlayer::PlayClickSound() {
   if (!enabled_ || !loggedIn_) return;
 
-  const std::filesystem::path soundFile = soundDir_ / L"App" / L"click.mp3";
+  const std::filesystem::path soundFile = soundDir_ / L"App" / L"click.wav";
   if (!std::filesystem::exists(soundFile)) return;
 
   std::lock_guard<std::mutex> lock(mciMutex_);
   mciSendStringW(L"close monix_click", nullptr, 0, nullptr);
-  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type mpegvideo alias monix_click";
+  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type waveaudio alias monix_click";
   if (mciSendStringW(cmd.c_str(), nullptr, 0, nullptr) == 0) {
     mciSendStringW(L"play monix_click notify", nullptr, 0, nullptr);
   }

@@ -4,6 +4,7 @@
 #include "../core/TextUtils.hpp"
 
 #include <windows.h>
+#include <nlohmann/json.hpp>
 #include <chrono>
 #include <codecvt>
 #include <filesystem>
@@ -226,25 +227,24 @@ void MonixApp::PushLog(
     }
 
     if (config_.logJsonEnabled) {
-      std::wstring json =
-        L"{\"timestamp\":\"" + EscapeJson(entry.fullTimestamp) +
-        L"\",\"first_timestamp\":\"" + EscapeJson(entry.firstFullTimestamp) +
-        L"\",\"level\":\"" + EscapeJson(entry.severity) +
-        L"\",\"event_type\":\"" + EscapeJson(EventTypeName(entry.eventType)) +
-        L"\",\"domain\":\"" + EscapeJson(entry.domain) +
-        L"\",\"module\":\"" + EscapeJson(entry.module) +
-        L"\",\"service\":\"" + EscapeJson(entry.service) +
-        L"\",\"message\":\"" + EscapeJson(entry.message) +
-        L"\",\"metadata\":\"" + EscapeJson(entry.metadata) +
-        L"\",\"session_id\":\"" + EscapeJson(entry.sessionId) +
-        L"\",\"user_id\":\"" + EscapeJson(entry.userId) +
-        L"\",\"event_id\":" + std::to_wstring(entry.eventId) +
-        L",\"sequence_id\":" + std::to_wstring(entry.sequenceId) +
-        L",\"process_id\":" + std::to_wstring(entry.processId) +
-        L",\"thread_id\":" + std::to_wstring(entry.threadId) +
-        L",\"repeat_count\":" + std::to_wstring(entry.repeatCount) +
-        L"}";
-      pendingJsonLogs_.push_back(std::move(json));
+      nlohmann::json record;
+      record["timestamp"] = WideToUtf8(entry.fullTimestamp);
+      record["first_timestamp"] = WideToUtf8(entry.firstFullTimestamp);
+      record["level"] = WideToUtf8(entry.severity);
+      record["event_type"] = WideToUtf8(EventTypeName(entry.eventType));
+      record["domain"] = WideToUtf8(entry.domain);
+      record["module"] = WideToUtf8(entry.module);
+      record["service"] = WideToUtf8(entry.service);
+      record["message"] = WideToUtf8(entry.message);
+      record["metadata"] = WideToUtf8(entry.metadata);
+      record["session_id"] = WideToUtf8(entry.sessionId);
+      record["user_id"] = WideToUtf8(entry.userId);
+      record["event_id"] = entry.eventId;
+      record["sequence_id"] = entry.sequenceId;
+      record["process_id"] = entry.processId;
+      record["thread_id"] = entry.threadId;
+      record["repeat_count"] = entry.repeatCount;
+      pendingJsonLogs_.push_back(Utf8ToWide(record.dump()));
     }
   }
 }

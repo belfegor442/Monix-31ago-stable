@@ -6,7 +6,7 @@
     const int toolbarH = 24;
     RECT toolbarBg = R(c, 16, toolbarY, width - 18, toolbarH);
     Fill(dc, toolbarBg, kWin98ButtonFace);
-    Line(dc, toolbarBg.left, toolbarBg.bottom - 1, toolbarBg.right, toolbarBg.bottom - 1, kWin98ButtonShadow);
+    Divider(dc, c, 16, toolbarY + 22, width - 2);
 
     static const std::array<const wchar_t*, 6> toolBtns {{ L"  CLEAR  ", L"  PAUSE  ", L"  SEARCH  ", L"  JSON  ", L"  CSV  ", L"  COPY  " }};
     int tbX = 20;
@@ -14,17 +14,28 @@
       int bw = static_cast<int>(MeasureTextWidth(dc, toolBtns[ti], static_cast<int>(wcslen(toolBtns[ti])), c.fonts->smallFont) / c.scale) + 12;
       RECT btn = R(c, tbX, toolbarY + 2, bw, 18);
       const bool isPressed = (ctx.pressedButton == ti);
-      Fill(dc, btn, kWin98ButtonFace);
-      Win98Bevel(dc, btn, !isPressed);
+      const Gdiplus::Bitmap* toolImg = isPressed ? c.assets->buttonPressed : c.assets->buttonNormal;
+      if (toolImg) {
+        BlitAsset(dc, toolImg, btn);
+      } else {
+        Fill(dc, btn, kWin98ButtonFace);
+        Win98Bevel(dc, btn, !isPressed);
+      }
       RECT inner = Pad(btn, S(c, isPressed ? 3 : 2), S(c, isPressed ? 3 : 2), S(c, isPressed ? 3 : 2), S(c, isPressed ? 3 : 2));
       Text(dc, inner, toolBtns[ti], c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       tbX += bw + 4;
     }
 
     RECT pausedRect = R(c, width - 200, toolbarY + 2, 160, 18);
-    Fill(dc, pausedRect, kWin98ButtonFace);
     const bool livePressed = (ctx.pressedButton == 6);
-    Win98Bevel(dc, pausedRect, !livePressed);
+    const Gdiplus::Bitmap* liveImg = livePressed ? c.assets->buttonPressed
+        : (ctx.livePaused ? c.assets->buttonInactive : c.assets->buttonNormal);
+    if (liveImg) {
+      BlitAsset(dc, liveImg, pausedRect);
+    } else {
+      Fill(dc, pausedRect, kWin98ButtonFace);
+      Win98Bevel(dc, pausedRect, !livePressed);
+    }
     Text(dc, pausedRect, ctx.livePaused ? L"  LIVE [PAUSED]" : L"  LIVE [ACTIVE]", c.fonts->smallFont,
          ctx.livePaused ? RGB(180, 120, 0) : kWin98Navy, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
@@ -32,15 +43,19 @@
     const int filterH = 20;
     RECT filterBg = R(c, 16, filterY, width - 18, filterH);
     Fill(dc, filterBg, kWin98Gray);
-    Line(dc, filterBg.left, filterBg.bottom - 1, filterBg.right, filterBg.bottom - 1, kWin98ButtonHighlight);
+    Divider(dc, c, 16, filterY + 18, width - 2);
 
     int infoCount = 0, warnCount = 0, errorCount = 0, critCount = 0;
     int totalCount = 0;
     std::vector<const LogEntry*> filtered;
     if (ctx.logs && !ctx.logs->empty()) {
-      totalCount = static_cast<int>(ctx.logs->size());
-      filtered.reserve(ctx.logs->size());
-      for (const auto& e : *ctx.logs) {
+      const std::size_t limit = ctx.livePaused
+          ? (std::min)(ctx.pausedAtCount, ctx.logs->size())
+          : ctx.logs->size();
+      totalCount = static_cast<int>(limit);
+      filtered.reserve(limit);
+      for (std::size_t ei = 0; ei < limit; ++ei) {
+        const LogEntry& e = (*ctx.logs)[ei];
         if (e.level == LogLevel::Info) ++infoCount;
         else if (e.level == LogLevel::Warn) ++warnCount;
         else if (e.level == LogLevel::Error) ++errorCount;
@@ -72,12 +87,18 @@
     for (int fi = 0; fi < 5; ++fi) {
       wchar_t buf[32];
       swprintf_s(buf, L"%ls (%04d)", filters[fi].label, filters[fi].count);
-      int bw = static_cast<int>(MeasureTextWidth(dc, buf, static_cast<int>(wcslen(buf)), c.fonts->smallFont) / c.scale) + 14;
+      int bw = static_cast<int>(MeasureTextWidth(dc, buf, static_cast<int>(wcslen(buf)), c.fonts->smallFont) / c.scale) + 32;
       RECT fbtn = R(c, fbX, filterY + 2, bw, 16);
       const bool isActive = (ctx.activeFilter == kFilterMap[fi]);
       Fill(dc, fbtn, isActive ? kWin98Highlight : kWin98White);
       Win98Bevel(dc, fbtn, !isActive);
-      Text(dc, fbtn, buf, c.fonts->smallFont, isActive ? kWin98HighlightText : filters[fi].color,
+      const Gdiplus::Bitmap* radioImg = isActive ? c.assets->ratioSelected : c.assets->ratio;
+      if (radioImg) {
+        RECT iconRect = { fbtn.left + S(c, 3), fbtn.top + S(c, 2), fbtn.left + S(c, 15), fbtn.top + S(c, 14) };
+        BlitAsset(dc, radioImg, iconRect);
+      }
+      RECT textR = { fbtn.left + S(c, 16), fbtn.top, fbtn.right - S(c, 2), fbtn.bottom };
+      Text(dc, textR, buf, c.fonts->smallFont, isActive ? kWin98HighlightText : filters[fi].color,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       fbX += bw + 4;
     }
@@ -98,7 +119,7 @@
       Text(dc, colRect, logCols[ci].label, c.fonts->smallFont, kWin98Black,
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
-    Line(dc, X(c, 18), Y(c, headerY + headerH), X(c, width - 34), Y(c, headerY + headerH), kWin98ButtonShadow);
+    Divider(dc, c, 18, headerY + headerH - 1, width - 34);
 
     const int consoleTopY = headerY + headerH;
     const int scrollH = height - 48 - (toolbarH + 4 + filterH + 4 + headerH + 4);
@@ -107,30 +128,50 @@
     Win98Bevel(dc, consoleBg, true);
 
     RECT scrollBar = R(c, 16 + width - 30, consoleTopY, 14, scrollH);
-    Fill(dc, scrollBar, kWin98Gray);
-    Win98Bevel(dc, scrollBar, true);
+    if (c.assets->sliderBackground) {
+      BlitAsset(dc, c.assets->sliderBackground, scrollBar);
+    } else {
+      Fill(dc, scrollBar, kWin98Gray);
+      Win98Bevel(dc, scrollBar, true);
+    }
     RECT scrollBtn = R(c, 16 + width - 28, consoleTopY + 2, 10, 10);
-    Fill(dc, scrollBtn, kWin98ButtonFace);
-    Win98Bevel(dc, scrollBtn, false);
+    if (c.assets->buttonNormal) {
+      BlitAsset(dc, c.assets->buttonNormal, scrollBtn);
+    } else {
+      Fill(dc, scrollBtn, kWin98ButtonFace);
+      Win98Bevel(dc, scrollBtn, false);
+    }
     Text(dc, scrollBtn, L"\u25B2", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     RECT scrollBtn2 = R(c, 16 + width - 28, consoleTopY + scrollH - 12, 10, 10);
-    Fill(dc, scrollBtn2, kWin98ButtonFace);
-    Win98Bevel(dc, scrollBtn2, false);
+    if (c.assets->buttonNormal) {
+      BlitAsset(dc, c.assets->buttonNormal, scrollBtn2);
+    } else {
+      Fill(dc, scrollBtn2, kWin98ButtonFace);
+      Win98Bevel(dc, scrollBtn2, false);
+    }
     Text(dc, scrollBtn2, L"\u25BC", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     RECT logTrackInner = { scrollBar.left + 2, scrollBar.top + 12, scrollBar.right - 2, scrollBar.bottom - 12 };
-    Fill(dc, logTrackInner, RGB(170, 170, 170));
-    HPEN logTrackPen = CreatePen(PS_SOLID, 1, RGB(150, 150, 150));
-    HGDIOBJ oldLTP = SelectObject(dc, logTrackPen);
-    for (int ty2 = logTrackInner.top + 2; ty2 < logTrackInner.bottom - 2; ty2 += 3) {
-      MoveToEx(dc, logTrackInner.left, ty2, nullptr);
-      LineTo(dc, logTrackInner.right - 1, ty2);
+    if (c.assets->sidebarUnderside) {
+      FillAssetPattern(dc, logTrackInner, c.assets->sidebarUnderside);
+    } else {
+      Fill(dc, logTrackInner, RGB(170, 170, 170));
+      HPEN logTrackPen = CreatePen(PS_SOLID, 1, RGB(150, 150, 150));
+      HGDIOBJ oldLTP = SelectObject(dc, logTrackPen);
+      for (int ty2 = logTrackInner.top + 2; ty2 < logTrackInner.bottom - 2; ty2 += 3) {
+        MoveToEx(dc, logTrackInner.left, ty2, nullptr);
+        LineTo(dc, logTrackInner.right - 1, ty2);
+      }
+      SelectObject(dc, oldLTP);
+      DeleteObject(logTrackPen);
     }
-    SelectObject(dc, oldLTP);
-    DeleteObject(logTrackPen);
 
     int logEntryCount = 0;
-    if (ctx.logs) logEntryCount = static_cast<int>(ctx.logs->size());
+    if (ctx.logs) {
+      logEntryCount = static_cast<int>(ctx.livePaused
+          ? (std::min)(ctx.pausedAtCount, ctx.logs->size())
+          : ctx.logs->size());
+    }
     const int lineH = 17;
     const int filteredCount = static_cast<int>(filtered.size());
     const int maxLines = scrollH / (lineH + 1);
@@ -141,8 +182,12 @@
     int thumbTrackH = scrollH - 24 - thumbH;
     int thumbY = consoleTopY + 12 + static_cast<int>(scrollRatio * thumbTrackH);
     RECT scrollThumb = R(c, 742, thumbY, 10, thumbH);
-    Fill(dc, scrollThumb, kWin98ButtonFace);
-    Win98Bevel(dc, scrollThumb, false);
+    if (c.assets->sliderHandle) {
+      BlitAsset(dc, c.assets->sliderHandle, scrollThumb);
+    } else {
+      Fill(dc, scrollThumb, kWin98ButtonFace);
+      Win98Bevel(dc, scrollThumb, false);
+    }
 
     int ly = consoleTopY + 2;
     const int maxX = 16 + width - 56;
@@ -187,7 +232,10 @@
     const int lineH = 17;
     int alertCount = 0;
     if (ctx.logs && !ctx.logs->empty()) {
-      for (int i = static_cast<int>(ctx.logs->size()) - 1; i >= 0 && alertCount < 15; --i) {
+      const int alertLimit = static_cast<int>(ctx.livePaused
+          ? (std::min)(ctx.pausedAtCount, ctx.logs->size())
+          : ctx.logs->size());
+      for (int i = alertLimit - 1; i >= 0 && alertCount < 15; --i) {
         const auto& e = (*ctx.logs)[i];
         bool isAlert = e.level == LogLevel::Warn || e.level == LogLevel::Error ||
                        e.level == LogLevel::Critical;
@@ -218,15 +266,27 @@
     Win98Bevel(dc, consoleBg, true);
 
     RECT scrollBar = R(c, 822, 110, 16, 228);
-    Fill(dc, scrollBar, kWin98Gray);
-    Win98Bevel(dc, scrollBar, true);
+    if (c.assets->sliderBackground) {
+      BlitAsset(dc, c.assets->sliderBackground, scrollBar);
+    } else {
+      Fill(dc, scrollBar, kWin98Gray);
+      Win98Bevel(dc, scrollBar, true);
+    }
     RECT scrollBtn = R(c, 824, 112, 12, 12);
-    Fill(dc, scrollBtn, kWin98ButtonFace);
-    Win98Bevel(dc, scrollBtn, false);
+    if (c.assets->buttonNormal) {
+      BlitAsset(dc, c.assets->buttonNormal, scrollBtn);
+    } else {
+      Fill(dc, scrollBtn, kWin98ButtonFace);
+      Win98Bevel(dc, scrollBtn, false);
+    }
     Text(dc, scrollBtn, L"\u25B2", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     RECT scrollBtn2 = R(c, 824, 326, 12, 12);
-    Fill(dc, scrollBtn2, kWin98ButtonFace);
-    Win98Bevel(dc, scrollBtn2, false);
+    if (c.assets->buttonNormal) {
+      BlitAsset(dc, c.assets->buttonNormal, scrollBtn2);
+    } else {
+      Fill(dc, scrollBtn2, kWin98ButtonFace);
+      Win98Bevel(dc, scrollBtn2, false);
+    }
     Text(dc, scrollBtn2, L"\u25BC", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
     int ly = 116;

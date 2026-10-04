@@ -20,10 +20,10 @@ void MonixApp::PlayAlertSound(LogLevel level) {
   switch (level) {
     case LogLevel::Critical:
     case LogLevel::Error:
-      soundFile = paths_.soundDir / L"Log" / L"Error.mp3";
+      soundFile = paths_.soundDir / L"Log" / L"Error.wav";
       break;
     case LogLevel::Warn:
-      soundFile = paths_.soundDir / L"Log" / L"Warning.mp3";
+      soundFile = paths_.soundDir / L"Log" / L"Warning.wav";
       break;
     default:
       return;
@@ -34,7 +34,7 @@ void MonixApp::PlayAlertSound(LogLevel level) {
   }
 
   mciSendStringW(L"close monix_alert", nullptr, 0, nullptr);
-  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type mpegvideo alias monix_alert";
+  const std::wstring cmd = L"open \"" + soundFile.wstring() + L"\" type waveaudio alias monix_alert";
   if (mciSendStringW(cmd.c_str(), nullptr, 0, nullptr) == 0) {
     mciSendStringW(L"play monix_alert notify", nullptr, 0, nullptr);
   }

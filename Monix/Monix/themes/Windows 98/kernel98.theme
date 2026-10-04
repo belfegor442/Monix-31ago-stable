@@ -1,0 +1,28 @@
+; Monix theme manifest
+; Windows-style .theme file (INI) loaded by Monix at runtime.
+; Paths are relative to the Monix root directory.
+
+[Theme]
+DisplayName=Windows 98
+ThemeId={D2B3C098-0001-4265-9800-0057696E3938}
+Author=Weird Stuff Software
+Shell=Monix
+
+[VisualStyles]
+ColorStyle=NormalColor
+Size=1
+
+[Monix]
+ThemeMode=4
+AssetDir=themes\Windows 98\Assets
+UIFont=themes\Windows 98\MS Sans Serif Bold.ttf
+LogFont=fonts\Perfect DOS VGA 437 Win.ttf
+
+[Control Panel\Colors]
+ActiveTitle=0 0 128
+InactiveTitle=128 128 128
+ButtonFace=192 192 192
+ButtonText=0 0 0
+Background=0 128 128
+Window=255 255 255
+WindowText=0 0 0

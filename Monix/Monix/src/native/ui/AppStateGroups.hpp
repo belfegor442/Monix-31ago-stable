@@ -5,6 +5,7 @@
 #endif
 #include <windows.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -25,6 +26,8 @@ struct LogState {
   int scroll = 0;
   LogFilter activeFilter = LogFilter::All;
   bool livePaused = false;
+  std::size_t pausedAtCount = 0;
+  bool freezeActive = false;
   std::uint64_t nextEventId = 1;
   std::vector<double> warnHistory;
   std::vector<double> errHistory;

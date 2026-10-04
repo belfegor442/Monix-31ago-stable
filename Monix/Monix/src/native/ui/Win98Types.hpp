@@ -32,6 +32,7 @@ struct Win98Assets {
   Gdiplus::Bitmap* toggleActive = nullptr;
   Gdiplus::Bitmap* toggleInactive = nullptr;
   Gdiplus::Bitmap* toggleSelected = nullptr;
+  HICON titleIcon = nullptr;
 
   void Clear() {
     auto del = [](Gdiplus::Bitmap*& p) { delete p; p = nullptr; };
@@ -43,6 +44,7 @@ struct Win98Assets {
     del(progressFill); del(ratio); del(ratioInactive); del(ratioSelected);
     del(sidebarUnderside); del(sliderBackground); del(sliderHandle);
     del(toggleActive); del(toggleInactive); del(toggleSelected);
+    if (titleIcon) { DestroyIcon(titleIcon); titleIcon = nullptr; }
   }
 };
 

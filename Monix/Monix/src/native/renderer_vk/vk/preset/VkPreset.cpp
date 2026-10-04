@@ -300,6 +300,7 @@ bool vk_preset::loadPresetReflection(VkCtx& ctx, uint32_t width, uint32_t height
             return false;
         }
 
+        pass.valid = true;
         if (logf) fprintf(logf, "  pipeline OK\n");
 
         pass.width = width;

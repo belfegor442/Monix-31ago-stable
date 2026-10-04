@@ -34,11 +34,16 @@ std::array<RECT, 6> MonixApp::LogFilterRects(const RECT& clientRect) const {
 }
 
 int MonixApp::CountFilteredLogs() const {
+  const bool freezeLogs = state_.logState.livePaused || config_.pauseLiveLogs;
+  const std::size_t logLimit = freezeLogs
+      ? (std::min)(state_.logState.pausedAtCount, state_.logState.entries.size())
+      : state_.logState.entries.size();
   if (state_.logState.activeFilter == LogFilter::All) {
-    return static_cast<int>(state_.logState.entries.size());
+    return static_cast<int>(logLimit);
   }
   int count = 0;
-  for (const auto& e : state_.logState.entries) {
+  for (std::size_t i = 0; i < logLimit; ++i) {
+    const auto& e = state_.logState.entries[i];
     switch (state_.logState.activeFilter) {
       case LogFilter::Warn:
         if (e.level == LogLevel::Warn) ++count;
@@ -75,7 +80,7 @@ void MonixApp::DrawLogToolbar(HDC dc, const RECT& clientRect) {
   };
 
   drawBtn(r.clear, L"CLEAR", ColorRole::White);
-  drawBtn(r.pause, state_.logState.livePaused ? L"RESUME" : L"PAUSE", state_.logState.livePaused ? ColorRole::Success : ColorRole::Warning);
+  drawBtn(r.pause, (state_.logState.livePaused || config_.pauseLiveLogs) ? L"RESUME" : L"PAUSE", (state_.logState.livePaused || config_.pauseLiveLogs) ? ColorRole::Success : ColorRole::Warning);
   drawBtn(r.search, L"SEARCH", ColorRole::Primary);
   drawBtn(r.json, L"JSON", ColorRole::Dim);
   drawBtn(r.csv, L"CSV", ColorRole::Dim);
@@ -241,29 +246,33 @@ void MonixApp::DrawLogView(HDC dc, const RECT& clientRect) {
 
   std::vector<int> filteredIndices;
   filteredIndices.reserve(state_.logState.entries.size());
-  for (int i = 0; i < static_cast<int>(state_.logState.entries.size()); ++i) {
+  const bool freezeLogs = state_.logState.livePaused || config_.pauseLiveLogs;
+  const std::size_t logLimit = freezeLogs
+      ? (std::min)(state_.logState.pausedAtCount, state_.logState.entries.size())
+      : state_.logState.entries.size();
+  for (std::size_t i = 0; i < logLimit; ++i) {
     const auto& e = state_.logState.entries[i];
     switch (state_.logState.activeFilter) {
       case LogFilter::All:
-        filteredIndices.push_back(i);
+        filteredIndices.push_back(static_cast<int>(i));
         break;
       case LogFilter::Warn:
-        if (e.level == LogLevel::Warn) filteredIndices.push_back(i);
+        if (e.level == LogLevel::Warn) filteredIndices.push_back(static_cast<int>(i));
         break;
       case LogFilter::Err:
-        if (e.level == LogLevel::Error) filteredIndices.push_back(i);
+        if (e.level == LogLevel::Error) filteredIndices.push_back(static_cast<int>(i));
         break;
       case LogFilter::Crit:
-        if (e.level == LogLevel::Critical) filteredIndices.push_back(i);
+        if (e.level == LogLevel::Critical) filteredIndices.push_back(static_cast<int>(i));
         break;
       case LogFilter::Net:
-        if (e.domain == L"NETWORK") filteredIndices.push_back(i);
+        if (e.domain == L"NETWORK") filteredIndices.push_back(static_cast<int>(i));
         break;
       case LogFilter::Kernel:
-        if (e.domain == L"KERNEL") filteredIndices.push_back(i);
+        if (e.domain == L"KERNEL") filteredIndices.push_back(static_cast<int>(i));
         break;
       case LogFilter::Info:
-        if (e.level == LogLevel::Info) filteredIndices.push_back(i);
+        if (e.level == LogLevel::Info) filteredIndices.push_back(static_cast<int>(i));
         break;
     }
   }

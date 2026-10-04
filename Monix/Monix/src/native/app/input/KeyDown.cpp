@@ -54,6 +54,7 @@ void MonixApp::HandleCoreMonitorKeyDown(HWND hwnd, WPARAM wParam) {
     InvalidateRect(hwnd, nullptr, FALSE);
     return;
   }
+  HandleFunctionHotkeys(hwnd, wParam);
 }
 
 bool MonixApp::HandleShaderSearchKeys(HWND hwnd, WPARAM wParam, bool ctrlHeld) {

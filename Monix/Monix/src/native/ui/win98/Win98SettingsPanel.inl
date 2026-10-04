@@ -44,7 +44,12 @@
       }
 
       RECT iconRect = { X(c, catX + 8), Y(c, catItemY + 3), X(c, catX + 22), Y(c, catItemY + 19) };
-      Fill(dc, iconRect, selected ? kWin98Highlight : RGB(240, 240, 240));
+      const Gdiplus::Bitmap* catFrame = selected ? c.assets->innerFrame : c.assets->innerFrameInverted;
+      if (catFrame) {
+        BlitAsset(dc, catFrame, iconRect);
+      } else {
+        Fill(dc, iconRect, selected ? kWin98Highlight : RGB(240, 240, 240));
+      }
       Text(dc, R(c, catX + 8, catItemY + 2, 14, 18), categories[i].icon,
            c.fonts->menuFont, selected ? kWin98HighlightText : kWin98Black,
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -72,13 +77,21 @@
            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
       RECT btnMinus = R(c, x + w - 44, y, 18, 20);
-      Fill(dc, btnMinus, kWin98ButtonFace);
-      Win98Bevel(dc, btnMinus, false);
+      if (c.assets->buttonNormal) {
+        BlitAsset(dc, c.assets->buttonNormal, btnMinus);
+      } else {
+        Fill(dc, btnMinus, kWin98ButtonFace);
+        Win98Bevel(dc, btnMinus, false);
+      }
       Text(dc, btnMinus, L"-", c.fonts->titleBar, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
       RECT btnPlus = R(c, x + w - 22, y, 18, 20);
-      Fill(dc, btnPlus, kWin98ButtonFace);
-      Win98Bevel(dc, btnPlus, false);
+      if (c.assets->buttonNormal) {
+        BlitAsset(dc, c.assets->buttonNormal, btnPlus);
+      } else {
+        Fill(dc, btnPlus, kWin98ButtonFace);
+        Win98Bevel(dc, btnPlus, false);
+      }
       Text(dc, btnPlus, L"+", c.fonts->titleBar, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     };
 
@@ -87,14 +100,19 @@
       Text(dc, labelBg, label, c.fonts->menuFont, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 
       RECT checkBg = R(c, x + w - 28, y + 2, 16, 16);
-      Fill(dc, checkBg, kWin98White);
-      Win98Bevel(dc, checkBg, true);
-      if (enabled) {
-        HGDIOBJ oldF = SelectObject(dc, c.fonts->menuFont);
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, kWin98Black);
-        DrawTextW(dc, L"\u2713", -1, &checkBg, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        SelectObject(dc, oldF);
+      const Gdiplus::Bitmap* toggleImg = enabled ? c.assets->toggleSelected : c.assets->toggleInactive;
+      if (toggleImg) {
+        BlitAsset(dc, toggleImg, checkBg);
+      } else {
+        Fill(dc, checkBg, kWin98White);
+        Win98Bevel(dc, checkBg, true);
+        if (enabled) {
+          HGDIOBJ oldF = SelectObject(dc, c.fonts->menuFont);
+          SetBkMode(dc, TRANSPARENT);
+          SetTextColor(dc, kWin98Black);
+          DrawTextW(dc, L"\u2713", -1, &checkBg, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+          SelectObject(dc, oldF);
+        }
       }
     };
 
@@ -105,7 +123,7 @@
     if (selectedCat == 0) {
       Text(dc, R(c, sx, sy, sw, 20), L"System Settings", c.fonts->titleBar, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 28;
-      Line(dc, X(c, sx), Y(c, sy), X(c, sx + sw), Y(c, sy), kWin98ButtonShadow);
+      Divider(dc, c, sx, sy, sx + sw);
       sy += 8;
 
       DrawToggleRow(sx, sy, sw, L"Always on Top", cfg.alwaysOnTop); sy += 28;
@@ -140,7 +158,7 @@
     } else if (selectedCat == 1) {
       Text(dc, R(c, sx, sy, sw, 20), L"Display Settings", c.fonts->titleBar, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 28;
-      Line(dc, X(c, sx), Y(c, sy), X(c, sx + sw), Y(c, sy), kWin98ButtonShadow);
+      Divider(dc, c, sx, sy, sx + sw);
       sy += 8;
 
       DrawToggleRow(sx, sy, sw, L"CRT Shader Effect", cfg.crtEnabled); sy += 28;
@@ -172,7 +190,7 @@
     } else if (selectedCat == 2) {
       Text(dc, R(c, sx, sy, sw, 20), L"Telemetry Settings", c.fonts->titleBar, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 28;
-      Line(dc, X(c, sx), Y(c, sy), X(c, sx + sw), Y(c, sy), kWin98ButtonShadow);
+      Divider(dc, c, sx, sy, sx + sw);
       sy += 8;
 
       DrawToggleRow(sx, sy, sw, L"Analytics History", cfg.analyticsHistoryEnabled); sy += 28;
@@ -198,7 +216,7 @@
     } else if (selectedCat == 3) {
       Text(dc, R(c, sx, sy, sw, 20), L"Logging Settings", c.fonts->titleBar, kWin98Black, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 28;
-      Line(dc, X(c, sx), Y(c, sy), X(c, sx + sw), Y(c, sy), kWin98ButtonShadow);
+      Divider(dc, c, sx, sy, sx + sw);
       sy += 8;
 
       std::wstring logLevels[] = { L"Debug", L"Info", L"Warn", L"Error", L"Critical" };
@@ -227,7 +245,7 @@
     } else if (selectedCat == 4) {
       Text(dc, R(c, sx, sy, sw, 20), L"Security / SCRAM", c.fonts->titleBar, kWin98Red, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 28;
-      Line(dc, X(c, sx), Y(c, sy), X(c, sx + sw), Y(c, sy), kWin98ButtonShadow);
+      Divider(dc, c, sx, sy, sx + sw);
       sy += 8;
 
       RECT dangerBg = R(c, sx, sy, sw, 80);
@@ -284,7 +302,7 @@
     } else if (selectedCat == 5) {
       Text(dc, R(c, sx, sy, sw, 20), L"About MONIX", c.fonts->titleBar, kWin98Navy, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 28;
-      Line(dc, X(c, sx), Y(c, sy), X(c, sx + sw), Y(c, sy), kWin98ButtonShadow);
+      Divider(dc, c, sx, sy, sx + sw);
       sy += 12;
 
       RECT logoBg = R(c, sx, sy, sw, 80);
@@ -304,6 +322,11 @@
       Text(dc, R(c, sx + 16, sy + 56, sw - 32, 14), L"\u00A9 2025 Weird Stuff Software", c.fonts->smallFont, RGB(120, 150, 220),
            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       sy += 96;
+
+      if (c.assets->icons) {
+        RECT iconsStrip = { X(c, sx + (sw - 104) / 2), Y(c, sy - 13), X(c, sx + (sw - 104) / 2 + 104), Y(c, sy - 4) };
+        BlitAsset(dc, c.assets->icons, iconsStrip);
+      }
 
       RECT aboutInfo = R(c, sx, sy, sw, 180);
       Fill(dc, aboutInfo, kWin98White);

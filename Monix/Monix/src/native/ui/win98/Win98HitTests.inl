@@ -58,7 +58,7 @@
     for (int fi = 0; fi < 5; ++fi) {
       wchar_t buf[32];
       swprintf_s(buf, L"%ls (%04d)", labels[fi], 0);
-      const int bw = static_cast<int>(MeasureTextWidth(nullptr, buf, static_cast<int>(wcslen(buf)), font) / c.scale) + 14;
+      const int bw = static_cast<int>(MeasureTextWidth(nullptr, buf, static_cast<int>(wcslen(buf)), font) / c.scale) + 32;
       if (dx >= fbX && dx < fbX + bw) return fi;
       fbX += bw + 4;
     }

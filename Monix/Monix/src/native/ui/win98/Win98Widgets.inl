@@ -1,8 +1,13 @@
 ﻿#pragma once
   static void Win98Button(HDC dc, const Canvas& c, int x, int y, int w, int h, const std::wstring& text, bool pressed = false) {
     RECT r = R(c, x, y, w, h);
-    Fill(dc, r, kWin98ButtonFace);
-    Win98Bevel(dc, r, !pressed);
+    const Gdiplus::Bitmap* img = pressed ? c.assets->buttonPressed : c.assets->buttonNormal;
+    if (img) {
+      BlitAsset(dc, img, r);
+    } else {
+      Fill(dc, r, kWin98ButtonFace);
+      Win98Bevel(dc, r, !pressed);
+    }
     RECT inner = Pad(r, S(c, pressed ? 3 : 2), S(c, pressed ? 3 : 2), S(c, pressed ? 3 : 2), S(c, pressed ? 3 : 2));
     Text(dc, inner, text, c.fonts->menuFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
   }

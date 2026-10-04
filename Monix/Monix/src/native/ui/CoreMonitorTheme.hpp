@@ -247,6 +247,7 @@ struct CoreMonitorThemeContext {
   int taskScroll = 0;
   int logScroll = 0;
   bool livePaused = false;
+  std::size_t pausedAtCount = 0;
   std::uint64_t frameCount = 0;
   const UpdateState* updateState = nullptr;
   const ScramState* scram = nullptr;

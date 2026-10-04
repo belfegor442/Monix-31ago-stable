@@ -6,6 +6,15 @@ bool MonixApp::IsCoreMonitorThemeActive() const {
   return config_.themeMode >= monix::ui::kCoreMonitorThemeMode;
 }
 
+static void FreezeLogView(monix::LogState& logState, bool freezeNow) {
+  if (freezeNow && !logState.freezeActive) {
+    logState.pausedAtCount = logState.entries.size();
+    logState.freezeActive = true;
+  } else if (!freezeNow && logState.freezeActive) {
+    logState.freezeActive = false;
+  }
+}
+
 void MonixApp::RenderCoreMonitorTheme(HDC dc, const RECT& clientRect) {
   if (config_.themeMode == monix::ui::kWin98ThemeMode) {
     monix::ui::CoreMonitorThemeContext ctx;
@@ -37,7 +46,10 @@ void MonixApp::RenderCoreMonitorTheme(HDC dc, const RECT& clientRect) {
     ctx.selectedTaskPid = state_.selectedTaskPid;
     ctx.taskScroll = state_.taskScroll;
     ctx.logScroll = state_.logState.scroll;
-    ctx.livePaused = state_.logState.livePaused || config_.pauseLiveLogs;
+    const bool freezeNow = state_.logState.livePaused || config_.pauseLiveLogs;
+    FreezeLogView(state_.logState, freezeNow);
+    ctx.livePaused = freezeNow;
+    ctx.pausedAtCount = state_.logState.pausedAtCount;
     ctx.frameCount = openGl_.frameCount;
     ctx.updateState = &state_.updateState;
     ctx.scram = &state_.scramState;
@@ -80,7 +92,10 @@ void MonixApp::RenderCoreMonitorTheme(HDC dc, const RECT& clientRect) {
   ctx.selectedTaskIndex = state_.selectedTaskIndex;
   ctx.selectedTaskPid = state_.selectedTaskPid;
   ctx.taskScroll = state_.taskScroll;
-  ctx.livePaused = state_.logState.livePaused || config_.pauseLiveLogs;
+  const bool freezeNowLegacy = state_.logState.livePaused || config_.pauseLiveLogs;
+  FreezeLogView(state_.logState, freezeNowLegacy);
+  ctx.livePaused = freezeNowLegacy;
+  ctx.pausedAtCount = state_.logState.pausedAtCount;
   ctx.frameCount = openGl_.frameCount;
   ctx.updateState = &state_.updateState;
   ctx.activeFilter = static_cast<int>(state_.logState.activeFilter);

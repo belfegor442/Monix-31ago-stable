@@ -14,6 +14,8 @@
 #include "../telemetry/Snapshot.hpp"
 #include "AppState.hpp"
 #include "CoreMonitorTheme.hpp"
+#include "ThemeManifest.hpp"
+#include "Win98AssetLoader.hpp"
 #include "Win98Types.hpp"
 
 #include <algorithm>

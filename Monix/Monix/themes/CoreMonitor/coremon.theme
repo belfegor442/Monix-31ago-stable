@@ -1,0 +1,27 @@
+; Monix theme manifest
+; Windows-style .theme file (INI) loaded by Monix at runtime.
+; FontMarkers selects the preferred monospace font from the fonts directory.
+
+[Theme]
+DisplayName=Core Monitor
+ThemeId={D2B3C098-0003-4265-9800-00434F52454D}
+Author=Weird Stuff Software
+Shell=Monix
+
+[VisualStyles]
+ColorStyle=NormalColor
+Size=1
+
+[Monix]
+ThemeMode=3
+FontDir=fonts
+FontMarkers=VGA;437;DOS;OLDSCHOOL
+
+[Control Panel\Colors]
+ActiveTitle=0 64 64
+InactiveTitle=64 64 64
+ButtonFace=16 24 32
+ButtonText=180 220 220
+Background=0 0 0
+Window=8 16 24
+WindowText=140 220 220

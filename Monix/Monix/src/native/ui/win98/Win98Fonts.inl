@@ -7,8 +7,13 @@
     static std::wstring logFace = L"Perfect DOS VGA 437 Win";
 
     if (!fonts.fontsLoaded) {
-      const auto uiTtf = rootDir / "themes" / L"Windows 98" / L"MS Sans Serif Bold.ttf";
-      const auto logTtf = rootDir / "fonts" / L"Perfect DOS VGA 437 Win.ttf";
+      const ThemeManifest manifest = LoadThemeManifest(rootDir, L"Windows 98", L"kernel98.theme");
+      const auto uiTtf = rootDir / (manifest.uiFont.empty()
+        ? std::filesystem::path(L"themes") / L"Windows 98" / L"MS Sans Serif Bold.ttf"
+        : manifest.uiFont);
+      const auto logTtf = rootDir / (manifest.logFont.empty()
+        ? std::filesystem::path(L"fonts") / L"Perfect DOS VGA 437 Win.ttf"
+        : manifest.logFont);
       if (std::filesystem::exists(uiTtf)) {
         AddFontResourceExW(uiTtf.c_str(), FR_PRIVATE, nullptr);
         auto name = monix::ReadTtfFaceName(uiTtf);

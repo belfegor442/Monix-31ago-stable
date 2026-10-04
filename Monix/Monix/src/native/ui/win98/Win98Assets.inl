@@ -1,17 +1,13 @@
 ﻿#pragma once
   static void LoadAssets(Win98Assets& assets, const std::filesystem::path& rootDir) {
-    const auto base = rootDir / "themes" / L"Windows 98" / L"Assets";
+    const ThemeManifest manifest = LoadThemeManifest(rootDir, L"Windows 98", L"kernel98.theme");
+    const auto assetDir = manifest.assetDir.empty()
+      ? std::filesystem::path(L"themes") / L"Windows 98" / L"Assets"
+      : manifest.assetDir;
+    const auto base = rootDir / assetDir;
     auto load = [](Gdiplus::Bitmap*& target, const std::filesystem::path& file) {
       delete target;
-      target = nullptr;
-      if (std::filesystem::exists(file)) {
-        auto* wpath = file.c_str();
-        target = Gdiplus::Bitmap::FromFile(wpath);
-        if (!target || target->GetLastStatus() != Gdiplus::Ok) {
-          delete target;
-          target = nullptr;
-        }
-      }
+      target = LoadWin98AssetBitmap(file);
     };
     load(assets.windowBase, base / L"Window_Base.png");
     load(assets.windowHeader, base / L"Window_Header.png");
@@ -38,5 +34,13 @@
     load(assets.toggleActive, base / L"Windows_Toggle_Active.png");
     load(assets.toggleInactive, base / L"Windows_Toggle_Inactive.png");
     load(assets.toggleSelected, base / L"Windows_Toggle_Selected.png");
+
+    if (assets.titleIcon) {
+      DestroyIcon(assets.titleIcon);
+      assets.titleIcon = nullptr;
+    }
+    assets.titleIcon = static_cast<HICON>(LoadImageW(
+        nullptr, (rootDir / L"ico.ico").c_str(), IMAGE_ICON, 16, 16,
+        LR_LOADFROMFILE | LR_DEFAULTSIZE));
   }
 

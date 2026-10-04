@@ -8,7 +8,7 @@
 
     RECT toolbarBg = R(c, 16, contentY + 18, 1480, 22);
     Fill(dc, toolbarBg, kWin98ButtonFace);
-    Line(dc, X(c, 16), Y(c, contentY + 40), X(c, 1496), Y(c, contentY + 40), kWin98ButtonShadow);
+    Divider(dc, c, 16, contentY + 39, 1496);
 
     static const std::array<const wchar_t*, 3> actions {{ L"  End Task  ", L"  End Process  ", L"  Priority \u25BC " }};
     int btnX = 20;
@@ -16,8 +16,13 @@
       int bw = static_cast<int>(MeasureTextWidth(dc, actions[ai], static_cast<int>(wcslen(actions[ai])), c.fonts->smallFont) / c.scale) + 16;
       RECT btn = R(c, btnX, contentY + 19, bw, 20);
       const bool isPressed = (ctx.pressedButton == 100 + ai);
-      Fill(dc, btn, kWin98ButtonFace);
-      Win98Bevel(dc, btn, !isPressed);
+      const Gdiplus::Bitmap* actImg = isPressed ? c.assets->buttonPressed : c.assets->buttonNormal;
+      if (actImg) {
+        BlitAsset(dc, actImg, btn);
+      } else {
+        Fill(dc, btn, kWin98ButtonFace);
+        Win98Bevel(dc, btn, !isPressed);
+      }
       RECT inner = Pad(btn, S(c, isPressed ? 3 : 2), S(c, isPressed ? 3 : 2), S(c, isPressed ? 3 : 2), S(c, isPressed ? 3 : 2));
       Text(dc, inner, actions[ai], c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
       btnX += bw + 6;
@@ -65,7 +70,7 @@
         Line(dc, X(c, col.x + col.w + 1), Y(c, headerY + 1), X(c, col.x + col.w + 1), Y(c, headerY + 17), kWin98ButtonHighlight);
       }
     }
-    Line(dc, X(c, 18), Y(c, headerY + 18), X(c, 1492), Y(c, headerY + 18), kWin98ButtonShadow);
+    Divider(dc, c, 18, headerY + 17, 1492);
 
     std::vector<ProcessInfo> processes = s.processes;
     if (processes.empty()) {
@@ -155,27 +160,43 @@
     }
 
     RECT scrollBar = R(c, 1496, tableY + 20, 14, tableH - 24);
-    Fill(dc, scrollBar, kWin98Gray);
-    Win98Bevel(dc, scrollBar, true);
+    if (c.assets->sliderBackground) {
+      BlitAsset(dc, c.assets->sliderBackground, scrollBar);
+    } else {
+      Fill(dc, scrollBar, kWin98Gray);
+      Win98Bevel(dc, scrollBar, true);
+    }
 
     RECT scrollTrackInner = { scrollBar.left + 2, scrollBar.top + 12, scrollBar.right - 2, scrollBar.bottom - 12 };
-    Fill(dc, scrollTrackInner, RGB(170, 170, 170));
-    HPEN trackPen = CreatePen(PS_SOLID, 1, RGB(150, 150, 150));
-    HGDIOBJ oldTP = SelectObject(dc, trackPen);
-    for (int ty2 = scrollTrackInner.top + 2; ty2 < scrollTrackInner.bottom - 2; ty2 += 3) {
-      MoveToEx(dc, scrollTrackInner.left, ty2, nullptr);
-      LineTo(dc, scrollTrackInner.right - 1, ty2);
+    if (c.assets->sidebarUnderside) {
+      FillAssetPattern(dc, scrollTrackInner, c.assets->sidebarUnderside);
+    } else {
+      Fill(dc, scrollTrackInner, RGB(170, 170, 170));
+      HPEN trackPen = CreatePen(PS_SOLID, 1, RGB(150, 150, 150));
+      HGDIOBJ oldTP = SelectObject(dc, trackPen);
+      for (int ty2 = scrollTrackInner.top + 2; ty2 < scrollTrackInner.bottom - 2; ty2 += 3) {
+        MoveToEx(dc, scrollTrackInner.left, ty2, nullptr);
+        LineTo(dc, scrollTrackInner.right - 1, ty2);
+      }
+      SelectObject(dc, oldTP);
+      DeleteObject(trackPen);
     }
-    SelectObject(dc, oldTP);
-    DeleteObject(trackPen);
 
     RECT scrollUp = R(c, 1498, tableY + 22, 10, 10);
-    Fill(dc, scrollUp, kWin98ButtonFace);
-    Win98Bevel(dc, scrollUp, false);
+    if (c.assets->buttonNormal) {
+      BlitAsset(dc, c.assets->buttonNormal, scrollUp);
+    } else {
+      Fill(dc, scrollUp, kWin98ButtonFace);
+      Win98Bevel(dc, scrollUp, false);
+    }
     Text(dc, scrollUp, L"\u25B2", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     RECT scrollDown = R(c, 1498, tableY + tableH - 14, 10, 10);
-    Fill(dc, scrollDown, kWin98ButtonFace);
-    Win98Bevel(dc, scrollDown, false);
+    if (c.assets->buttonNormal) {
+      BlitAsset(dc, c.assets->buttonNormal, scrollDown);
+    } else {
+      Fill(dc, scrollDown, kWin98ButtonFace);
+      Win98Bevel(dc, scrollDown, false);
+    }
     Text(dc, scrollDown, L"\u25BC", c.fonts->smallFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     int thumbH = (std::max)(20, static_cast<int>(static_cast<float>(tableH - 44) * visibleRows / (std::max)(1, static_cast<int>(processes.size()))));
     int maxScroll = (std::max)(0, static_cast<int>(processes.size()) - visibleRows);
@@ -183,8 +204,12 @@
     int thumbTrackH = tableH - 44 - thumbH;
     int thumbY = tableY + 34 + static_cast<int>(scrollRatio * thumbTrackH);
     RECT scrollThumb = R(c, 1498, thumbY, 10, thumbH);
-    Fill(dc, scrollThumb, kWin98ButtonFace);
-    Win98Bevel(dc, scrollThumb, false);
+    if (c.assets->sliderHandle) {
+      BlitAsset(dc, c.assets->sliderHandle, scrollThumb);
+    } else {
+      Fill(dc, scrollThumb, kWin98ButtonFace);
+      Win98Bevel(dc, scrollThumb, false);
+    }
 
     RECT footerBg = R(c, 16, contentY + contentH - 30, 1504, 28);
     Fill(dc, footerBg, kWin98ButtonFace);

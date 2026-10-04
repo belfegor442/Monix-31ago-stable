@@ -19,7 +19,7 @@
     Text(dc, R(c, 24, ly, width - 48, 18), L"Last scan: " + ClockText(), c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 30;
-    Line(dc, X(c, 24), Y(c, ly), X(c, width - 24), Y(c, ly), kWin98ButtonShadow);
+    Divider(dc, c, 24, ly, width - 24);
     ly += 12;
     Text(dc, R(c, 24, ly, width - 48, 18), L"Behavioral Analysis:", c.fonts->menuFont, kWin98Navy,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -49,7 +49,7 @@
     Text(dc, R(c, 32, ly, width - 56, 18), L"Level: TRUSTED", c.fonts->menuFont, kWin98Black,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     ly += 30;
-    Line(dc, X(c, 24), Y(c, ly), X(c, width - 24), Y(c, ly), kWin98ButtonShadow);
+    Divider(dc, c, 24, ly, width - 24);
     ly += 12;
     Text(dc, R(c, 24, ly, width - 48, 18), L"Classification:", c.fonts->menuFont, kWin98Navy,
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
@@ -137,8 +137,13 @@
     int btnW = (panelW - 44) / 2;
     RECT testBtn = R(c, panelX + 16, btnY, btnW, 28);
     const bool testPressed = (ctx.pressedButton == 200);
-    Fill(dc, testBtn, kWin98ButtonFace);
-    Win98Bevel(dc, testBtn, !testPressed);
+    const Gdiplus::Bitmap* testImg = testPressed ? c.assets->buttonPressed : c.assets->buttonNormal;
+    if (testImg) {
+      BlitAsset(dc, testImg, testBtn);
+    } else {
+      Fill(dc, testBtn, kWin98ButtonFace);
+      Win98Bevel(dc, testBtn, !testPressed);
+    }
     RECT testInner = Pad(testBtn, S(c, testPressed ? 3 : 2), S(c, testPressed ? 3 : 2), S(c, testPressed ? 3 : 2), S(c, testPressed ? 3 : 2));
     Text(dc, testInner, L"TEST", c.fonts->menuFont, kWin98Black, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 

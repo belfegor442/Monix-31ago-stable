@@ -1,29 +1,36 @@
 #include "MonixApp.hpp"
 
 #include "CoreMonitorTheme.hpp"
+#include "ThemeManifest.hpp"
 #include "../core/TextUtils.hpp"
 
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 using namespace monix;
 
 void MonixApp::LoadRuntimeAssets() {
   if (IsCoreMonitorThemeActive() && !paths_.fontList.empty()) {
-    for (size_t i = 0; i < paths_.fontList.size(); ++i) {
+    const ui::ThemeManifest manifest =
+        ui::LoadThemeManifest(paths_.rootDir, L"CoreMonitor", L"coremon.theme");
+    std::vector<std::wstring> markers = manifest.fontMarkers;
+    if (markers.empty()) {
+      markers = { L"OLDSCHOOL", L"VGA", L"437", L"DOS" };
+    }
+    bool found = false;
+    for (size_t i = 0; i < paths_.fontList.size() && !found; ++i) {
       const auto& candidate = paths_.fontList[i];
       const std::wstring marker = ToUpper(
         candidate.displayName + L" " + candidate.faceName + L" " + candidate.filePath
       );
-      if (
-        marker.find(L"OLDSCHOOL") != std::wstring::npos ||
-        marker.find(L"VGA") != std::wstring::npos ||
-        marker.find(L"437") != std::wstring::npos ||
-        marker.find(L"DOS") != std::wstring::npos
-      ) {
-        state_.currentFontIndex = static_cast<int>(i);
-        break;
+      for (const std::wstring& wanted : markers) {
+        if (marker.find(ToUpper(wanted)) != std::wstring::npos) {
+          state_.currentFontIndex = static_cast<int>(i);
+          found = true;
+          break;
+        }
       }
     }
   }

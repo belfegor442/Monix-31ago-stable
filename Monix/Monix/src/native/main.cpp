@@ -36,7 +36,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     const int pipelineFailures = monix::tests::failedCount();
     extern void runMegadrivePresetTests();
     runMegadrivePresetTests();
-    return pipelineFailures + monix::tests::failedCount();
+    const int legacyFailures = pipelineFailures + monix::tests::failedCount();
+    extern int runDoctestTests();
+    return legacyFailures + runDoctestTests();
   }
   if (cli.testVulkanMode) {
     extern int runVulkanRuntimeTests(HINSTANCE instance);

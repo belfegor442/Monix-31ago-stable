@@ -221,7 +221,10 @@ HardwareType type, string name, float v, Collect col) {
     private static void AddData(HardwareType type, string name, float v, Collect col) {
       if (v < 0.0f) return;
       string n = name ?? "";
-      if (type == HardwareType.Memory) { col.RamUsedMB = Math.Max(col.RamUsedMB, v); col.RamTotalMB = Math.Max(col.RamTotalMB, v); }
+      if (type == HardwareType.Memory) {
+        if (n.IndexOf("Used", StringComparison.OrdinalIgnoreCase) >= 0) col.RamUsedMB = Math.Max(col.RamUsedMB, v);
+        else if (n.IndexOf("Total", StringComparison.OrdinalIgnoreCase) >= 0) col.RamTotalMB = Math.Max(col.RamTotalMB, v);
+      }
       if (type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) {
         if (n.IndexOf("Used", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) >= 0)
           col.VramUsed = Math.Max(col.VramUsed, v);

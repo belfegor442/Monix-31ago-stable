@@ -253,7 +253,7 @@ void hw_read_memory_info(MemoryInfo* out)
         out->kernelPagedBytes = (uint64_t)info.KernelPaged * info.PageSize;
         out->kernelNonPagedBytes = (uint64_t)info.KernelNonpaged * info.PageSize;
         out->systemCacheBytes = (uint64_t)info.SystemCache * info.PageSize;
-        out->workingSetTotal = (uint64_t)info.TotalCommit;
+        out->workingSetTotal = 0; /* PERFORMANCE_INFORMATION has no system working-set total. */
     }
 
     MEMORYSTATUSEX mem = {0};
@@ -502,8 +502,9 @@ void hw_read_cpu_times_delta(
         ? current->idleTime - previous->idleTime : 0;
 
     out->totalTicks = out->kernelTicks + out->userTicks;
-    if (out->idleTicks > out->totalTicks)
-        out->totalTicks = out->idleTicks;
+    /* GetSystemTimes reports kernelTime inclusive of idleTime. */
+    if (out->idleTicks > out->kernelTicks)
+        out->idleTicks = out->kernelTicks;
 }
 
 /* ============================================================
@@ -512,6 +513,10 @@ void hw_read_cpu_times_delta(
 
 void hw_read_network_stats(NetStats* out)
 {
+    static uint64_t prevIn = 0, prevOut = 0;
+    static uint64_t prevPkIn = 0, prevPkOut = 0;
+    static ULONGLONG prevTick = 0;
+
     if (!out) return;
     memset(out, 0, sizeof(*out));
 
@@ -519,20 +524,32 @@ void hw_read_network_stats(NetStats* out)
     if (GetIfTable2(&table) != NO_ERROR || !table) return;
 
     out->interfaceCount = table->NumEntries;
+    uint64_t totalIn = 0, totalOut = 0, totalPkIn = 0, totalPkOut = 0;
 
     for (ULONG i = 0; i < table->NumEntries; ++i) {
         const MIB_IF_ROW2* row = &table->Table[i];
         if (row->OperStatus != IfOperStatusUp) continue;
-
-        out->inBytesPerSec += row->InOctets;
-        out->outBytesPerSec += row->OutOctets;
-        out->packetsInPerSec += row->InUcastPkts + row->InNUcastPkts;
-        out->packetsOutPerSec += row->OutUcastPkts + row->OutNUcastPkts;
+        totalIn += row->InOctets;
+        totalOut += row->OutOctets;
+        totalPkIn += row->InUcastPkts + row->InNUcastPkts;
+        totalPkOut += row->OutUcastPkts + row->OutNUcastPkts;
         out->errorsIn += row->InErrors;
         out->errorsOut += row->OutErrors;
         out->droppedIn += row->InDiscards;
         out->droppedOut += row->OutDiscards;
     }
+
+    const ULONGLONG now = GetTickCount64();
+    if (prevTick != 0 && now > prevTick) {
+        const double seconds = (double)(now - prevTick) / 1000.0;
+        if (seconds > 0.0) {
+            out->inBytesPerSec = (uint64_t)((totalIn >= prevIn ? totalIn - prevIn : 0) / seconds);
+            out->outBytesPerSec = (uint64_t)((totalOut >= prevOut ? totalOut - prevOut : 0) / seconds);
+            out->packetsInPerSec = (uint64_t)((totalPkIn >= prevPkIn ? totalPkIn - prevPkIn : 0) / seconds);
+            out->packetsOutPerSec = (uint64_t)((totalPkOut >= prevPkOut ? totalPkOut - prevPkOut : 0) / seconds);
+        }
+    }
+    prevIn = totalIn; prevOut = totalOut; prevPkIn = totalPkIn; prevPkOut = totalPkOut; prevTick = now;
 
     out->validFlags = 1u;
     FreeMibTable(table);

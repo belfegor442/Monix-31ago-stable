@@ -4,6 +4,12 @@
 #include <windows.h>
 #include <psapi.h>
 #include <powrprof.h>
+#include <iphlpapi.h>
+#include <pdh.h>
+#include <winreg.h>
+#include <netioapi.h>
+#include <ws2tcpip.h>
+#include <math.h>
 #include <tlhelp32.h>
 #include <intrin.h>
 #include <string.h>
@@ -12,6 +18,9 @@
 
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "powrprof.lib")
+#pragma comment(lib, "iphlpapi.lib")
+#pragma comment(lib, "pdh.lib")
+#pragma comment(lib, "ws2_32.lib")
 
 static void copy_wide_to_ansi(char* dst, size_t dstSize, const wchar_t* src)
 {
@@ -442,3 +451,95 @@ void hw_read_battery_info(BatteryInfo* out)
     if (ps.BatteryLifePercent != 255)
         out->levelPercent = (int)ps.BatteryLifePercent;
 }
+
+
+/* ============================================================
+   CPU TIMING / DELTAS
+   ============================================================ */
+
+void hw_read_cpu_tsc(CpuTscResult* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    if (cpu_supports_rdtscp()) {
+        out->tsc = cpu_read_tscp(&out->aux);
+        out->coreId = out->aux;
+        out->flags = 1u;
+    } else {
+        out->tsc = cpu_read_tsc();
+        out->flags = 0u;
+    }
+}
+
+void hw_read_cpu_times_delta(
+    const CpuTimes* previous,
+    const CpuTimes* current,
+    CpuTimesDelta* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    if (!previous || !current) return;
+
+    out->kernelTicks = current->kernelTime >= previous->kernelTime
+        ? current->kernelTime - previous->kernelTime : 0;
+    out->userTicks = current->userTime >= previous->userTime
+        ? current->userTime - previous->userTime : 0;
+    out->idleTicks = current->idleTime >= previous->idleTime
+        ? current->idleTime - previous->idleTime : 0;
+
+    out->totalTicks = out->kernelTicks + out->userTicks;
+    if (out->idleTicks > out->totalTicks)
+        out->totalTicks = out->idleTicks;
+}
+
+/* ============================================================
+   NETWORK
+   ============================================================ */
+
+void hw_read_network_stats(NetStats* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+
+    PMIB_IF_TABLE2 table = NULL;
+    if (GetIfTable2(&table) != NO_ERROR || !table) return;
+
+    out->interfaceCount = table->NumEntries;
+
+    for (ULONG i = 0; i < table->NumEntries; ++i) {
+        const MIB_IF_ROW2* row = &table->Table[i];
+        if (row->OperStatus != IfOperStatusUp) continue;
+
+        out->inBytesPerSec += row->InOctets;
+        out->outBytesPerSec += row->OutOctets;
+        out->packetsInPerSec += row->InUcastPkts + row->InNUcastPkts;
+        out->packetsOutPerSec += row->OutUcastPkts + row->OutNUcastPkts;
+        out->errorsIn += row->InErrors;
+        out->errorsOut += row->OutErrors;
+        out->droppedIn += row->InDiscards;
+        out->droppedOut += row->OutDiscards;
+    }
+
+    out->validFlags = 1u;
+    FreeMibTable(table);
+}
+
+/* ============================================================
+   TEMPERATURE
+   ============================================================ */
+
+void hw_read_temperature(Temperature* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    strncpy_s(out->source, sizeof(out->source), "unavailable", _TRUNCATE);
+    out->valid = 0;
+    out->estimated = 0;
+}
+
+/* ============================================================
+   EXTENDED MEMORY / PAGEFILE DATA
+   ============================================================ */
+
+/* The existing MemoryInfo intentionally uses documented Win32 APIs.
+   Keep unsupported standby-list internals invalid rather than guessing. */

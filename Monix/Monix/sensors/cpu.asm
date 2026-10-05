@@ -16,11 +16,12 @@ cpu_read_tsc PROC
 cpu_read_tsc ENDP
 
 cpu_read_tscp PROC
+    mov  r8, rcx
     lfence
     rdtscp
-    test rcx, rcx
+    test r8, r8
     jz   tscp_noaux
-    mov  [rcx], ecx
+    mov  [r8], ecx
 tscp_noaux:
     shl rdx, 32
     or   rax, rdx
@@ -75,12 +76,11 @@ cpu_identify PROC
     test rdi, rdi
     jz   identify_done
 
-    ; Zero the fixed-size output. CpuInfo is 94 bytes.
+    ; Zero the fixed-size output. CpuInfo is 94 bytes; clear 96.
     xor  eax, eax
-    mov  ecx, 94 / 8
+    mov  ecx, 12
     mov  rsi, rdi
     rep stosq
-    mov  byte ptr [rdi+92], 0
     mov  rdi, rsi
 
     ; CPUID leaf 0: vendor + maximum basic leaf.

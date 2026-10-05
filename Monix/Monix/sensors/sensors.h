@@ -13,7 +13,9 @@ extern "C" {
    VERSION
    ============================================================ */
 
-#define MONIX_SENSORS_API_VERSION 6
+#define MONIX_SENSORS_API_VERSION 7
+#define MONIX_SENSOR_INVALID_U64 UINT64_MAX
+#define MONIX_SENSOR_INVALID_F64 (-1.0)
 
 
 
@@ -47,6 +49,11 @@ typedef struct
     uint32_t numaNode;
 
     uint32_t instructionSetFlags;
+
+    uint32_t invariantTscSupported;
+    uint32_t virtualizationVendor;
+    uint32_t cacheLineSizeValid;
+    uint32_t topologyValid;
 
     uint32_t virtualizationSupported;
     uint32_t avxSupported;
@@ -97,6 +104,9 @@ typedef struct
     uint32_t numaNodes;
 
     uint32_t cacheLevels;
+
+    uint32_t currentFrequencyMHz;
+    uint32_t baseFrequencyMHz;
 
 } CpuMeta;
 
@@ -158,6 +168,9 @@ typedef struct
 
     uint32_t channels;
 
+    uint32_t speedValid;
+    uint32_t topologyValid;
+
 } RamInfo;
 
 
@@ -186,6 +199,9 @@ typedef struct
 
     double pagefilePctUsed;
     double commitPressurePct;
+
+    uint64_t pagefileUsedBytes;
+    uint64_t pagefileLimitBytes;
 
 } MemoryInfo;
 
@@ -240,6 +256,8 @@ typedef struct
     uint32_t pciDevice;
 
     uint32_t pciFunction;
+
+    uint32_t validFlags;
 
 } GpuInfo;
 
@@ -326,6 +344,8 @@ typedef struct
 
     int deviceCount;
 
+    uint32_t validFlags;
+
 } StorageInfo;
 
 
@@ -354,6 +374,8 @@ typedef struct
 
     int inboundConnections;
     int outboundConnections;
+
+    uint32_t validFlags;
 
 } NetStats;
 
@@ -385,6 +407,8 @@ typedef struct
 
     uint32_t threadCount;
 
+    uint32_t validFlags;
+
 } SystemInfo;
 
 
@@ -406,6 +430,8 @@ typedef struct
     char biosVersion[64];
 
     char biosDate[32];
+
+    uint32_t validFlags;
 
 } MotherboardInfo;
 
@@ -436,6 +462,8 @@ typedef struct
     double healthPercent;
 
     double chargeRateWatts;
+
+    uint32_t validFlags;
 
 } BatteryInfo;
 
@@ -536,6 +564,24 @@ void hw_read_motherboard_info(
 
 void hw_read_battery_info(
     BatteryInfo* out
+);
+
+void hw_read_network_stats(
+    NetStats* out
+);
+
+void hw_read_cpu_tsc(
+    CpuTscResult* out
+);
+
+void hw_read_cpu_times_delta(
+    const CpuTimes* previous,
+    const CpuTimes* current,
+    CpuTimesDelta* out
+);
+
+void hw_read_temperature(
+    Temperature* out
 );
 
 

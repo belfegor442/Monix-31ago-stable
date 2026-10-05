@@ -54,6 +54,8 @@ void hw_read_ram(RamInfo* out)
     out->usedBytes = mem.ullTotalPhys >= mem.ullAvailPhys
         ? mem.ullTotalPhys - mem.ullAvailPhys : 0;
     out->loadPercent = mem.dwMemoryLoad;
+    out->speedValid = 0;
+    out->topologyValid = 0;
 }
 
 /* ============================================================
@@ -251,12 +253,19 @@ void hw_read_memory_info(MemoryInfo* out)
         out->kernelPagedBytes = (uint64_t)info.KernelPaged * info.PageSize;
         out->kernelNonPagedBytes = (uint64_t)info.KernelNonpaged * info.PageSize;
         out->systemCacheBytes = (uint64_t)info.SystemCache * info.PageSize;
+        out->workingSetTotal = (uint64_t)info.TotalCommit;
     }
 
     MEMORYSTATUSEX mem = {0};
     mem.dwLength = sizeof(mem);
     if (GlobalMemoryStatusEx(&mem)) {
         out->availablePhysicalBytes = mem.ullAvailPhys;
+        out->pagefileLimitBytes = mem.ullTotalPageFile;
+        out->pagefileUsedBytes = mem.ullTotalPageFile >= mem.ullAvailPageFile
+            ? mem.ullTotalPageFile - mem.ullAvailPageFile : 0;
+        if (mem.ullTotalPageFile)
+            out->pagefilePctUsed =
+                ((double)out->pagefileUsedBytes / (double)mem.ullTotalPageFile) * 100.0;
     }
 
     if (out->commitLimitBytes) {
@@ -275,6 +284,7 @@ void hw_read_storage_info(StorageInfo* out)
     memset(out, 0, sizeof(*out));
 
     out->health.smartHealthOk = -1;
+    out->validFlags = 1u;
     out->health.temperatureValid = 0;
     out->performance.diskQueueLength = -1.0;
     out->performance.readLatencyMs = -1.0;
@@ -334,6 +344,7 @@ void hw_read_gpu_info(GpuInfo* out)
     /* Usage, temperature, VRAM and power are hardware/vendor-specific.
        Leave them at zero with explicit validity flags rather than inventing data. */
     out->gpuTempValid = 0;
+    out->validFlags = out->name[0] ? 1u : 0u;
 }
 
 /* ============================================================
@@ -372,6 +383,7 @@ void hw_read_system_info(SystemInfo* out)
     SYSTEM_INFO sys = {0};
     GetNativeSystemInfo(&sys);
     out->architecture = (uint32_t)sys.wProcessorArchitecture;
+    out->validFlags |= 1u;
 
     ULONGLONG uptime = GetTickCount64();
     out->uptimeDays = (uint32_t)(uptime / (24ULL * 60ULL * 60ULL * 1000ULL));
@@ -429,6 +441,7 @@ void hw_read_motherboard_info(MotherboardInfo* out)
     read_bios_string(key, L"BaseBoardSerialNumber", out->serial, sizeof(out->serial));
     read_bios_string(key, L"BIOSVersion", out->biosVersion, sizeof(out->biosVersion));
     read_bios_string(key, L"BIOSReleaseDate", out->biosDate, sizeof(out->biosDate));
+    out->validFlags = 1u;
 
     RegCloseKey(key);
 }
@@ -450,6 +463,7 @@ void hw_read_battery_info(BatteryInfo* out)
 
     if (ps.BatteryLifePercent != 255)
         out->levelPercent = (int)ps.BatteryLifePercent;
+    out->validFlags = out->present ? 1u : 0u;
 }
 
 

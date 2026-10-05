@@ -8,6 +8,7 @@
 #include <intrin.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "powrprof.lib")
@@ -179,11 +180,9 @@ void hw_estimate_base_clock(CpuMeta* meta)
         meta->nominalFrequencyHz = meta->tscPerSec;
     }
 
-    DWORD len = 0;
-    if (CallNtPowerInformation(ProcessorInformation, NULL, 0, NULL, 0) == ERROR_INSUFFICIENT_BUFFER) {
-        len = sizeof(PROCESSOR_POWER_INFORMATION) * (DWORD)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
-    }
-    if (len) {
+    DWORD processorCount = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    DWORD len = sizeof(PROCESSOR_POWER_INFORMATION) * processorCount;
+    if (processorCount && len / sizeof(PROCESSOR_POWER_INFORMATION) == processorCount) {
         PROCESSOR_POWER_INFORMATION* p =
             (PROCESSOR_POWER_INFORMATION*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, len);
         if (p) {

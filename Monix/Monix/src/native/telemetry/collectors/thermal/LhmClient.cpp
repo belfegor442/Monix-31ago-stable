@@ -27,6 +27,13 @@ struct Sample {
   double storage = -1.0;
   double board = -1.0;
   double vrm = -1.0;
+  double cpuLoad = -1.0, gpuLoad = -1.0;
+  double cpuClockMHz = -1.0, gpuClockMHz = -1.0;
+  double vramUsedMB = -1.0, vramTotalMB = -1.0, powerW = -1.0;
+  double diskReadMBps = -1.0, diskWriteMBps = -1.0;
+  double diskReadOps = -1.0, diskWriteOps = -1.0, diskQueue = -1.0;
+  double networkRxMBps = -1.0, networkTxMBps = -1.0, networkLoad = -1.0;
+  double ramLoad = -1.0, ramUsedMB = -1.0, ramTotalMB = -1.0;
   std::vector<int> fans;
   int sensors = 0;
   ULONGLONG tick = 0;
@@ -91,6 +98,24 @@ void HandleLine(const std::string& line) {
   ParseNumber(line, "storage", s.storage);
   ParseNumber(line, "board", s.board);
   ParseNumber(line, "vrm", s.vrm);
+  ParseNumber(line, "cpuLoad", s.cpuLoad);
+  ParseNumber(line, "gpuLoad", s.gpuLoad);
+  ParseNumber(line, "cpuClockMHz", s.cpuClockMHz);
+  ParseNumber(line, "gpuClockMHz", s.gpuClockMHz);
+  ParseNumber(line, "vramUsedMB", s.vramUsedMB);
+  ParseNumber(line, "vramTotalMB", s.vramTotalMB);
+  ParseNumber(line, "powerW", s.powerW);
+  ParseNumber(line, "diskReadMBps", s.diskReadMBps);
+  ParseNumber(line, "diskWriteMBps", s.diskWriteMBps);
+  ParseNumber(line, "diskReadOps", s.diskReadOps);
+  ParseNumber(line, "diskWriteOps", s.diskWriteOps);
+  ParseNumber(line, "diskQueue", s.diskQueue);
+  ParseNumber(line, "networkRxMBps", s.networkRxMBps);
+  ParseNumber(line, "networkTxMBps", s.networkTxMBps);
+  ParseNumber(line, "networkLoad", s.networkLoad);
+  ParseNumber(line, "ramLoad", s.ramLoad);
+  ParseNumber(line, "ramUsedMB", s.ramUsedMB);
+  ParseNumber(line, "ramTotalMB", s.ramTotalMB);
   ParseFans(line, s.fans);
   double sensors = 0.0;
   if (ParseNumber(line, "sensors", sensors)) {
@@ -219,6 +244,20 @@ void LhmApply(Snapshot& snapshot) {
     snapshot.gpuTempEstimated = false;
     any = true;
   }
+  if (s.gpuLoad >= 0.0 && s.gpuLoad <= 100.0) { snapshot.gpuPct = s.gpuLoad; snapshot.gpuPctValid = 1; snapshot.gpuPctState = L"AVAILABLE"; any = true; }
+  if (s.cpuLoad >= 0.0 && s.cpuLoad <= 100.0) { snapshot.cpuPct = s.cpuLoad; snapshot.cpuSampleValid = true; any = true; }
+  if (s.ramTotalMB > 0.0) snapshot.ramTotalBytes = static_cast<std::uint64_t>(s.ramTotalMB * 1048576.0);
+  if (s.ramUsedMB >= 0.0) snapshot.ramUsedBytes = static_cast<std::uint64_t>(s.ramUsedMB * 1048576.0);
+  if (s.ramLoad >= 0.0 && s.ramLoad <= 100.0) { snapshot.ramSampleValid = true; any = true; }
+  if (s.vramTotalMB >= 0.0) { snapshot.gpuVramTotalBytes = static_cast<std::uint64_t>(s.vramTotalMB * 1048576.0); if (s.vramUsedMB >= 0.0) snapshot.gpuVramUsedBytes = static_cast<std::uint64_t>(s.vramUsedMB * 1048576.0); any = true; }
+  if (s.powerW >= 0.0) snapshot.gpuPowerWatts = s.powerW;
+  if (s.diskReadMBps >= 0.0) snapshot.diskReadBytesPerSec = static_cast<std::uint64_t>(s.diskReadMBps * 1048576.0);
+  if (s.diskWriteMBps >= 0.0) snapshot.diskWriteBytesPerSec = static_cast<std::uint64_t>(s.diskWriteMBps * 1048576.0);
+  if (s.diskReadOps >= 0.0) snapshot.diskReadIops = static_cast<std::uint64_t>(s.diskReadOps);
+  if (s.diskWriteOps >= 0.0) snapshot.diskWriteIops = static_cast<std::uint64_t>(s.diskWriteOps);
+  if (s.diskQueue >= 0.0) snapshot.diskQueueLength = s.diskQueue;
+  if (s.networkRxMBps >= 0.0) snapshot.netDownBytesPerSec = static_cast<std::uint64_t>(s.networkRxMBps * 1048576.0);
+  if (s.networkTxMBps >= 0.0) snapshot.netUpBytesPerSec = static_cast<std::uint64_t>(s.networkTxMBps * 1048576.0);
   if (valid(s.storage)) {
     snapshot.storageTempC = s.storage;
     snapshot.storageTempEstimated = false;

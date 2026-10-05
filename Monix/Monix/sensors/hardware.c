@@ -89,33 +89,54 @@ static void read_processor_topology(CpuMeta* out)
         (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)HeapAlloc(GetProcessHeap(), 0, len);
     if (!buf) return;
 
+    uint32_t cores = 0;
+    uint32_t logical = 0;
+
     if (GetLogicalProcessorInformationEx(RelationProcessorCore, buf, &len)) {
         DWORD off = 0;
-        uint32_t cores = 0;
-        uint32_t logical = 0;
         while (off < len) {
             SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX* e =
                 (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)((BYTE*)buf + off);
             if (e->Relationship == RelationProcessorCore) {
-                cores++;
+                ++cores;
                 for (WORD g = 0; g < e->Processor.GroupCount; ++g) {
                     logical += (uint32_t)__popcnt64(e->Processor.GroupMask[g].Mask);
                 }
             }
+            if (e->Size == 0) break;
             off += e->Size;
         }
-        out->coreCountPerPackage = cores;
-        if (logical) out->logicalCpus = logical;
-        if (cores) out->packageCount = logical ? (logical / cores) : 1;
-        if (out->packageCount == 0) out->packageCount = 1;
     }
 
     HeapFree(GetProcessHeap(), 0, buf);
 
-    USHORT highestNode = 0;
-    if (GetNumaHighestNodeNumber(&highestNode)) {
-        out->numaNodes = (uint32_t)highestNode + 1u;
+    uint32_t packages = 0;
+    len = 0;
+    if (GetLogicalProcessorInformationEx(RelationProcessorPackage, NULL, &len) ||
+        GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+        packages = 1;
+    } else {
+        buf = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)HeapAlloc(GetProcessHeap(), 0, len);
+        if (buf) {
+            if (GetLogicalProcessorInformationEx(RelationProcessorPackage, buf, &len)) {
+                DWORD off = 0;
+                while (off < len) {
+                    SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX* e =
+                        (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)((BYTE*)buf + off);
+                    if (e->Relationship == RelationProcessorPackage) ++packages;
+                    if (e->Size == 0) break;
+                    off += e->Size;
+                }
+            }
+            HeapFree(GetProcessHeap(), 0, buf);
+        }
     }
+
+    if (logical) out->logicalCpus = logical;
+    if (packages == 0) packages = 1;
+
+    out->packageCount = packages;
+    out->coreCountPerPackage = cores ? (cores / packages) : 0;
 }
 
 void hw_read_cpu_meta(CpuMeta* out)
@@ -415,7 +436,7 @@ void hw_read_battery_info(BatteryInfo* out)
     SYSTEM_POWER_STATUS ps = {0};
     if (!GetSystemPowerStatus(&ps)) return;
 
-    out->present = ps.BatteryFlag != 128 ? 1 : 0;
+    out->present = (ps.BatteryFlag != 128 && ps.BatteryFlag != 255) ? 1 : 0;
     out->charging = (ps.BatteryFlag & 8) ? 1 : 0;
 
     if (ps.BatteryLifePercent != 255)

@@ -178,7 +178,7 @@ namespace MonixHw {
               if ((s.Name ?? "").IndexOf("Read", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskReadMBps = Math.Max(col.DiskReadMBps, v);
               if ((s.Name ?? "").IndexOf("Write", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskWriteMBps = Math.Max(col.DiskWriteMBps, v);
             }
-            if ((hw.HardwareType == HardwareType.Ethernet || hw.HardwareType == HardwareType.WirelessNetwork)) {
+            if ((hw.HardwareType.ToString().IndexOf("Network", StringComparison.OrdinalIgnoreCase) >= 0)) {
               if ((s.Name ?? "").IndexOf("Receive", StringComparison.OrdinalIgnoreCase) >= 0 || (s.Name ?? "").IndexOf("Rx", StringComparison.OrdinalIgnoreCase) >= 0) col.NetworkRxMBps = Math.Max(col.NetworkRxMBps, v);
               if ((s.Name ?? "").IndexOf("Transmit", StringComparison.OrdinalIgnoreCase) >= 0 || (s.Name ?? "").IndexOf("Tx", StringComparison.OrdinalIgnoreCase) >= 0) col.NetworkTxMBps = Math.Max(col.NetworkTxMBps, v);
             }
@@ -203,7 +203,7 @@ namespace MonixHw {
         if (n.IndexOf("Write", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskWriteOps = Math.Max(col.DiskWriteOps, v);
         if (n.IndexOf("Queue", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskQueue = Math.Max(col.DiskQueue, v);
       }
-      if (type == HardwareType.Ethernet || type == HardwareType.WirelessNetwork) col.NetworkLoad = Math.Max(col.NetworkLoad, v);
+      if (type.ToString().IndexOf("Network", StringComparison.OrdinalIgnoreCase) >= 0) col.NetworkLoad = Math.Max(col.NetworkLoad, v);
     }
 
 HardwareType type, string name, float v, Collect col) {

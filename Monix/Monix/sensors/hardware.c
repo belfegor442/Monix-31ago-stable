@@ -3,19 +3,28 @@
 
 #include <windows.h>
 #include <psapi.h>
-#include <iphlpapi.h>
-#include <tlhelp32.h>
-#include <pdh.h>
 #include <powrprof.h>
+#include <tlhelp32.h>
 #include <intrin.h>
 #include <string.h>
 #include <stdio.h>
 
 #pragma comment(lib, "psapi.lib")
-#pragma comment(lib, "iphlpapi.lib")
-#pragma comment(lib, "pdh.lib")
 #pragma comment(lib, "powrprof.lib")
 
+static void copy_wide_to_ansi(char* dst, size_t dstSize, const wchar_t* src)
+{
+    if (!dst || dstSize == 0) return;
+    dst[0] = '\0';
+    if (!src || !src[0]) return;
+    WideCharToMultiByte(CP_UTF8, 0, src, -1, dst, (int)dstSize, NULL, NULL);
+    dst[dstSize - 1] = '\0';
+}
+
+static uint64_t filetime_to_u64(const FILETIME* ft)
+{
+    return ((uint64_t)ft->dwHighDateTime << 32) | ft->dwLowDateTime;
+}
 
 /* ============================================================
    RAM
@@ -23,29 +32,19 @@
 
 void hw_read_ram(RamInfo* out)
 {
-    if (!out)
-        return;
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
 
-    memset(out, 0, sizeof(RamInfo));
-
-    MEMORYSTATUSEX mem;
+    MEMORYSTATUSEX mem = {0};
     mem.dwLength = sizeof(mem);
+    if (!GlobalMemoryStatusEx(&mem)) return;
 
-    if (GlobalMemoryStatusEx(&mem))
-    {
-        out->totalBytes = mem.ullTotalPhys;
-        out->availableBytes = mem.ullAvailPhys;
-
-        out->usedBytes =
-            mem.ullTotalPhys > mem.ullAvailPhys ?
-            mem.ullTotalPhys - mem.ullAvailPhys :
-            0;
-
-        out->loadPercent = mem.dwMemoryLoad;
-    }
+    out->totalBytes = mem.ullTotalPhys;
+    out->availableBytes = mem.ullAvailPhys;
+    out->usedBytes = mem.ullTotalPhys >= mem.ullAvailPhys
+        ? mem.ullTotalPhys - mem.ullAvailPhys : 0;
+    out->loadPercent = mem.dwMemoryLoad;
 }
-
-
 
 /* ============================================================
    CPU TIMES
@@ -53,35 +52,16 @@ void hw_read_ram(RamInfo* out)
 
 void hw_read_cpu_times(CpuTimes* out)
 {
-    if (!out)
-        return;
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
 
-    memset(out, 0, sizeof(CpuTimes));
+    FILETIME idle, kernel, user;
+    if (!GetSystemTimes(&idle, &kernel, &user)) return;
 
-    FILETIME idle;
-    FILETIME kernel;
-    FILETIME user;
-
-
-    if (GetSystemTimes(&idle, &kernel, &user))
-    {
-        out->idleTime =
-            ((uint64_t)idle.dwHighDateTime << 32) |
-            idle.dwLowDateTime;
-
-
-        out->kernelTime =
-            ((uint64_t)kernel.dwHighDateTime << 32) |
-            kernel.dwLowDateTime;
-
-
-        out->userTime =
-            ((uint64_t)user.dwHighDateTime << 32) |
-            user.dwLowDateTime;
-    }
+    out->idleTime = filetime_to_u64(&idle);
+    out->kernelTime = filetime_to_u64(&kernel);
+    out->userTime = filetime_to_u64(&user);
 }
-
-
 
 /* ============================================================
    UPTIME
@@ -92,92 +72,84 @@ uint64_t hw_get_uptime_ms(void)
     return GetTickCount64();
 }
 
-
-
 /* ============================================================
-   CPU META
+   CPU METADATA
    ============================================================ */
+
+static void read_processor_topology(CpuMeta* out)
+{
+    DWORD len = 0;
+    if (GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &len) ||
+        GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+        return;
+    }
+
+    SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX* buf =
+        (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)HeapAlloc(GetProcessHeap(), 0, len);
+    if (!buf) return;
+
+    if (GetLogicalProcessorInformationEx(RelationProcessorCore, buf, &len)) {
+        DWORD off = 0;
+        uint32_t cores = 0;
+        uint32_t logical = 0;
+        while (off < len) {
+            SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX* e =
+                (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*)((BYTE*)buf + off);
+            if (e->Relationship == RelationProcessorCore) {
+                cores++;
+                for (WORD g = 0; g < e->Processor.GroupCount; ++g) {
+                    logical += (uint32_t)__popcnt64(e->Processor.GroupMask[g].Mask);
+                }
+            }
+            off += e->Size;
+        }
+        out->coreCountPerPackage = cores;
+        if (logical) out->logicalCpus = logical;
+        if (cores) out->packageCount = logical ? (logical / cores) : 1;
+        if (out->packageCount == 0) out->packageCount = 1;
+    }
+
+    HeapFree(GetProcessHeap(), 0, buf);
+
+    USHORT highestNode = 0;
+    if (GetNumaHighestNodeNumber(&highestNode)) {
+        out->numaNodes = (uint32_t)highestNode + 1u;
+    }
+}
 
 void hw_read_cpu_meta(CpuMeta* out)
 {
-    if (!out)
-        return;
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
 
-
-    memset(out, 0, sizeof(CpuMeta));
-
-
-    CpuInfo cpu;
-
-    memset(&cpu, 0, sizeof(cpu));
-
-
+    CpuInfo cpu = {0};
     cpu_identify(&cpu);
-
-
 
     out->family = cpu.family;
     out->model = cpu.model;
     out->stepping = cpu.stepping;
-
-
     out->featuresEdx = cpu.featuresEdx;
     out->featuresEcx = cpu.featuresEcx;
     out->extFeatures = cpu.extFeatures;
 
+    SYSTEM_INFO sys = {0};
+    GetNativeSystemInfo(&sys);
+    out->logicalCpus = sys.dwNumberOfProcessors;
+    out->htEnabled = (cpu.featuresEdx & (1u << 28)) ? 1u : 0u;
 
-
-    SYSTEM_INFO sys;
-
-    GetSystemInfo(&sys);
-
-
-    out->logicalCpus =
-        sys.dwNumberOfProcessors;
-
-
-
-    out->htEnabled =
-        (cpu.featuresEdx & (1 << 28))
-        ? 1 : 0;
-
-
-
-    uint32_t eax;
-    uint32_t ebx;
-    uint32_t ecx;
-    uint32_t edx;
-
-
-
-    cpu_cpuid(
-        0,
-        0,
-        &eax,
-        &ebx,
-        &ecx,
-        &edx
-    );
-
-
+    uint32_t eax = 0, ebx = 0, ecx = 0, edx = 0;
+    cpu_cpuid(0, 0, &eax, &ebx, &ecx, &edx);
     out->maxLeaf = eax;
 
-
-
-    cpu_cpuid(
-        0x80000000,
-        0,
-        &eax,
-        &ebx,
-        &ecx,
-        &edx
-    );
-
-
+    cpu_cpuid(0x80000000u, 0, &eax, &ebx, &ecx, &edx);
     out->maxExtLeaf = eax;
+
+    read_processor_topology(out);
+
+    if (out->logicalCpus == 0) out->logicalCpus = sys.dwNumberOfProcessors;
+    if (out->coreCountPerPackage == 0) out->coreCountPerPackage = cpu.physicalCores;
+    if (out->packageCount == 0) out->packageCount = 1;
 }
-
-
 
 /* ============================================================
    CPU CLOCK
@@ -185,61 +157,52 @@ void hw_read_cpu_meta(CpuMeta* out)
 
 void hw_estimate_base_clock(CpuMeta* meta)
 {
-    if (!meta)
-        return;
+    if (!meta) return;
 
+    LARGE_INTEGER freq = {0};
+    LARGE_INTEGER start = {0};
+    LARGE_INTEGER end = {0};
+    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0) return;
 
-    LARGE_INTEGER start;
-    LARGE_INTEGER end;
-    LARGE_INTEGER freq;
-
-
-    QueryPerformanceFrequency(&freq);
-
-
-    uint64_t tscStart =
-        cpu_read_tsc();
-
-
-
+    uint64_t tscStart = cpu_read_tsc();
     QueryPerformanceCounter(&start);
-
-
-
-    volatile uint64_t dummy = 0;
-
-
-    for (int i = 0; i < 10000000; i++)
-        dummy += i;
-
-
-
+    Sleep(50);
     QueryPerformanceCounter(&end);
+    uint64_t tscEnd = cpu_read_tsc();
 
+    const double seconds =
+        (double)(end.QuadPart - start.QuadPart) / (double)freq.QuadPart;
 
+    if (seconds > 0.0 && tscEnd > tscStart) {
+        meta->tscPerSec = (uint64_t)((double)(tscEnd - tscStart) / seconds);
+        meta->invariantTsc = meta->tscPerSec;
+        meta->nominalFrequencyHz = meta->tscPerSec;
+    }
 
-    uint64_t tscEnd =
-        cpu_read_tsc();
-
-
-
-    double seconds =
-        (double)(end.QuadPart - start.QuadPart)
-        /
-        (double)freq.QuadPart;
-
-
-
-    if (seconds > 0)
-    {
-        meta->tscPerSec =
-            (uint64_t)
-            ((double)(tscEnd - tscStart) /
-            seconds);
+    DWORD len = 0;
+    if (CallNtPowerInformation(ProcessorInformation, NULL, 0, NULL, 0) == ERROR_INSUFFICIENT_BUFFER) {
+        len = sizeof(PROCESSOR_POWER_INFORMATION) * (DWORD)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    }
+    if (len) {
+        PROCESSOR_POWER_INFORMATION* p =
+            (PROCESSOR_POWER_INFORMATION*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, len);
+        if (p) {
+            if (CallNtPowerInformation(ProcessorInformation, NULL, 0, p, len) == 0) {
+                DWORD count = len / sizeof(PROCESSOR_POWER_INFORMATION);
+                DWORD maxMhz = 0;
+                DWORD currentMhz = 0;
+                for (DWORD i = 0; i < count; ++i) {
+                    if (p[i].MaxMhz > maxMhz) maxMhz = p[i].MaxMhz;
+                    if (p[i].CurrentMhz > currentMhz) currentMhz = p[i].CurrentMhz;
+                }
+                if (maxMhz) meta->maxFrequencyHz = (uint64_t)maxMhz * 1000000ULL;
+                if (currentMhz && !meta->nominalFrequencyHz)
+                    meta->nominalFrequencyHz = (uint64_t)currentMhz * 1000000ULL;
+            }
+            HeapFree(GetProcessHeap(), 0, p);
+        }
     }
 }
-
-
 
 /* ============================================================
    MEMORY INFO
@@ -247,81 +210,31 @@ void hw_estimate_base_clock(CpuMeta* meta)
 
 void hw_read_memory_info(MemoryInfo* out)
 {
-    if (!out)
-        return;
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
 
-
-    memset(out, 0, sizeof(MemoryInfo));
-
-
-
-    PERFORMANCE_INFORMATION info;
-
+    PERFORMANCE_INFORMATION info = {0};
     info.cb = sizeof(info);
-
-
-
-    if (GetPerformanceInfo(
-        &info,
-        sizeof(info)
-    ))
-    {
-        out->commitUsedBytes =
-            (uint64_t)info.CommitTotal *
-            info.PageSize;
-
-
-        out->commitLimitBytes =
-            (uint64_t)info.CommitLimit *
-            info.PageSize;
-
-
-        out->commitPeakBytes =
-            (uint64_t)info.CommitPeak *
-            info.PageSize;
-
-
-        out->kernelPagedBytes =
-            (uint64_t)info.KernelPaged *
-            info.PageSize;
-
-
-        out->kernelNonPagedBytes =
-            (uint64_t)info.KernelNonpaged *
-            info.PageSize;
-
-
-        out->systemCacheBytes =
-            (uint64_t)info.SystemCache *
-            info.PageSize;
+    if (GetPerformanceInfo(&info, sizeof(info))) {
+        out->commitUsedBytes = (uint64_t)info.CommitTotal * info.PageSize;
+        out->commitLimitBytes = (uint64_t)info.CommitLimit * info.PageSize;
+        out->commitPeakBytes = (uint64_t)info.CommitPeak * info.PageSize;
+        out->kernelPagedBytes = (uint64_t)info.KernelPaged * info.PageSize;
+        out->kernelNonPagedBytes = (uint64_t)info.KernelNonpaged * info.PageSize;
+        out->systemCacheBytes = (uint64_t)info.SystemCache * info.PageSize;
     }
 
-
-
-    MEMORYSTATUSEX mem;
-
-    mem.dwLength =
-        sizeof(mem);
-
-
-    if (GlobalMemoryStatusEx(&mem))
-    {
-        out->availablePhysicalBytes =
-            mem.ullAvailPhys;
+    MEMORYSTATUSEX mem = {0};
+    mem.dwLength = sizeof(mem);
+    if (GlobalMemoryStatusEx(&mem)) {
+        out->availablePhysicalBytes = mem.ullAvailPhys;
     }
 
-
-
-    if (out->commitLimitBytes)
-    {
+    if (out->commitLimitBytes) {
         out->commitPressurePct =
-            ((double)out->commitUsedBytes /
-             (double)out->commitLimitBytes)
-             * 100.0;
+            ((double)out->commitUsedBytes / (double)out->commitLimitBytes) * 100.0;
     }
 }
-
-
 
 /* ============================================================
    STORAGE
@@ -329,63 +242,183 @@ void hw_read_memory_info(MemoryInfo* out)
 
 void hw_read_storage_info(StorageInfo* out)
 {
-    if (!out)
-        return;
-
-
-    memset(out, 0, sizeof(StorageInfo));
-
-
-
-    ULARGE_INTEGER freeBytes;
-    ULARGE_INTEGER totalBytes;
-    ULARGE_INTEGER available;
-
-    wchar_t sysDriveRoot[4] = { L'C', L':', L'\\', L'\0' };
-    wchar_t winDir[MAX_PATH];
-
-    if (GetWindowsDirectoryW(winDir, MAX_PATH) > 0 && winDir[0] != L'\0' && winDir[1] == L':')
-    {
-        sysDriveRoot[0] = winDir[0];
-        sysDriveRoot[1] = winDir[1];
-    }
-
-
-
-    if (GetDiskFreeSpaceExW(
-        sysDriveRoot,
-        &available,
-        &totalBytes,
-        &freeBytes
-    ))
-    {
-        out->usage.totalBytes =
-            totalBytes.QuadPart;
-
-
-        out->usage.freeBytes =
-            freeBytes.QuadPart;
-
-
-        out->usage.usedBytes =
-            totalBytes.QuadPart -
-            freeBytes.QuadPart;
-
-
-
-        if (totalBytes.QuadPart)
-        {
-            out->usage.usedPercent =
-                ((double)out->usage.usedBytes /
-                (double)totalBytes.QuadPart)
-                * 100.0;
-        }
-    }
-
-
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
 
     out->health.smartHealthOk = -1;
+    out->health.temperatureValid = 0;
     out->performance.diskQueueLength = -1.0;
     out->performance.readLatencyMs = -1.0;
     out->performance.writeLatencyMs = -1.0;
+
+    wchar_t root[4] = L"C:\\";
+    wchar_t winDir[MAX_PATH] = {0};
+    if (GetWindowsDirectoryW(winDir, MAX_PATH) >= 2 &&
+        winDir[1] == L':') {
+        root[0] = winDir[0];
+        root[1] = L':';
+    }
+
+    ULARGE_INTEGER freeBytes = {0};
+    ULARGE_INTEGER totalBytes = {0};
+    ULARGE_INTEGER availableBytes = {0};
+
+    if (GetDiskFreeSpaceExW(root, &availableBytes, &totalBytes, &freeBytes)) {
+        out->usage.totalBytes = totalBytes.QuadPart;
+        out->usage.freeBytes = freeBytes.QuadPart;
+        out->usage.usedBytes =
+            totalBytes.QuadPart >= freeBytes.QuadPart
+            ? totalBytes.QuadPart - freeBytes.QuadPart : 0;
+        if (totalBytes.QuadPart) {
+            out->usage.usedPercent =
+                ((double)out->usage.usedBytes / (double)totalBytes.QuadPart) * 100.0;
+        }
+    }
+
+    out->deviceCount = 1;
+}
+
+/* ============================================================
+   GPU
+   ============================================================ */
+
+void hw_read_gpu_info(GpuInfo* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+
+    DISPLAY_DEVICEA dev = {0};
+    dev.cb = sizeof(dev);
+
+    for (DWORD i = 0; EnumDisplayDevicesA(NULL, i, &dev, 0); ++i) {
+        if (!(dev.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER)) {
+            if (dev.DeviceString[0]) {
+                strncpy_s(out->name, sizeof(out->name), dev.DeviceString, _TRUNCATE);
+            } else {
+                strncpy_s(out->name, sizeof(out->name), dev.DeviceName, _TRUNCATE);
+            }
+            break;
+        }
+        dev.cb = sizeof(dev);
+    }
+
+    /* Usage, temperature, VRAM and power are hardware/vendor-specific.
+       Leave them at zero with explicit validity flags rather than inventing data. */
+    out->gpuTempValid = 0;
+}
+
+/* ============================================================
+   SYSTEM
+   ============================================================ */
+
+void hw_read_system_info(SystemInfo* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+
+    DWORD size = sizeof(out->computerName);
+    GetComputerNameA(out->computerName, &size);
+
+    size = sizeof(out->userName);
+    GetUserNameA(out->userName, &size);
+
+    strncpy_s(out->osName, sizeof(out->osName), "Windows", _TRUNCATE);
+
+    HKEY key = NULL;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+        L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion",
+        0, KEY_READ | KEY_WOW64_64KEY, &key) == ERROR_SUCCESS) {
+
+        wchar_t value[128];
+        DWORD type = 0, bytes = sizeof(value);
+        if (RegQueryValueExW(key, L"CurrentBuildNumber", NULL, &type,
+                             (BYTE*)value, &bytes) == ERROR_SUCCESS &&
+            (type == REG_SZ || type == REG_EXPAND_SZ)) {
+            copy_wide_to_ansi(out->osVersion, sizeof(out->osVersion), value);
+            out->windowsBuild = (uint32_t)strtoul(out->osVersion, NULL, 10);
+        }
+        RegCloseKey(key);
+    }
+
+    SYSTEM_INFO sys = {0};
+    GetNativeSystemInfo(&sys);
+    out->architecture = (uint32_t)sys.wProcessorArchitecture;
+
+    ULONGLONG uptime = GetTickCount64();
+    out->uptimeDays = (uint32_t)(uptime / (24ULL * 60ULL * 60ULL * 1000ULL));
+
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32A pe = {0};
+        pe.dwSize = sizeof(pe);
+        if (Process32FirstA(snap, &pe)) {
+            do {
+                out->processCount++;
+                out->threadCount += pe.cntThreads;
+            } while (Process32NextA(snap, &pe));
+        }
+        CloseHandle(snap);
+    }
+
+    /* FILETIME is 100-ns intervals since 1601; uptime is milliseconds. */
+    FILETIME nowFt;
+    GetSystemTimeAsFileTime(&nowFt);
+    const uint64_t now = filetime_to_u64(&nowFt);
+    const uint64_t uptime100ns = uptime * 10000ULL;
+    out->bootTime = now > uptime100ns ? now - uptime100ns : 0;
+}
+
+/* ============================================================
+   MOTHERBOARD
+   ============================================================ */
+
+static void read_bios_string(HKEY key, const wchar_t* name, char* dst, size_t dstSize)
+{
+    wchar_t value[256] = {0};
+    DWORD type = 0, bytes = sizeof(value);
+    if (RegQueryValueExW(key, name, NULL, &type, (BYTE*)value, &bytes) == ERROR_SUCCESS &&
+        (type == REG_SZ || type == REG_EXPAND_SZ)) {
+        copy_wide_to_ansi(dst, dstSize, value);
+    }
+}
+
+void hw_read_motherboard_info(MotherboardInfo* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+
+    HKEY key = NULL;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+        L"HARDWARE\\DESCRIPTION\\System\\BIOS",
+        0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return;
+    }
+
+    read_bios_string(key, L"BaseBoardManufacturer", out->manufacturer, sizeof(out->manufacturer));
+    read_bios_string(key, L"BaseBoardProduct", out->product, sizeof(out->product));
+    read_bios_string(key, L"BaseBoardVersion", out->version, sizeof(out->version));
+    read_bios_string(key, L"BaseBoardSerialNumber", out->serial, sizeof(out->serial));
+    read_bios_string(key, L"BIOSVersion", out->biosVersion, sizeof(out->biosVersion));
+    read_bios_string(key, L"BIOSReleaseDate", out->biosDate, sizeof(out->biosDate));
+
+    RegCloseKey(key);
+}
+
+/* ============================================================
+   BATTERY
+   ============================================================ */
+
+void hw_read_battery_info(BatteryInfo* out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+
+    SYSTEM_POWER_STATUS ps = {0};
+    if (!GetSystemPowerStatus(&ps)) return;
+
+    out->present = ps.BatteryFlag != 128 ? 1 : 0;
+    out->charging = (ps.BatteryFlag & 8) ? 1 : 0;
+
+    if (ps.BatteryLifePercent != 255)
+        out->levelPercent = (int)ps.BatteryLifePercent;
 }

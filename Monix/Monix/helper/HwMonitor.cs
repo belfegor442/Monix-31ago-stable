@@ -151,7 +151,7 @@ namespace MonixHw {
     }
 
     private static string Fmt(double v) {
-      return v > 0.0 ? v.ToString("0.#", Inv) : "-1";
+      return double.IsNaN(v) || double.IsInfinity(v) || v < 0.0 ? "-1" : v.ToString("0.###", Inv);
     }
 
     private static void Scan(IHardware hw, Collect col) {
@@ -206,11 +206,6 @@ namespace MonixHw {
       if (type.ToString().IndexOf("Network", StringComparison.OrdinalIgnoreCase) >= 0) col.NetworkLoad = Math.Max(col.NetworkLoad, v);
     }
 
-HardwareType type, string name, float v, Collect col) {
-      if (v < 0.0f || v > 100.0f) return;
-      if (type == HardwareType.Cpu && v > col.CpuLoad) col.CpuLoad = v;
-      if ((type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) && v > col.GpuLoad) col.GpuLoad = v;
-    }
 
     private static void AddClock(HardwareType type, string name, float v, Collect col) {
       if (v <= 0.0f) return;

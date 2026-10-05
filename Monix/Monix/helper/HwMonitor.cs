@@ -55,7 +55,8 @@ namespace MonixHw {
               IsGpuEnabled = true,
               IsStorageEnabled = true,
               IsMotherboardEnabled = true,
-              IsControllerEnabled = true
+              IsControllerEnabled = true,
+              IsNetworkEnabled = true
             };
             computer.Open();
           } catch {

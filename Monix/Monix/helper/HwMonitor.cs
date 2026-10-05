@@ -34,6 +34,18 @@ namespace MonixHw {
       public double VramTotal = -1;
       public double Power = -1;
       public double StorageActivity = -1;
+      public double RamLoad = -1;
+      public double RamUsedMB = -1;
+      public double RamTotalMB = -1;
+      public double DiskReadMBps = -1;
+      public double DiskWriteMBps = -1;
+      public double DiskReadOps = -1;
+      public double DiskWriteOps = -1;
+      public double DiskQueue = -1;
+      public double DiskTempMax = -1;
+      public double NetworkRxMBps = -1;
+      public double NetworkTxMBps = -1;
+      public double NetworkLoad = -1;
       public int Sensors;
     }
 
@@ -117,6 +129,18 @@ namespace MonixHw {
       sb.Append(",\"vramTotalMB\":").Append(Fmt(col.VramTotal));
       sb.Append(",\"powerW\":").Append(Fmt(col.Power));
       sb.Append(",\"storageActivity\":").Append(Fmt(col.StorageActivity));
+      sb.Append(",\"ramLoad\":").Append(Fmt(col.RamLoad));
+      sb.Append(",\"ramUsedMB\":").Append(Fmt(col.RamUsedMB));
+      sb.Append(",\"ramTotalMB\":").Append(Fmt(col.RamTotalMB));
+      sb.Append(",\"diskReadMBps\":").Append(Fmt(col.DiskReadMBps));
+      sb.Append(",\"diskWriteMBps\":").Append(Fmt(col.DiskWriteMBps));
+      sb.Append(",\"diskReadOps\":").Append(Fmt(col.DiskReadOps));
+      sb.Append(",\"diskWriteOps\":").Append(Fmt(col.DiskWriteOps));
+      sb.Append(",\"diskQueue\":").Append(Fmt(col.DiskQueue));
+      sb.Append(",\"diskTempMax\":").Append(Fmt(col.DiskTempMax));
+      sb.Append(",\"networkRxMBps\":").Append(Fmt(col.NetworkRxMBps));
+      sb.Append(",\"networkTxMBps\":").Append(Fmt(col.NetworkTxMBps));
+      sb.Append(",\"networkLoad\":").Append(Fmt(col.NetworkLoad));
       sb.Append(",\"fans\":[");
       for (int i = 0; i < col.Fans.Count; i++) {
         if (i > 0) sb.Append(',');
@@ -148,7 +172,17 @@ namespace MonixHw {
         } else if (s.SensorType == SensorType.Power) {
           if (v > 0.0f && (col.Power < 0.0 || hw.HardwareType == HardwareType.Cpu)) col.Power = v;
         } else if (s.SensorType == SensorType.Throughput) {
-          if (v >= 0.0f) col.StorageActivity = v;
+          if (v >= 0.0f) {
+            col.StorageActivity = Math.Max(col.StorageActivity, v);
+            if (hw.HardwareType == HardwareType.Storage) {
+              if ((s.Name ?? "").IndexOf("Read", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskReadMBps = Math.Max(col.DiskReadMBps, v);
+              if ((s.Name ?? "").IndexOf("Write", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskWriteMBps = Math.Max(col.DiskWriteMBps, v);
+            }
+            if ((hw.HardwareType == HardwareType.Ethernet || hw.HardwareType == HardwareType.WirelessNetwork)) {
+              if ((s.Name ?? "").IndexOf("Receive", StringComparison.OrdinalIgnoreCase) >= 0 || (s.Name ?? "").IndexOf("Rx", StringComparison.OrdinalIgnoreCase) >= 0) col.NetworkRxMBps = Math.Max(col.NetworkRxMBps, v);
+              if ((s.Name ?? "").IndexOf("Transmit", StringComparison.OrdinalIgnoreCase) >= 0 || (s.Name ?? "").IndexOf("Tx", StringComparison.OrdinalIgnoreCase) >= 0) col.NetworkTxMBps = Math.Max(col.NetworkTxMBps, v);
+            }
+          }
         }
       }
       if (hw.SubHardware != null) {
@@ -159,6 +193,20 @@ namespace MonixHw {
     }
 
     private static void AddLoad(HardwareType type, string name, float v, Collect col) {
+      if (v < 0.0f || v > 100.0f) return;
+      if (type == HardwareType.Memory) col.RamLoad = Math.Max(col.RamLoad, v);
+      if (type == HardwareType.Cpu) col.CpuLoad = Math.Max(col.CpuLoad, v);
+      if (type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) col.GpuLoad = Math.Max(col.GpuLoad, v);
+      if (type == HardwareType.Storage) {
+        string n = name ?? "";
+        if (n.IndexOf("Read", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskReadOps = Math.Max(col.DiskReadOps, v);
+        if (n.IndexOf("Write", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskWriteOps = Math.Max(col.DiskWriteOps, v);
+        if (n.IndexOf("Queue", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskQueue = Math.Max(col.DiskQueue, v);
+      }
+      if (type == HardwareType.Ethernet || type == HardwareType.WirelessNetwork) col.NetworkLoad = Math.Max(col.NetworkLoad, v);
+    }
+
+HardwareType type, string name, float v, Collect col) {
       if (v < 0.0f || v > 100.0f) return;
       if (type == HardwareType.Cpu && v > col.CpuLoad) col.CpuLoad = v;
       if ((type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) && v > col.GpuLoad) col.GpuLoad = v;
@@ -173,6 +221,7 @@ namespace MonixHw {
     private static void AddData(HardwareType type, string name, float v, Collect col) {
       if (v < 0.0f) return;
       string n = name ?? "";
+      if (type == HardwareType.Memory) { col.RamUsedMB = Math.Max(col.RamUsedMB, v); col.RamTotalMB = Math.Max(col.RamTotalMB, v); }
       if (type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) {
         if (n.IndexOf("Used", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) >= 0)
           col.VramUsed = Math.Max(col.VramUsed, v);

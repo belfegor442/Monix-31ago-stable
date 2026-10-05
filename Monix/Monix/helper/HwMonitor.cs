@@ -26,6 +26,14 @@ namespace MonixHw {
       public double Board = -1;
       public double Vrm = -1;
       public readonly List<double> Fans = new List<double>();
+      public double CpuLoad = -1;
+      public double GpuLoad = -1;
+      public double CpuClock = -1;
+      public double GpuClock = -1;
+      public double VramUsed = -1;
+      public double VramTotal = -1;
+      public double Power = -1;
+      public double StorageActivity = -1;
       public int Sensors;
     }
 
@@ -100,6 +108,14 @@ namespace MonixHw {
       sb.Append(",\"storage\":").Append(Fmt(col.Storage));
       sb.Append(",\"board\":").Append(Fmt(col.Board));
       sb.Append(",\"vrm\":").Append(Fmt(col.Vrm));
+      sb.Append(",\"cpuLoad\":").Append(Fmt(col.CpuLoad));
+      sb.Append(",\"gpuLoad\":").Append(Fmt(col.GpuLoad));
+      sb.Append(",\"cpuClockMHz\":").Append(Fmt(col.CpuClock));
+      sb.Append(",\"gpuClockMHz\":").Append(Fmt(col.GpuClock));
+      sb.Append(",\"vramUsedMB\":").Append(Fmt(col.VramUsed));
+      sb.Append(",\"vramTotalMB\":").Append(Fmt(col.VramTotal));
+      sb.Append(",\"powerW\":").Append(Fmt(col.Power));
+      sb.Append(",\"storageActivity\":").Append(Fmt(col.StorageActivity));
       sb.Append(",\"fans\":[");
       for (int i = 0; i < col.Fans.Count; i++) {
         if (i > 0) sb.Append(',');
@@ -122,12 +138,45 @@ namespace MonixHw {
           AddTemp(hw.HardwareType, s.Name, v, col);
         } else if (s.SensorType == SensorType.Fan) {
           if (v > 0.0f) col.Fans.Add(v);
+        } else if (s.SensorType == SensorType.Load) {
+          AddLoad(hw.HardwareType, s.Name, v, col);
+        } else if (s.SensorType == SensorType.Clock) {
+          AddClock(hw.HardwareType, s.Name, v, col);
+        } else if (s.SensorType == SensorType.SmallData || s.SensorType == SensorType.Data) {
+          AddData(hw.HardwareType, s.Name, v, col);
+        } else if (s.SensorType == SensorType.Power) {
+          if (v > 0.0f && (col.Power < 0.0 || hw.HardwareType == HardwareType.Cpu)) col.Power = v;
+        } else if (s.SensorType == SensorType.Throughput) {
+          if (v >= 0.0f) col.StorageActivity = v;
         }
       }
       if (hw.SubHardware != null) {
         foreach (IHardware sub in hw.SubHardware) {
           Scan(sub, col);
         }
+      }
+    }
+
+    private static void AddLoad(HardwareType type, string name, float v, Collect col) {
+      if (v < 0.0f || v > 100.0f) return;
+      if (type == HardwareType.Cpu && v > col.CpuLoad) col.CpuLoad = v;
+      if ((type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) && v > col.GpuLoad) col.GpuLoad = v;
+    }
+
+    private static void AddClock(HardwareType type, string name, float v, Collect col) {
+      if (v <= 0.0f) return;
+      if (type == HardwareType.Cpu && v > col.CpuClock) col.CpuClock = v;
+      if ((type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) && v > col.GpuClock) col.GpuClock = v;
+    }
+
+    private static void AddData(HardwareType type, string name, float v, Collect col) {
+      if (v < 0.0f) return;
+      string n = name ?? "";
+      if (type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) {
+        if (n.IndexOf("Used", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) >= 0)
+          col.VramUsed = Math.Max(col.VramUsed, v);
+        else if (n.IndexOf("Memory", StringComparison.OrdinalIgnoreCase) >= 0 && n.IndexOf("Total", StringComparison.OrdinalIgnoreCase) >= 0)
+          col.VramTotal = Math.Max(col.VramTotal, v);
       }
     }
 

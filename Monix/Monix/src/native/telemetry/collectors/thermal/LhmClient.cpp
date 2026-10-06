@@ -249,13 +249,12 @@ void LhmApply(Snapshot& snapshot) {
   if (s.ramTotalMB > 0.0) snapshot.ramTotalBytes = static_cast<std::uint64_t>(s.ramTotalMB * 1048576.0);
   if (s.ramUsedMB >= 0.0) snapshot.ramUsedBytes = static_cast<std::uint64_t>(s.ramUsedMB * 1048576.0);
   if (s.ramLoad >= 0.0 && s.ramLoad <= 100.0) { snapshot.ramSampleValid = true; any = true; }
-  if (s.vramTotalMB >= 0.0) { snapshot.gpuVramTotalBytes = static_cast<std::uint64_t>(s.vramTotalMB * 1048576.0); if (s.vramUsedMB >= 0.0) snapshot.gpuVramUsedBytes = static_cast<std::uint64_t>(s.vramUsedMB * 1048576.0); any = true; }
+  if (s.vramTotalMB > 0.0) { snapshot.gpuVramTotalBytes = static_cast<std::uint64_t>(s.vramTotalMB * 1048576.0); if (s.vramUsedMB >= 0.0) snapshot.gpuVramUsedBytes = static_cast<std::uint64_t>(s.vramUsedMB * 1048576.0); any = true; }
   if (s.powerW >= 0.0) snapshot.gpuPowerWatts = s.powerW;
   if (s.diskReadMBps >= 0.0) snapshot.diskReadBytesPerSec = static_cast<std::uint64_t>(s.diskReadMBps * 1048576.0);
   if (s.diskWriteMBps >= 0.0) snapshot.diskWriteBytesPerSec = static_cast<std::uint64_t>(s.diskWriteMBps * 1048576.0);
-  if (s.diskReadOps >= 0.0) snapshot.diskReadIops = static_cast<std::uint64_t>(s.diskReadOps);
-  if (s.diskWriteOps >= 0.0) snapshot.diskWriteIops = static_cast<std::uint64_t>(s.diskWriteOps);
-  if (s.diskQueue >= 0.0) snapshot.diskQueueLength = s.diskQueue;
+  // Disk IOPS, queue and latency come from PDH (hw_read_storage_info).
+  // The helper only reports load percentages, which are not IOPS.
   if (s.networkRxMBps >= 0.0) snapshot.netDownBytesPerSec = static_cast<std::uint64_t>(s.networkRxMBps * 1048576.0);
   if (s.networkTxMBps >= 0.0) snapshot.netUpBytesPerSec = static_cast<std::uint64_t>(s.networkTxMBps * 1048576.0);
   if (valid(s.storage)) {

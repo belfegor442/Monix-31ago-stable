@@ -34,11 +34,10 @@ SDK 10.0.26100. El build compila con **0 avisos**.
 
 - Compilation Pipeline: **19/19**
 - Mega Drive Preset: **3/3**
-- doctest (libs third-party + ThemeManifest): **8/8 cases, 27 assertions**
+- doctest (libs third-party + ThemeManifest + sensores CPU): **13/13 cases, 60 assertions**
 
-`--test-vulkan` (suite runtime Vulkan): **9/10** — el FAIL es
-`two_pass_pixels` (preexistente, no relacionado con `slangc`;
-`slangc_available` PASS).
+`--test-vulkan` (suite runtime Vulkan): **10/10** — todo PASS
+(`slangc_available` incluido).
 
 Las suites de core (`tests/core` — events, eventbus, validation, collectors)
 se ejecutan **in-app desde la pestaña de Diagnósticos** (KernelSelfTest), no

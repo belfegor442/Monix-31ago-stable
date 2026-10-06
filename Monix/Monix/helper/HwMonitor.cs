@@ -43,6 +43,7 @@ namespace MonixHw {
       public double DiskWriteOps = -1;
       public double DiskQueue = -1;
       public double DiskTempMax = -1;
+      public bool GpuCoreSeen;
       public double NetworkRxMBps = -1;
       public double NetworkTxMBps = -1;
       public double NetworkLoad = -1;
@@ -173,8 +174,8 @@ namespace MonixHw {
           if (v > 0.0f && (col.Power < 0.0 || hw.HardwareType == HardwareType.Cpu)) col.Power = v;
         } else if (s.SensorType == SensorType.Throughput) {
           if (v >= 0.0f) {
-            col.StorageActivity = Math.Max(col.StorageActivity, v);
             if (hw.HardwareType == HardwareType.Storage) {
+              col.StorageActivity = Math.Max(col.StorageActivity, v);
               if ((s.Name ?? "").IndexOf("Read", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskReadMBps = Math.Max(col.DiskReadMBps, v);
               if ((s.Name ?? "").IndexOf("Write", StringComparison.OrdinalIgnoreCase) >= 0) col.DiskWriteMBps = Math.Max(col.DiskWriteMBps, v);
             }
@@ -245,8 +246,10 @@ namespace MonixHw {
         col.Sensors++;
         bool isCore = n.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0;
         if (isCore) {
-          if (v > col.Gpu) col.Gpu = v;
-        } else if (col.Gpu < 0.0 && v > col.Gpu) {
+          // Core wins over hotspot/edge regardless of sensor iteration order.
+          col.Gpu = col.GpuCoreSeen ? Math.Max(col.Gpu, v) : v;
+          col.GpuCoreSeen = true;
+        } else if (col.Gpu < 0.0) {
           col.Gpu = v;
         }
       } else if (type == HardwareType.Storage) {

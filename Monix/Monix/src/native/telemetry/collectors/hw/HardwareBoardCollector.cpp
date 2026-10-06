@@ -72,8 +72,9 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
   snapshot.boardTempHotspot = 0.0;
 
   HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  bool coInited = SUCCEEDED(hr);
-  if (coInited) {
+  const bool coUninit = SUCCEEDED(hr);
+  const bool comReady = coUninit || hr == RPC_E_CHANGED_MODE;
+  if (comReady) {
     IWbemLocator* pLoc = nullptr;
     hr = CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (void**)&pLoc);
     if (SUCCEEDED(hr)) {
@@ -101,11 +102,14 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
               if (vt.vt == VT_BSTR && vt.bstrVal) snapshot.biosVersion = vt.bstrVal;
               VariantClear(&vt);
             }
-            if (SUCCEEDED(pObj->Get(L"MajorBIOSVersion", 0, &vt, nullptr, nullptr))) {
+            // Win32_BIOS exposes SystemBIOSMajor/MinorVersion; the previous
+            // MajorBIOSVersion/MinorBIOSVersion names do not exist, so both
+            // fields silently stayed 0.
+            if (SUCCEEDED(pObj->Get(L"SystemBIOSMajorVersion", 0, &vt, nullptr, nullptr))) {
               if (vt.vt == VT_I4 || vt.vt == VT_UI4) snapshot.biosMajorVer = static_cast<int>(vt.lVal);
               VariantClear(&vt);
             }
-            if (SUCCEEDED(pObj->Get(L"MinorBIOSVersion", 0, &vt, nullptr, nullptr))) {
+            if (SUCCEEDED(pObj->Get(L"SystemBIOSMinorVersion", 0, &vt, nullptr, nullptr))) {
               if (vt.vt == VT_I4 || vt.vt == VT_UI4) snapshot.biosMinorVer = static_cast<int>(vt.lVal);
               VariantClear(&vt);
             }
@@ -142,25 +146,6 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
                 else if (name.find(L"DDR") != std::wstring::npos || name.find(L"Memory") != std::wstring::npos || name.find(L"VRAM") != std::wstring::npos) snapshot.voltageVram = reading;
               }
               VariantClear(&vtName);
-            }
-            pObj->Release();
-          }
-          pEnumerator->Release();
-        }
-
-        pEnumerator = nullptr;
-        hr = pSvc->ExecQuery(
-          bstr_t("WQL"),
-          bstr_t("SELECT * FROM Win32_BaseBoard"),
-          WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
-          nullptr, &pEnumerator);
-        if (SUCCEEDED(hr)) {
-          IWbemClassObject* pObj = nullptr;
-          ULONG returned = 0;
-          if (pEnumerator->Next(WBEM_INFINITE, 1, &pObj, &returned) == S_OK && returned > 0) {
-            VARIANT vt;
-            if (SUCCEEDED(pObj->Get(L"HostingBoard", 0, &vt, nullptr, nullptr))) {
-              VariantClear(&vt);
             }
             pObj->Release();
           }
@@ -210,7 +195,7 @@ void CollectHardwareBoardData(Snapshot& snapshot) {
       pLoc->Release();
     }
   }
-  if (coInited) CoUninitialize();
+  if (coUninit) CoUninitialize();
 }
 
 }

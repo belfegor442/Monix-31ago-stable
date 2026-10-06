@@ -38,8 +38,9 @@ void CollectThermalData(Snapshot& snapshot) {
   snapshot.thermalState = L"UNKNOWN";
 
   HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-  bool coInited = SUCCEEDED(hr);
-  if (coInited) {
+  const bool coUninit = SUCCEEDED(hr);
+  const bool comReady = coUninit || hr == RPC_E_CHANGED_MODE;
+  if (comReady) {
     IWbemLocator* pLoc = nullptr;
     hr = CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (void**)&pLoc);
     if (SUCCEEDED(hr)) {
@@ -104,15 +105,17 @@ void CollectThermalData(Snapshot& snapshot) {
             ULONG returned = 0;
             while (pEnumerator->Next(WBEM_INFINITE, 1, &pObj, &returned) == S_OK && returned > 0) {
               snapshot.fanCount++;
+              // Every fan row must contribute exactly one speed sample or
+              // fanCount and fanSpeeds drift apart.
+              int rpm = 0;
               VARIANT vt;
               if (SUCCEEDED(pObj->Get(L"DesiredSpeed", 0, &vt, nullptr, nullptr))) {
                 if (vt.vt == VT_I4 || vt.vt == VT_UI4) {
-                  snapshot.fanSpeeds.push_back(static_cast<int>(vt.lVal));
+                  rpm = static_cast<int>(vt.lVal);
                 }
                 VariantClear(&vt);
-              } else {
-                snapshot.fanSpeeds.push_back(0);
               }
+              snapshot.fanSpeeds.push_back(rpm);
               pObj->Release();
             }
             pEnumerator->Release();
@@ -163,7 +166,7 @@ void CollectThermalData(Snapshot& snapshot) {
     snapshot.cpuThrottling = 1;
   }
 
-  if (coInited) CoUninitialize();
+  if (coUninit) CoUninitialize();
 }
 
 }

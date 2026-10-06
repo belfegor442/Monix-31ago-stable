@@ -23,7 +23,8 @@ namespace monix {
 void CollectGpuDisplayInfo(Snapshot& snapshot) {
   {
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    if (SUCCEEDED(hr)) {
+    const bool coUninit = SUCCEEDED(hr);
+    if (coUninit || hr == RPC_E_CHANGED_MODE) {
       IWbemLocator* pLoc = nullptr;
       hr = CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (void**)&pLoc);
       if (SUCCEEDED(hr) && pLoc) {
@@ -50,7 +51,11 @@ void CollectGpuDisplayInfo(Snapshot& snapshot) {
               VariantClear(&vt);
               VariantInit(&vt);
               if (SUCCEEDED(pObj->Get(L"AdapterRAM", 0, &vt, nullptr, nullptr))) {
-                snapshot.gpuVramTotalBytes = vt.uintVal;
+                // Only trust an integer variant; a type mismatch would leak
+                // union bytes from an unrelated BSTR/NULL variant.
+                if ((vt.vt == VT_UI4 || vt.vt == VT_I4 || vt.vt == VT_UINT || vt.vt == VT_INT) && vt.ulVal > 0) {
+                  snapshot.gpuVramTotalBytes = vt.ulVal;
+                }
               }
               VariantClear(&vt);
               pObj->Release();
@@ -61,7 +66,7 @@ void CollectGpuDisplayInfo(Snapshot& snapshot) {
         }
         pLoc->Release();
       }
-      CoUninitialize();
+      if (coUninit) CoUninitialize();
     }
   }
 

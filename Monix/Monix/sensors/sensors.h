@@ -512,6 +512,15 @@ uint64_t cpu_read_tsc_delta(
 );
 
 
+uint64_t cpu_read_xcr0(void);
+
+
+int cpu_supports_invariant_tsc(void);
+
+
+int cpu_hypervisor_present(void);
+
+
 
 /* ============================================================
    HARDWARE FUNCTIONS

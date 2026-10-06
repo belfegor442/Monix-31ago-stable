@@ -7,12 +7,17 @@
 
 #include <windows.h>
 #include <shlobj.h>
+#include <winioctl.h>
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "FilesystemCollector.hpp"
+
+#ifndef FSCTL_IS_VOLUME_DIRTY
+#define FSCTL_IS_VOLUME_DIRTY CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 30, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#endif
 
 namespace monix {
 
@@ -43,7 +48,10 @@ int CountAlternateDataStreams(const wchar_t* filePath) {
   HANDLE hStream = FindFirstStreamW(filePath, FindStreamInfoStandard, &streamData, 0);
   if (hStream != INVALID_HANDLE_VALUE) {
     do {
-      if (streamData.cStreamName[0] != L':') {
+      // Every stream name starts with ':'. Skip the unnamed default stream
+      // (":$DATA" / "::$DATA") so only real named streams are counted.
+      if (wcscmp(streamData.cStreamName, L":$DATA") != 0 &&
+          wcscmp(streamData.cStreamName, L"::$DATA") != 0) {
         adsCount++;
       }
     } while (FindNextStreamW(hStream, &streamData));
@@ -93,15 +101,17 @@ void CollectFilesystemData(Snapshot& snapshot) {
   snapshot.fsSparseFileCount += driversSparse;
 
   WIN32_FIND_DATAW fd = {};
-  std::wstring recyclePath = recycle + L"\\*";
-  HANDLE hFind = FindFirstFileW(recyclePath.c_str(), &fd);
-  if (hFind != INVALID_HANDLE_VALUE) {
-    do {
-      if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) {
-        snapshot.fsRecycleBinContentCount++;
-      }
-    } while (FindNextFileW(hFind, &fd));
-    FindClose(hFind);
+  if (!recycle.empty()) {
+    std::wstring recyclePath = recycle + L"\\*";
+    HANDLE hFind = FindFirstFileW(recyclePath.c_str(), &fd);
+    if (hFind != INVALID_HANDLE_VALUE) {
+      do {
+        if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) {
+          snapshot.fsRecycleBinContentCount++;
+        }
+      } while (FindNextFileW(hFind, &fd));
+      FindClose(hFind);
+    }
   }
 
   wchar_t progFiles[MAX_PATH] = {};
@@ -110,6 +120,7 @@ void CollectFilesystemData(Snapshot& snapshot) {
     ScanDirectory(progFiles, pfTotal, pfHidden, pfSys, pfReparse, pfSparse);
     snapshot.fsProgramFilesCount = pfTotal;
     snapshot.fsReparsePointCount += pfReparse;
+    snapshot.fsSparseFileCount += pfSparse;
   }
 
   wchar_t volRoot[] = {L'C', L':', L'\\', 0};
@@ -120,11 +131,25 @@ void CollectFilesystemData(Snapshot& snapshot) {
   if (GetVolumeInformationW(volRoot, volLabel, MAX_PATH + 1, &volSerial, &maxCompLen, &fsFlags, nullptr, 0)) {
     snapshot.fsVolumeLabel = volLabel;
     snapshot.fsVolumeSerial = volSerial;
-    if (fsFlags & 0x00000002) {
-      snapshot.fsVolumeDirtyBit = 1;
-      snapshot.fsChkdskPending = 1;
-    }
-    if (fsFlags & FILE_PERSISTENT_ACLS) {
+    // FILE_CASE_PRESERVED_NAMES (0x2) has nothing to do with dirtiness and
+    // is always set on NTFS, which reported every volume as chkdsk-pending.
+    // Ask the filesystem directly instead.
+    wchar_t volDevice[8] = L"\\\\.\\";
+    volDevice[4] = volRoot[0];
+    volDevice[5] = volRoot[1];
+    HANDLE hVolDevice = CreateFileW(volDevice, 0,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, 0, nullptr);
+    if (hVolDevice != INVALID_HANDLE_VALUE) {
+      DWORD dirty = 0;
+      DWORD returned = 0;
+      if (DeviceIoControl(hVolDevice, FSCTL_IS_VOLUME_DIRTY, nullptr, 0,
+              &dirty, sizeof(dirty), &returned, nullptr) &&
+          returned == sizeof(dirty) && dirty != 0) {
+        snapshot.fsVolumeDirtyBit = 1;
+        snapshot.fsChkdskPending = 1;
+      }
+      CloseHandle(hVolDevice);
     }
   }
 

@@ -1,20 +1,37 @@
-#include <stdint.h>
+﻿#include <stdint.h>
 #include "sensors.h"
 
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <psapi.h>
 #include <powrprof.h>
+#include <powerbase.h>
 #include <iphlpapi.h>
 #include <pdh.h>
 #include <winreg.h>
 #include <netioapi.h>
-#include <ws2tcpip.h>
 #include <math.h>
+#include <pdhmsg.h>
 #include <tlhelp32.h>
 #include <intrin.h>
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+/* PROCESSOR_POWER_INFORMATION is not declared anywhere in SDK 10.0.26100
+   headers (CallNtPowerInformation lives in powerbase.h). Same layout as
+   the documented structure; local name avoids clashing with older SDKs
+   that do declare it in powrprof.h. */
+typedef struct MonixProcessorPowerInfo {
+    ULONG number;
+    ULONG maxMhz;
+    ULONG currentMhz;
+    ULONG mhzLimit;
+    ULONG maxIdleState;
+    ULONG currentIdleState;
+} MonixProcessorPowerInfo;
 
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "powrprof.lib")
@@ -213,18 +230,18 @@ void hw_estimate_base_clock(CpuMeta* meta)
     }
 
     DWORD processorCount = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
-    DWORD len = sizeof(PROCESSOR_POWER_INFORMATION) * processorCount;
-    if (processorCount && len / sizeof(PROCESSOR_POWER_INFORMATION) == processorCount) {
-        PROCESSOR_POWER_INFORMATION* p =
-            (PROCESSOR_POWER_INFORMATION*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, len);
+    DWORD len = sizeof(MonixProcessorPowerInfo) * processorCount;
+    if (processorCount && len / sizeof(MonixProcessorPowerInfo) == processorCount) {
+        MonixProcessorPowerInfo* p =
+            (MonixProcessorPowerInfo*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, len);
         if (p) {
             if (CallNtPowerInformation(ProcessorInformation, NULL, 0, p, len) == 0) {
-                DWORD count = len / sizeof(PROCESSOR_POWER_INFORMATION);
+                DWORD count = len / sizeof(MonixProcessorPowerInfo);
                 DWORD maxMhz = 0;
                 DWORD currentMhz = 0;
                 for (DWORD i = 0; i < count; ++i) {
-                    if (p[i].MaxMhz > maxMhz) maxMhz = p[i].MaxMhz;
-                    if (p[i].CurrentMhz > currentMhz) currentMhz = p[i].CurrentMhz;
+                    if (p[i].maxMhz > maxMhz) maxMhz = p[i].maxMhz;
+                    if (p[i].currentMhz > currentMhz) currentMhz = p[i].currentMhz;
                 }
                 if (maxMhz) meta->maxFrequencyHz = (uint64_t)maxMhz * 1000000ULL;
                 if (currentMhz && !meta->nominalFrequencyHz)
@@ -280,6 +297,17 @@ void hw_read_memory_info(MemoryInfo* out)
 
 void hw_read_storage_info(StorageInfo* out)
 {
+    /* PDH disk counters. Opened on first call and collected per poll:
+       ops/queue/latency are otherwise never set, which left snapshot
+       IOPS at 0 (and the helper's load percentages were not IOPS). */
+    static PDH_HQUERY g_diskQuery = NULL;
+    static PDH_HCOUNTER g_diskReadOps = NULL;
+    static PDH_HCOUNTER g_diskWriteOps = NULL;
+    static PDH_HCOUNTER g_diskQueue = NULL;
+    static PDH_HCOUNTER g_diskReadLat = NULL;
+    static PDH_HCOUNTER g_diskWriteLat = NULL;
+    static int g_diskPdhOpen = 0;
+
     if (!out) return;
     memset(out, 0, sizeof(*out));
 
@@ -289,6 +317,49 @@ void hw_read_storage_info(StorageInfo* out)
     out->performance.diskQueueLength = -1.0;
     out->performance.readLatencyMs = -1.0;
     out->performance.writeLatencyMs = -1.0;
+
+    if (!g_diskPdhOpen) {
+        if (PdhOpenQueryW(NULL, 0, &g_diskQuery) == ERROR_SUCCESS) {
+            int coreCounters = 0;
+            if (PdhAddEnglishCounterW(g_diskQuery, L"\\PhysicalDisk(_Total)\\Disk Reads/sec", 0, &g_diskReadOps) == ERROR_SUCCESS) coreCounters++;
+            if (PdhAddEnglishCounterW(g_diskQuery, L"\\PhysicalDisk(_Total)\\Disk Writes/sec", 0, &g_diskWriteOps) == ERROR_SUCCESS) coreCounters++;
+            if (PdhAddEnglishCounterW(g_diskQuery, L"\\PhysicalDisk(_Total)\\Current Disk Queue Length", 0, &g_diskQueue) == ERROR_SUCCESS) coreCounters++;
+            // Optional: latency counters use the "Avg. Disk ..." names.
+            PdhAddEnglishCounterW(g_diskQuery, L"\\PhysicalDisk(_Total)\\Avg. Disk Read sec/Transfer", 0, &g_diskReadLat);
+            PdhAddEnglishCounterW(g_diskQuery, L"\\PhysicalDisk(_Total)\\Avg. Disk Write sec/Transfer", 0, &g_diskWriteLat);
+            if (coreCounters == 3) {
+                g_diskPdhOpen = 1;
+            } else {
+                PdhCloseQuery(g_diskQuery);
+                g_diskQuery = NULL;
+                g_diskReadOps = g_diskWriteOps = g_diskQueue = NULL;
+                g_diskReadLat = g_diskWriteLat = NULL;
+            }
+        }
+    }
+    if (g_diskPdhOpen && PdhCollectQueryData(g_diskQuery) == ERROR_SUCCESS) {
+        PDH_FMT_COUNTERVALUE v;
+        if (g_diskReadOps && PdhGetFormattedCounterValue(g_diskReadOps, PDH_FMT_DOUBLE, NULL, &v) == ERROR_SUCCESS &&
+            v.CStatus == (DWORD)PDH_CSTATUS_VALID_DATA && v.doubleValue >= 0.0) {
+            out->performance.readOpsPerSec = (uint64_t)(v.doubleValue + 0.5);
+        }
+        if (g_diskWriteOps && PdhGetFormattedCounterValue(g_diskWriteOps, PDH_FMT_DOUBLE, NULL, &v) == ERROR_SUCCESS &&
+            v.CStatus == (DWORD)PDH_CSTATUS_VALID_DATA && v.doubleValue >= 0.0) {
+            out->performance.writeOpsPerSec = (uint64_t)(v.doubleValue + 0.5);
+        }
+        if (g_diskQueue && PdhGetFormattedCounterValue(g_diskQueue, PDH_FMT_DOUBLE, NULL, &v) == ERROR_SUCCESS &&
+            v.CStatus == (DWORD)PDH_CSTATUS_VALID_DATA && v.doubleValue >= 0.0) {
+            out->performance.diskQueueLength = v.doubleValue;
+        }
+        if (g_diskReadLat && PdhGetFormattedCounterValue(g_diskReadLat, PDH_FMT_DOUBLE, NULL, &v) == ERROR_SUCCESS &&
+            v.CStatus == (DWORD)PDH_CSTATUS_VALID_DATA && v.doubleValue >= 0.0) {
+            out->performance.readLatencyMs = v.doubleValue * 1000.0;
+        }
+        if (g_diskWriteLat && PdhGetFormattedCounterValue(g_diskWriteLat, PDH_FMT_DOUBLE, NULL, &v) == ERROR_SUCCESS &&
+            v.CStatus == (DWORD)PDH_CSTATUS_VALID_DATA && v.doubleValue >= 0.0) {
+            out->performance.writeLatencyMs = v.doubleValue * 1000.0;
+        }
+    }
 
     wchar_t root[4] = L"C:\\";
     wchar_t winDir[MAX_PATH] = {0};
@@ -390,13 +461,13 @@ void hw_read_system_info(SystemInfo* out)
 
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap != INVALID_HANDLE_VALUE) {
-        PROCESSENTRY32A pe = {0};
+        PROCESSENTRY32 pe = {0};
         pe.dwSize = sizeof(pe);
-        if (Process32FirstA(snap, &pe)) {
+        if (Process32First(snap, &pe)) {
             do {
                 out->processCount++;
                 out->threadCount += pe.cntThreads;
-            } while (Process32NextA(snap, &pe));
+            } while (Process32Next(snap, &pe));
         }
         CloseHandle(snap);
     }

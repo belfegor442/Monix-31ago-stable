@@ -33,6 +33,10 @@ Gdiplus::Bitmap* LoadWin98AssetBitmap(const std::filesystem::path& file) {
     p[0] = static_cast<unsigned char>((static_cast<unsigned int>(p[0]) * a) / 255u);
     p[1] = static_cast<unsigned char>((static_cast<unsigned int>(p[1]) * a) / 255u);
     p[2] = static_cast<unsigned char>((static_cast<unsigned int>(p[2]) * a) / 255u);
+    // stb_image decodes to RGBA; PixelFormat32bppPARGB stores BGRA in memory.
+    const unsigned char tmp = p[0];
+    p[0] = p[2];
+    p[2] = tmp;
   }
 
   auto* bmp = new Gdiplus::Bitmap(w, h, PixelFormat32bppPARGB);

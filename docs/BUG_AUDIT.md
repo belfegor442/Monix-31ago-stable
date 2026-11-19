@@ -1,3 +1,4 @@
+> HISTORICAL SNAPSHOT — generated in September 2026 against an earlier directory layout. Paths, file locations, line numbers, and proposed fixes in this report are not current instructions. The canonical source layout is documented in PROJECT_STRUCTURE.md. Production code now lives under src/core and src/windows; tests live under tests; runtime assets live under runtime.
 ================================================================================
                     MONIX COMPREHENSIVE BUG AUDIT
                     Generated: 2026-09-18

@@ -1,4 +1,4 @@
-# Build artifacts
+﻿# Build artifacts (any module/runtime directory)
 build/
 *.obj
 *.pdb
@@ -9,21 +9,23 @@ build/
 *.map
 *.res
 
+# Runtime-generated files
+runtime/build/
+runtime/cache/
+runtime/logs/
+runtime/exports/
+runtime/pass_captures/
+runtime/tests/results/
+runtime/qa/reports/
+runtime/qa/history.json
+runtime/libs/
+runtime/tools/
+
 # Root-level scratch only (screenshots, one-off scripts, dumps)
 /*.png
 /*.ps1
 /*.txt
 /*.cmd
-
-# Runtime artifacts
-Monix/Monix/exports/
-Monix/Monix/pass_captures/
-Monix/Monix/logs/
-Monix/Monix/tests/results/
-Monix/Monix/cache/
-Monix/Monix/libs/
-Monix/Monix/tools/
-.sisyphus/
 
 # Editor / OS
 .vs/
@@ -31,3 +33,4 @@ Monix/Monix/tools/
 *.user
 Thumbs.db
 .DS_Store
+.sisyphus/

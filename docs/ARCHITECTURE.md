@@ -1,67 +1,69 @@
 # Monix Native Architecture
 
+> Source tree: production code is under src/core and src/windows/; Windows integration tests are under tests/windows. Runtime assets are under runtime/. See PROJECT_STRUCTURE.md for canonical ownership and dependency boundaries.
+
 ## Data Flow Pipeline
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        SENSOR PROVIDERS                             │
-│  SnapshotPoller (CPU/RAM/GPU/Disk/Net/Thermal/Power/Process/...)   │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │ raw Snapshot
-                               ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│              PIPELINE ORCHESTRATOR (telemetry thread)               │
-│  telemetry/PipelineOrchestrator.hpp — per snapshot:                 │
-│  1. Normalizer.hpp       clamps/converts, emits NormalizeEvent log  │
-│  2. Validator.hpp        bounds + suspicious/invalid detection      │
-│  3. ScramEngine          29 RiskRules → ScramResult                 │
-│  4. CorrelationEngine    16 rules, EMA confidence, causal chains    │
-│  5. StateStore           TimelineRing (64) + EntityTracker +        │
-│                          ChangeSet (field-level change events)      │
-│  6. TelemetryRelay       JSON broadcast (only if relay_enabled)     │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │ snapshot + ScramResult + ChangeSet
-                               ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│        SNAPSHOT CONSUMER (telemetry/snapshot/SnapshotConsumer.cpp)  │
-│  - TelemetryBridge.OnChangeSet      → EventBus (Process/Driver/...) │
-│  - collector health transitions     → EventBus (CollectorState)     │
-│  - TelemetryBridge.OnScramFinding   → EventBus (ScramFinding)       │
-│  - PipelineOrchestrator.RecordScramEvent → ScramHistoryRing + relay │
-│  - AnomalyDetector block            → EventBus (Anomaly)            │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │ SystemEvent
-                               ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                      EVENT BUS (events/EventBus.hpp)                │
-│  - MonixApp.SubscribeAll routes every SystemEvent to the UI log     │
-│    (PushLog) with severity → ColorRole mapping                      │
-│  - Anomalies carry metadata "metric=... type=..."                   │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │
-                               ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                         EXPORT + HISTORY                            │
-│  TelemetryRelay (WebSocket port 8421) — OFF unless relay_enabled    │
-│  - Broadcasts JSON snapshots + SCRAM updates to connected clients   │
-│  - Zero-dependency RFC6455 implementation (SHA-1 + Base64)          │
-│                                                                      │
-│  ScramHistoryRing (128-event circular buffer)                        │
-│  - timestamp, riskScore, headline, insight, diagnostics             │
-│  - Query: GetRecent(), GetByRiskThreshold(), SerializeRecent()      │
-│                                                                      │
-│  HttpBridge (HTTP port 8422) — started with the relay                │
-│  - GET /status   → JSON pipeline status                             │
-│  - GET /history  → SCRAM event history (last 50)                    │
-│  - CORS-enabled for browser clients                                 │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │
-                               ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                       EXTERNAL CLIENTS                              │
-│  - Web dashboard (WebSocket + HTTP)                                 │
-│  - Python monitoring scripts                                        │
-└─────────────────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                        SENSOR PROVIDERS                             â”‚
+â”‚  SnapshotPoller (CPU/RAM/GPU/Disk/Net/Thermal/Power/Process/...)   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                               â”‚ raw Snapshot
+                               â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚              PIPELINE ORCHESTRATOR (telemetry thread)               â”‚
+â”‚  telemetry/PipelineOrchestrator.hpp â€” per snapshot:                 â”‚
+â”‚  1. Normalizer.hpp       clamps/converts, emits NormalizeEvent log  â”‚
+â”‚  2. Validator.hpp        bounds + suspicious/invalid detection      â”‚
+â”‚  3. ScramEngine          29 RiskRules â†’ ScramResult                 â”‚
+â”‚  4. CorrelationEngine    16 rules, EMA confidence, causal chains    â”‚
+â”‚  5. StateStore           TimelineRing (64) + EntityTracker +        â”‚
+â”‚                          ChangeSet (field-level change events)      â”‚
+â”‚  6. TelemetryRelay       JSON broadcast (only if relay_enabled)     â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                               â”‚ snapshot + ScramResult + ChangeSet
+                               â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚        SNAPSHOT CONSUMER (telemetry/snapshot/SnapshotConsumer.cpp)  â”‚
+â”‚  - TelemetryBridge.OnChangeSet      â†’ EventBus (Process/Driver/...) â”‚
+â”‚  - collector health transitions     â†’ EventBus (CollectorState)     â”‚
+â”‚  - TelemetryBridge.OnScramFinding   â†’ EventBus (ScramFinding)       â”‚
+â”‚  - PipelineOrchestrator.RecordScramEvent â†’ ScramHistoryRing + relay â”‚
+â”‚  - AnomalyDetector block            â†’ EventBus (Anomaly)            â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                               â”‚ SystemEvent
+                               â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                      EVENT BUS (events/EventBus.hpp)                â”‚
+â”‚  - MonixApp.SubscribeAll routes every SystemEvent to the UI log     â”‚
+â”‚    (PushLog) with severity â†’ ColorRole mapping                      â”‚
+â”‚  - Anomalies carry metadata "metric=... type=..."                   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                               â”‚
+                               â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                         EXPORT + HISTORY                            â”‚
+â”‚  TelemetryRelay (WebSocket port 8421) â€” OFF unless relay_enabled    â”‚
+â”‚  - Broadcasts JSON snapshots + SCRAM updates to connected clients   â”‚
+â”‚  - Zero-dependency RFC6455 implementation (SHA-1 + Base64)          â”‚
+â”‚                                                                      â”‚
+â”‚  ScramHistoryRing (128-event circular buffer)                        â”‚
+â”‚  - timestamp, riskScore, headline, insight, diagnostics             â”‚
+â”‚  - Query: GetRecent(), GetByRiskThreshold(), SerializeRecent()      â”‚
+â”‚                                                                      â”‚
+â”‚  HttpBridge (HTTP port 8422) â€” started with the relay                â”‚
+â”‚  - GET /status   â†’ JSON pipeline status                             â”‚
+â”‚  - GET /history  â†’ SCRAM event history (last 50)                    â”‚
+â”‚  - CORS-enabled for browser clients                                 â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                               â”‚
+                               â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚                       EXTERNAL CLIENTS                              â”‚
+â”‚  - Web dashboard (WebSocket + HTTP)                                 â”‚
+â”‚  - Python monitoring scripts                                        â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ## Component Inventory
@@ -90,7 +92,7 @@
 ### Export + integration
 | File | Purpose |
 |------|---------|
-| `telemetry/PipelineOrchestrator.hpp` | Wires Normalizer→Validator→Scram→Correlation→StateStore→Relay |
+| `telemetry/PipelineOrchestrator.hpp` | Wires Normalizerâ†’Validatorâ†’Scramâ†’Correlationâ†’StateStoreâ†’Relay |
 | `telemetry/export/WebSocketServer.hpp` | RFC6455 WebSocket server (SHA-1, Base64, non-blocking) |
 | `telemetry/export/TelemetryRelay.hpp` | JSON serialization + broadcast to WS clients |
 | `telemetry/export/ScramHistoryRing.hpp` | 128-event SCRAM history ring buffer |
@@ -101,11 +103,11 @@
 | File | Purpose |
 |------|---------|
 | `events/EventBus.hpp`, `events/SystemEvent.hpp` | In-process event bus + typed SystemEvent |
-| `telemetry/TelemetryBridge.hpp` | ChangeSet/health/SCRAM → SystemEvent conversion |
-| `core/anomaly/AnomalyDetector.hpp` | Rolling-baseline anomaly detection (σ-deviation, patterns, process bursts) |
-| `core/snapshot/SnapshotAdapter.hpp` | Legacy `Snapshot` → `SystemSnapshot` mapping |
+| `telemetry/TelemetryBridge.hpp` | ChangeSet/health/SCRAM â†’ SystemEvent conversion |
+| `core/anomaly/AnomalyDetector.hpp` | Rolling-baseline anomaly detection (Ïƒ-deviation, patterns, process bursts) |
+| `core/snapshot/SnapshotAdapter.hpp` | Legacy `Snapshot` â†’ `SystemSnapshot` mapping |
 | `core/snapshot/*State.hpp` | Per-subsystem typed state (CPU, GPU, Thermal, Network, ...) |
-| `MonixApp.hpp/.cpp` | Owns EventBus, TelemetryBridge, PipelineOrchestrator, AnomalyDetector; subscribes bus → UI log |
+| `MonixApp.hpp/.cpp` | Owns EventBus, TelemetryBridge, PipelineOrchestrator, AnomalyDetector; subscribes bus â†’ UI log |
 
 ### Settings
 | Key | Type | Default | Purpose |
@@ -115,9 +117,9 @@
 ### Tests
 | File | Purpose |
 |------|---------|
-| `tests/**` (repo root) | Core test suite — run with `Monix.exe --test` (17 tests) |
-| `Monix/Monix/src/native/tests/renderer_vk/test_pipeline.cpp` | Preset parse/graph/compiler pipeline tests |
-| `Monix/Monix/src/native/tests/renderer_vk/test_runtime.cpp` | Vulkan runtime + shader compile tests (19/21; 2 need slangc.exe) |
+| `tests/**` (repo root) | Core test suite â€” run with `Monix.exe --test` (17 tests) |
+| `tests/windows/renderer_vk/test_pipeline.cpp` | Preset parse/graph/compiler pipeline tests |
+| `tests/windows/renderer_vk/test_runtime.cpp` | Vulkan runtime + shader compile tests (19/21; 2 need slangc.exe) |
 
 ## Anomaly Detection
 
@@ -130,15 +132,15 @@ Runs inside the telemetry thread after `PipelineOrchestrator::ProcessSnapshot()`
    `network.latencyMs`, `network.pingRttMs`, `storage.read/writeBytesPerSec`,
    `processes.count`.
 3. `Detect()` produces:
-   - **σ-deviation**: |value − mean| > 3σ (severity High; Critical above 4σ)
-   - **patterns**: monotonic CPU rise over 5 samples; CPU temp rising above 70 °C
-   - **process bursts**: per-PID CPU > 2× its own 3-sample average and > 30 %
+   - **Ïƒ-deviation**: |value âˆ’ mean| > 3Ïƒ (severity High; Critical above 4Ïƒ)
+   - **patterns**: monotonic CPU rise over 5 samples; CPU temp rising above 70 Â°C
+   - **process bursts**: per-PID CPU > 2Ã— its own 3-sample average and > 30 %
 4. Results are deduplicated per `metric|type|pid` key with a 5 s cooldown
    (`lastAnomalyNs_`, cleared above 256 entries) and emitted as
    `SystemEvent{type=L"Anomaly", category=Diagnostic, subsystem=L"anomaly",
    metadata="metric=... type=..."}` on the EventBus.
 5. `MonixApp::SubscribeAll` logs every bus event to the UI log with
-   severity → ColorRole mapping.
+   severity â†’ ColorRole mapping.
 
 ## Relay (external API)
 
@@ -228,13 +230,13 @@ const auto pipelineResult = pipeline_.ProcessSnapshot(snapshot,
     hadPrevious ? &previous : nullptr, scramEngine_, scramResult_,
     timestampNs / 1000000ULL, sampleIndex);
 
-// 2. StateStore change events → EventBus (via TelemetryBridge.OnChangeSet)
-// 3. Collector health transitions → EventBus (state machine per source)
-// 4. SCRAM finding → EventBus (OnScramFinding) + UI log severity mapping
+// 2. StateStore change events â†’ EventBus (via TelemetryBridge.OnChangeSet)
+// 3. Collector health transitions â†’ EventBus (state machine per source)
+// 4. SCRAM finding â†’ EventBus (OnScramFinding) + UI log severity mapping
 // 5. History + relay update (A3)
 pipeline_.RecordScramEvent(scramResult_, monotonicNs / 1000000ULL);
 
-// 6. Anomaly detection (B): adapter → baselines → Detect → dedupe → EventBus
+// 6. Anomaly detection (B): adapter â†’ baselines â†’ Detect â†’ dedupe â†’ EventBus
 ```
 
 Threading: `pipeline_` and `anomalyDetector_` are only touched by the
@@ -246,7 +248,7 @@ only. `eventBus_` is the fan-out point consumed by the UI thread via
 
 Removed as dead code (not referenced by any consumer in the build):
 
-- `src/native/debug/`, `src/native/storage/`, `src/native/analysis/`
+- `src/windows/application/debug/`, `src/windows/application/storage/`, `src/windows/application/analysis/`
 - `core/{MonixCore,Timeline,TimelineBridge,SessionManager,Exporter,ActionExecutor,CollectorBridge}.hpp`
 - `core/{scram,correlation,diagnostics,history}/`
 - `events/EventGenerator.hpp`
@@ -266,3 +268,37 @@ Removed as dead code (not referenced by any consumer in the build):
 - **core/correlation**: app-level correlation UI/model
 - **ui/screens**: additional dashboard screens
 - **GpuValidator**: GPU-specific validation layer
+
+## Windows CRT/TLS startup constraints
+
+The Windows executable must reach `wWinMain` before initializing services that
+depend on the process heap, iostreams, or system entropy. Non-trivial
+namespace-scope `thread_local` objects can be initialized by the CRT TLS
+callback before `wWinMain`; do not seed random generators or construct
+iostream-backed objects in that phase.
+
+- `events::EventId::generate()` owns a function-local, process-wide
+  `std::mt19937_64` initialized on first use. A mutex protects the shared
+  generator; four random words are drawn under one lock. This avoids invoking
+  `std::random_device` from a TLS initializer.
+- The doctest runner defines `DOCTEST_CONFIG_NO_MULTITHREADING` because Monix
+  executes doctest cases serially and its doctest test translation units do not
+  use worker threads. This keeps doctest's stream/context storage out of
+  pre-entry TLS initialization. Keep this constraint aligned with the test
+  execution model; if tests are parallelized, revisit the storage strategy
+  rather than simply removing the configuration.
+
+The startup regression was traced through the CRT TLS callback: the original
+EventId RNG reached `std::random_device` / `rand_s`; after deferring that
+generator, doctest's `g_oss` stream initializer became the next failing TLS
+initializer. Both issues were addressed without editing the vendored
+`runtime/third_party/doctest/doctest.h`.
+
+## CLI argument consumption
+
+`app/bootstrap/CliParser.cpp` uses mutually exclusive option dispatch. When
+an option consumes a following token (for example `--reference`,
+`--retroarch-snapshot`, or `--presets-dir`), that token is treated only as
+the option value and is not re-evaluated as a separate switch. The optional
+`--visual-reference` path remains accepted only when the next token does not
+begin with `-`.

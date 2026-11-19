@@ -1,0 +1,56 @@
+name: Monix QA
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+    inputs:
+      level:
+        description: QA profile to execute on the Windows runner
+        required: true
+        type: choice
+        default: Quick
+        options:
+          - Quick
+          - Full
+          - Extended
+          - Hardware
+          - Release
+
+permissions:
+  contents: read
+
+jobs:
+  windows-qa:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Run selected Monix QA profile
+        shell: powershell
+        env:
+          MONIX_QA_LEVEL: ${{ inputs.level || 'Quick' }}
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\qa\Invoke-MonixQA.ps1 -Level $env:MONIX_QA_LEVEL
+
+      - name: Upload QA reports and raw process logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monix-qa-report
+          path: runtime/qa/reports/
+          if-no-files-found: warn
+          retention-days: 30

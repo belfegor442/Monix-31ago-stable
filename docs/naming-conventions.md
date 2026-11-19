@@ -1,22 +1,35 @@
-# Naming Conventions
+﻿# Naming and directory conventions
 
-This project is mid-refactor, so names should make migration safer instead of hiding history.
+Monix has one repository-level source tree. Keep file names descriptive and make directory ownership explicit.
 
-## Source Files
+## Source files
 
-- Use `PascalCase.hpp` and `PascalCase.cpp` for C++ modules that expose a domain object or subsystem.
-- Use lower-case resource names for shaders, presets, fonts, logs, and generated data.
-- Avoid date, phase, or temporary words in durable source names: `fase13_validation_test_unity.cpp` should become a descriptive test target name when its build references are updated.
-- Keep compatibility wrappers only when they are listed in the build scripts or consumed by external tooling.
+- Use PascalCase.hpp and PascalCase.cpp for C++ modules.
+- Keep resource names lower-case where the existing asset pipeline expects it: shaders, presets, fonts, images, logs, and generated data.
+- Avoid date, phase, and temporary labels in durable source names.
+- Keep compatibility wrappers only when a build target or external consumer still uses them.
+- Do not introduce project source under runtime/.
 
 ## Directories
 
-- `src/core`: platform-neutral event, validation, collector, and integration logic.
-- `src/native`: Windows application, rendering, telemetry adapters, and UI.
-- `tests`: test entry points grouped by subsystem.
-- `Monix/Monix`: legacy/runtime asset tree. New source should move toward `src` unless it is a bundled asset or third-party runtime fixture.
-- `original`: historical references only. Do not include it in production builds.
+- src/core: platform-neutral core logic and contracts.
+- src/windows/application: Windows application composition and its subsystems.
+- src/windows/support: low-level Windows kernel and support contracts.
+- src/windows/login: authentication and startup UI implementation.
+- src/windows/sensors: native sensor and CPU assembly probes.
+- src/windows/hardware: managed hardware helper source.
+- tests/core and tests/windows: tests separated from production source.
+- runtime: shaders, themes, fonts, borders, sounds, third-party runtime dependencies, tools, configuration, and generated output.
+- docs: architecture and maintenance documentation.
 
-## Generated Files
+## Dependency rules
 
-Object files, screenshots, logs, shader caches, and ad-hoc test output belong under ignored build or runtime directories. They should not sit at repository root.
+- Platform-neutral code must not include Windows, Vulkan, GDI, or application UI headers.
+- Windows-specific modules may consume src/core.
+- The application composition layer may wire modules together; leaf modules should not include MonixApp.hpp merely to access unrelated services.
+- Test runner implementation belongs under tests, not under production modules.
+- Prefer explicit include roots and stable module headers over long relative paths that cross module boundaries.
+
+## Generated files
+
+Object files, executables, screenshots, shader caches, logs, exports, and ad-hoc test output belong under runtime/build, runtime/cache, runtime/logs, or runtime/exports. They should not sit at repository root.

@@ -1,3 +1,4 @@
+> Historical plan: this file records the earlier god-function split and old paths. The canonical source layout is now documented in PROJECT_STRUCTURE.md. Do not use paths such as Monix/Monix/src/native when making new changes.
 # Monix Architectural Refactoring Plan
 
 ## FASE 1: Complete Analysis
@@ -56,84 +57,84 @@
 
 ```
 src/native/
-├── main.cpp                          # ~300 lines: entry point only (wWinMain + command parsing)
-│
-├── core/
-│   ├── Types.hpp                     # Tab, ColorRole, LogFilter, LogButtonRect, LogToolbarRect enums
-│   ├── Types.cpp                     # helper_text(), LogViewModeText(), FormatDecimal()
-│   └── TextUtils.hpp/.cpp            # Utf8ToWide, WideToUtf8, Trim, TrimAscii, ToLowerAscii, ToUpper, Split, EscapeJson, FormatTemperature, FormatBytes, FormatPercent, ReadTextFile, ReadTtfFaceName, ScanFontDirectory
-│
-├── config/
-│   ├── MonixConfigTypes.hpp          # Config, SettingId (71 enums), SettingMutation, SettingActionRect, LogLevel, LogViewMode, CRTSettings, FontEntry, BorderPreset, Language
-│   ├── SettingsRegistry.hpp/.cpp     # SettingDef, 71-entry registry, RegistryLoadSetting, RegistrySaveSetting, RegistrySettingLabel, RegistrySettingValueText
-│   └── MonixConfig.hpp/.cpp          # AppPaths, ResolveAppPaths(), BuildCrtSettings(), LoadConfig(), SaveConfig(), TrimHistoryBuffers()
-│
-├── telemetry/
-│   ├── Snapshot.hpp                  # CpuSnapshot, MemorySnapshot, DiskSnapshot, NetworkSnapshot, GpuSnapshot, ThermalSnapshot, PowerSnapshot, SecuritySnapshot, AudioSnapshot, ReliabilitySnapshot, HardwareSnapshot, FilesystemSnapshot, RegistrySnapshot, OsSnapshot + Snapshot (composed)
-│   ├── TelemetryState.hpp            # TelemetryState: all prev* delta tracking variables
-│   ├── Collectors.hpp/.cpp           # CollectCpu(), CollectMemory(), CollectDisk(), CollectGpuDisplay(), CollectNetworkDiagnostics(), CollectThermal(), CollectPower(), CollectSecurityData(), CollectAudio(), CollectReliability(), CollectFilesystem(), CollectRegistry(), CollectOs()
-│   ├── PollNativeSnapshot.hpp/.cpp   # PollNativeSnapshot() orchestrator
-│   ├── ProcessUtils.hpp/.cpp         # NativeProcessSample, BuildFallbackProcesses(), RunProcessCapture()
-│   └── FormatUtils.hpp/.cpp          # FormatTemperature(), FormatBytes(), FormatPercent(), FormatMemoryStatus(), FormatUptime()
-│
-├── security/
-│   ├── ScramEngine.hpp               # ScramRule interface, ScramResult
-│   ├── ScramEngine.cpp               # ScramEngine: evaluates all rules, returns ScramResult
-│   ├── ScramRules.hpp                # CpuRule, GpuRule, MemoryRule, ThermalRule, NetworkRule, DiskRule, ProcessRule, SecurityRule, PowerRule, DisplayRule, ReliabilityRule, FilesystemRule, RegistryRule, AudioRule, HardwareRule
-│   └── ScramRules.cpp                # Each rule implements IRiskRule
-│
-├── logging/
-│   ├── LogEntry.hpp                  # LogEntry struct, ParseLogLevel(), resolveColor()
-│   ├── LogHistory.hpp/.cpp           # LoadRecentLogHistory(), FlushLogQueues(), CleanupLogFiles(), RetryLogEntry(), ParseLogLine()
-│   └── LogExport.hpp/.cpp            # ExportLogsJson(), ExportLogsCsv(), ResolveLogFilePath()
-│
-├── renderer/
-│   ├── OpenGlState.hpp               # OpenGlState struct (VulkanRenderer + ShaderRenderer)
-│   ├── Renderer.hpp/.cpp             # InitializeOpenGlBootstrap(), ShutdownOpenGlBootstrap(), RenderOpenGlFrame(), EnsureOpenGlUiSurface(), DestroyOpenGlUiSurface()
-│   └── VulkanLoadPreset.hpp/.cpp     # LoadPreset(), shader loading logic
-│
-├── ui/
-│   ├── UiFonts.hpp/.cpp              # CreateUiFonts(), DestroyUiFonts(), MeasureFontMetrics()
-│   ├── UiDrawing.hpp/.cpp            # DrawPanel(), DrawTextRect(), DrawTextLine(), DrawProgressBar(), DrawSparkline(), ResolveColor(), FillSolid(), DrawRectOutline()
-│   ├── LayoutUtils.hpp/.cpp          # ContentRect(), TabRects(), HitTestTabs(), VisibleLogLines(), VisibleTaskRows()
-│   ├── DrawLogView.hpp/.cpp          # DrawLogView(), DrawLogToolbar(), DrawLogFilterBadges(), DrawLogColumnHeaders(), DrawLogSidebar(), ComposeLogLine(), CountFilteredLogs()
-│   ├── DrawTasksView.hpp/.cpp        # DrawTasksView(), HitTestTaskRow(), OpenTaskMenu(), HandleTaskMenuClick(), ExecuteTaskMenuAction(), DrawTaskContextMenu()
-│   ├── DrawHardwareView.hpp/.cpp     # DrawHardwareView()
-│   ├── DrawNetworkView.hpp/.cpp      # DrawNetworkView()
-│   ├── DrawSettingsView.hpp/.cpp     # DrawSettingsView(), BuildSettingActionRects(), HandleSettingsClick(), HandleSettingsKey()
-│   ├── DrawScramView.hpp/.cpp        # DrawScramView()
-│   ├── DrawIntro.hpp/.cpp            # DrawIntro(), ComputeIntroLogoMetrics(), SpawnDemoLogs()
-│   ├── Notifications.hpp/.cpp        # DrawNotifications(), DrawToast(), QueueNotification(), PlayAlertSound(), PlayLogSound(), PlayClickSound()
-│   └── AppState.hpp                  # AppState struct (split into domain-specific sub-structs)
-│
-├── auth/
-│   ├── AuthManager.hpp/.cpp          # (already exists externally)
-│   └── LoginOverlay.hpp/.cpp         # (already exists externally)
-│
-├── platform/
-│   ├── Platform.hpp/.cpp             # DPI awareness, DPI scaling, session ID, copy-to-clipboard, GenerateSessionId()
-│   └── CrashHandler.hpp/.cpp         # CrashVehHandler, HeapOk, g_phase
-│
-├── assets/
-│   ├── AssetManager.hpp/.cpp         # LoadRuntimeAssets(), border scanning, font scanning
-│   └── SoundPlayer.hpp/.cpp          # PlayAlertSound(), PlayLogSound(), PlayClickSound()
-│
-├── settings/                         # (already exists - no changes)
-│   ├── MonixConfigTypes.hpp
-│   ├── SettingsRegistry.hpp
-│   └── SettingsRegistry.cpp
-│
-├── vulkan_renderer.h                 # (existing - no changes)
-├── vulkan_renderer.cpp               # (existing - no changes)
-├── renderer_vk/                      # (existing - no changes)
-│   └── ... (57 .hpp + 63 .cpp)
-│
-├── *_test_unity.cpp                  # (existing test files - no changes)
-├── render_backend.h                  # (existing)
-└── runtime_state.h                   # (existing)
+â”œâ”€â”€ main.cpp                          # ~300 lines: entry point only (wWinMain + command parsing)
+â”‚
+â”œâ”€â”€ core/
+â”‚   â”œâ”€â”€ Types.hpp                     # Tab, ColorRole, LogFilter, LogButtonRect, LogToolbarRect enums
+â”‚   â”œâ”€â”€ Types.cpp                     # helper_text(), LogViewModeText(), FormatDecimal()
+â”‚   â””â”€â”€ TextUtils.hpp/.cpp            # Utf8ToWide, WideToUtf8, Trim, TrimAscii, ToLowerAscii, ToUpper, Split, EscapeJson, FormatTemperature, FormatBytes, FormatPercent, ReadTextFile, ReadTtfFaceName, ScanFontDirectory
+â”‚
+â”œâ”€â”€ config/
+â”‚   â”œâ”€â”€ MonixConfigTypes.hpp          # Config, SettingId (71 enums), SettingMutation, SettingActionRect, LogLevel, LogViewMode, CRTSettings, FontEntry, BorderPreset, Language
+â”‚   â”œâ”€â”€ SettingsRegistry.hpp/.cpp     # SettingDef, 71-entry registry, RegistryLoadSetting, RegistrySaveSetting, RegistrySettingLabel, RegistrySettingValueText
+â”‚   â””â”€â”€ MonixConfig.hpp/.cpp          # AppPaths, ResolveAppPaths(), BuildCrtSettings(), LoadConfig(), SaveConfig(), TrimHistoryBuffers()
+â”‚
+â”œâ”€â”€ telemetry/
+â”‚   â”œâ”€â”€ Snapshot.hpp                  # CpuSnapshot, MemorySnapshot, DiskSnapshot, NetworkSnapshot, GpuSnapshot, ThermalSnapshot, PowerSnapshot, SecuritySnapshot, AudioSnapshot, ReliabilitySnapshot, HardwareSnapshot, FilesystemSnapshot, RegistrySnapshot, OsSnapshot + Snapshot (composed)
+â”‚   â”œâ”€â”€ TelemetryState.hpp            # TelemetryState: all prev* delta tracking variables
+â”‚   â”œâ”€â”€ Collectors.hpp/.cpp           # CollectCpu(), CollectMemory(), CollectDisk(), CollectGpuDisplay(), CollectNetworkDiagnostics(), CollectThermal(), CollectPower(), CollectSecurityData(), CollectAudio(), CollectReliability(), CollectFilesystem(), CollectRegistry(), CollectOs()
+â”‚   â”œâ”€â”€ PollNativeSnapshot.hpp/.cpp   # PollNativeSnapshot() orchestrator
+â”‚   â”œâ”€â”€ ProcessUtils.hpp/.cpp         # NativeProcessSample, BuildFallbackProcesses(), RunProcessCapture()
+â”‚   â””â”€â”€ FormatUtils.hpp/.cpp          # FormatTemperature(), FormatBytes(), FormatPercent(), FormatMemoryStatus(), FormatUptime()
+â”‚
+â”œâ”€â”€ security/
+â”‚   â”œâ”€â”€ ScramEngine.hpp               # ScramRule interface, ScramResult
+â”‚   â”œâ”€â”€ ScramEngine.cpp               # ScramEngine: evaluates all rules, returns ScramResult
+â”‚   â”œâ”€â”€ ScramRules.hpp                # CpuRule, GpuRule, MemoryRule, ThermalRule, NetworkRule, DiskRule, ProcessRule, SecurityRule, PowerRule, DisplayRule, ReliabilityRule, FilesystemRule, RegistryRule, AudioRule, HardwareRule
+â”‚   â””â”€â”€ ScramRules.cpp                # Each rule implements IRiskRule
+â”‚
+â”œâ”€â”€ logging/
+â”‚   â”œâ”€â”€ LogEntry.hpp                  # LogEntry struct, ParseLogLevel(), resolveColor()
+â”‚   â”œâ”€â”€ LogHistory.hpp/.cpp           # LoadRecentLogHistory(), FlushLogQueues(), CleanupLogFiles(), RetryLogEntry(), ParseLogLine()
+â”‚   â””â”€â”€ LogExport.hpp/.cpp            # ExportLogsJson(), ExportLogsCsv(), ResolveLogFilePath()
+â”‚
+â”œâ”€â”€ renderer/
+â”‚   â”œâ”€â”€ OpenGlState.hpp               # OpenGlState struct (VulkanRenderer + ShaderRenderer)
+â”‚   â”œâ”€â”€ Renderer.hpp/.cpp             # InitializeOpenGlBootstrap(), ShutdownOpenGlBootstrap(), RenderOpenGlFrame(), EnsureOpenGlUiSurface(), DestroyOpenGlUiSurface()
+â”‚   â””â”€â”€ VulkanLoadPreset.hpp/.cpp     # LoadPreset(), shader loading logic
+â”‚
+â”œâ”€â”€ ui/
+â”‚   â”œâ”€â”€ UiFonts.hpp/.cpp              # CreateUiFonts(), DestroyUiFonts(), MeasureFontMetrics()
+â”‚   â”œâ”€â”€ UiDrawing.hpp/.cpp            # DrawPanel(), DrawTextRect(), DrawTextLine(), DrawProgressBar(), DrawSparkline(), ResolveColor(), FillSolid(), DrawRectOutline()
+â”‚   â”œâ”€â”€ LayoutUtils.hpp/.cpp          # ContentRect(), TabRects(), HitTestTabs(), VisibleLogLines(), VisibleTaskRows()
+â”‚   â”œâ”€â”€ DrawLogView.hpp/.cpp          # DrawLogView(), DrawLogToolbar(), DrawLogFilterBadges(), DrawLogColumnHeaders(), DrawLogSidebar(), ComposeLogLine(), CountFilteredLogs()
+â”‚   â”œâ”€â”€ DrawTasksView.hpp/.cpp        # DrawTasksView(), HitTestTaskRow(), OpenTaskMenu(), HandleTaskMenuClick(), ExecuteTaskMenuAction(), DrawTaskContextMenu()
+â”‚   â”œâ”€â”€ DrawHardwareView.hpp/.cpp     # DrawHardwareView()
+â”‚   â”œâ”€â”€ DrawNetworkView.hpp/.cpp      # DrawNetworkView()
+â”‚   â”œâ”€â”€ DrawSettingsView.hpp/.cpp     # DrawSettingsView(), BuildSettingActionRects(), HandleSettingsClick(), HandleSettingsKey()
+â”‚   â”œâ”€â”€ DrawScramView.hpp/.cpp        # DrawScramView()
+â”‚   â”œâ”€â”€ DrawIntro.hpp/.cpp            # DrawIntro(), ComputeIntroLogoMetrics(), SpawnDemoLogs()
+â”‚   â”œâ”€â”€ Notifications.hpp/.cpp        # DrawNotifications(), DrawToast(), QueueNotification(), PlayAlertSound(), PlayLogSound(), PlayClickSound()
+â”‚   â””â”€â”€ AppState.hpp                  # AppState struct (split into domain-specific sub-structs)
+â”‚
+â”œâ”€â”€ auth/
+â”‚   â”œâ”€â”€ AuthManager.hpp/.cpp          # (already exists externally)
+â”‚   â””â”€â”€ LoginOverlay.hpp/.cpp         # (already exists externally)
+â”‚
+â”œâ”€â”€ platform/
+â”‚   â”œâ”€â”€ Platform.hpp/.cpp             # DPI awareness, DPI scaling, session ID, copy-to-clipboard, GenerateSessionId()
+â”‚   â””â”€â”€ CrashHandler.hpp/.cpp         # CrashVehHandler, HeapOk, g_phase
+â”‚
+â”œâ”€â”€ assets/
+â”‚   â”œâ”€â”€ AssetManager.hpp/.cpp         # LoadRuntimeAssets(), border scanning, font scanning
+â”‚   â””â”€â”€ SoundPlayer.hpp/.cpp          # PlayAlertSound(), PlayLogSound(), PlayClickSound()
+â”‚
+â”œâ”€â”€ settings/                         # (already exists - no changes)
+â”‚   â”œâ”€â”€ MonixConfigTypes.hpp
+â”‚   â”œâ”€â”€ SettingsRegistry.hpp
+â”‚   â””â”€â”€ SettingsRegistry.cpp
+â”‚
+â”œâ”€â”€ vulkan_renderer.h                 # (existing - no changes)
+â”œâ”€â”€ vulkan_renderer.cpp               # (existing - no changes)
+â”œâ”€â”€ renderer_vk/                      # (existing - no changes)
+â”‚   â””â”€â”€ ... (57 .hpp + 63 .cpp)
+â”‚
+â”œâ”€â”€ *_test_unity.cpp                  # (existing test files - no changes)
+â”œâ”€â”€ render_backend.h                  # (existing)
+â””â”€â”€ runtime_state.h                   # (existing)
 ```
 
-### Current → Destination Mapping
+### Current â†’ Destination Mapping
 
 | Current Location (main.cpp) | Destination | Notes |
 |---|---|---|
@@ -176,20 +177,20 @@ src/native/
 | L12800-12835: DrawTaskContextMenu | `ui/DrawTasksView.hpp/.cpp` | |
 | L12835-12913: wWinMain | `main.cpp` | Only entry point stays |
 
-### Dependency Graph (Module → Depends On)
+### Dependency Graph (Module â†’ Depends On)
 
 ```
-main.cpp → ui/MonixApp, platform/CrashHandler
-ui/MonixApp → ui/*, config/*, renderer/*, security/*, logging/*, platform/*
-ui/* → core/*, config/*
-renderer/* → core/*, renderer_vk/*
-telemetry/* → core/*, platform/*
-security/* → telemetry/Snapshot, core/*
-logging/* → core/*
-config/* → core/*, settings/*
-settings/* → (standalone)
-core/* → (standalone)
-platform/* → (standalone, Win32)
+main.cpp â†’ ui/MonixApp, platform/CrashHandler
+ui/MonixApp â†’ ui/*, config/*, renderer/*, security/*, logging/*, platform/*
+ui/* â†’ core/*, config/*
+renderer/* â†’ core/*, renderer_vk/*
+telemetry/* â†’ core/*, platform/*
+security/* â†’ telemetry/Snapshot, core/*
+logging/* â†’ core/*
+config/* â†’ core/*, settings/*
+settings/* â†’ (standalone)
+core/* â†’ (standalone)
+platform/* â†’ (standalone, Win32)
 ```
 
 ### FASE 3-12 Extraction Order
@@ -206,8 +207,8 @@ platform/* → (standalone, Win32)
 | 10 | Renderer + UI (fonts, drawing, tabs, views) | L2955-3400, L3400-4200, L10030-12835 | `renderer/Renderer.hpp/.cpp`, `ui/UiFonts.hpp/.cpp`, `ui/UiDrawing.hpp/.cpp`, `ui/LayoutUtils.hpp/.cpp`, `ui/Draw*.hpp/.cpp` | ~3500 |
 | 11 | Platform (DPI, crash handler, session) | L3043-3072, L3361-3400 | `platform/Platform.hpp/.cpp`, `platform/CrashHandler.hpp/.cpp` | ~150 |
 | 12 | Clean main.cpp (entry point only) | Rewrite | `main.cpp` | ~300 |
-| 13 | Build + test verification | — | — | — |
-| 14 | Integration error fixes | — | — | — |
+| 13 | Build + test verification | â€” | â€” | â€” |
+| 14 | Integration error fixes | â€” | â€” | â€” |
 
 ### SCRAM Rules Decomposition (Phase 8)
 

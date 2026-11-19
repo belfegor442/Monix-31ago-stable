@@ -4,7 +4,7 @@
 
 Repository: `D:\North Assembly\Monix`
 
-This report records the verified work from the 18–19 November UI refactor and follow-up verification. The working tree includes the intended repository-root migration from the nested `Monix/Monix` layout into `src/`, `runtime/`, `tests/` and `docs/`. No repository-wide reset or clean was performed. Project migration, source, tests, runtime assets, documentation and CI changes are staged for review. Generated build outputs, QA reports, logs and exports are excluded by `.gitignore`.
+This report records the verified work from the 18–19 November UI refactor and follow-up verification. The working tree includes the intended repository-root migration from the nested `Monix/Monix` layout into `src/`, `runtime/`, `tests/` and `docs/`. No repository-wide reset or clean was performed. Project migration, source, tests, runtime assets, documentation and CI changes were committed in three focused commits and pushed to `origin/master`. Generated build outputs, QA reports, logs and exports are excluded by `.gitignore`.
 
 ## Implemented work
 
@@ -123,4 +123,4 @@ Repeated Extended QA is functional/integration stress. It is not a long-duration
 
 ## Safe continuation point
 
-The final build and latest Quick QA are green. Extended QA completed three repetitions with zero failures. Repository changes are staged and ready for focused commits. Do not reset or clean this working tree. Remaining high-value work: run elevated AppVerifier/fault injection, integrate a real fuzz target and coverage instrumentation, perform a sustained memory soak, and finish screenshot parity review for all eight pages.
+The final build and latest Quick QA are green. Extended QA completed three repetitions with zero failures. The repository is pushed to `origin/master` and the working tree is clean. Do not reset or clean this working tree. Remaining high-value work: run elevated AppVerifier/fault injection, integrate a real fuzz target and coverage instrumentation, perform a sustained memory soak, and finish screenshot parity review for all eight pages.

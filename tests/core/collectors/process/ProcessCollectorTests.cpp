@@ -249,6 +249,21 @@ static void test_snapshot_processes_list() {
   PASS();
 }
 
+static void test_snapshot_identity_only_metadata_contract() {
+  TEST("ProcessSnapshot: identity-only capture contract");
+  ProcessSnapshot snap;
+  ASSERT_TRUE(snap.capture(ProcessSnapshotCaptureMode::IdentityOnly));
+  const auto* current = snap.findByPid(GetCurrentProcessId());
+  ASSERT_TRUE(current != nullptr);
+  ASSERT_TRUE(!current->image_name.empty());
+  ASSERT_TRUE(current->creation_time_ms > 0);
+  ASSERT_TRUE(current->full_path.empty());
+  ASSERT_TRUE(current->user_name.empty());
+  ASSERT_EQ(current->working_set_size, 0u);
+  ASSERT_EQ(current->architecture, ProcessArchitecture::Unknown);
+  PASS();
+}
+
 static void test_snapshot_diffs_from() {
   TEST("ProcessSnapshot: diffsFrom detects changes");
   ProcessSnapshot snap1;
@@ -368,12 +383,15 @@ static void test_snapshot_process_has_image_name() {
 // ==================== Rapid Process Tests ====================
 
 static void test_rapid_process_enumeration() {
-  TEST("Rapid Process: 100 snapshots in under 5s");
+  TEST("Rapid Process: 100 identity snapshots in under 5s");
   auto start = std::chrono::steady_clock::now();
 
+  std::size_t lastProcessCount = 0;
   for (int i = 0; i < 100; i++) {
     ProcessSnapshot snap;
-    snap.capture();
+    ASSERT_TRUE(snap.capture(ProcessSnapshotCaptureMode::IdentityOnly));
+    lastProcessCount = snap.processCount();
+    ASSERT_TRUE(lastProcessCount > 0);
   }
 
   auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -740,18 +758,78 @@ static void test_initial_snapshot_origin_is_initial() {
 }
 
 static void test_polling_origin_after_initial() {
-  TEST("Polling: events after initial use Polling origin");
-  ProcessCollector collector;
-  std::atomic<bool> sawPollingOrigin{false};
+  TEST("Polling: new Windows process is reported with Polling origin");
 
-  collector.setCallback([&](ProcessEventKind /*kind*/, ObservationOrigin origin, const ProcessInfo& /*info*/) {
-    if (origin == ObservationOrigin::Polling) {
-      sawPollingOrigin = true;
+  ProcessCollector collector;
+  ProcessCollectorConfig config = ProcessCollectorConfig::defaults();
+  config.poll_interval_ms = 100;
+  config.capture_command_line = false;
+  config.capture_working_directory = false;
+
+  std::atomic<bool> sawPollingOrigin{false};
+  DWORD fixturePid = 0;
+
+  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+    if (kind == ProcessEventKind::Started &&
+        origin == ObservationOrigin::Polling &&
+        info.pid == fixturePid) {
+      sawPollingOrigin.store(true);
     }
   });
 
-  collector.start();
-  std::this_thread::sleep_for(std::chrono::milliseconds(300));
+  ASSERT_TRUE(collector.start(config));
+  std::this_thread::sleep_for(std::chrono::milliseconds(350));
+
+  wchar_t systemDirectory[MAX_PATH]{};
+  const UINT systemDirectoryLength = GetSystemDirectoryW(systemDirectory, MAX_PATH);
+  if (systemDirectoryLength == 0 || systemDirectoryLength >= MAX_PATH) {
+    collector.stop();
+    FAIL("GetSystemDirectoryW failed while preparing the process fixture");
+    return;
+  }
+
+  const std::filesystem::path pingPath =
+    std::filesystem::path(systemDirectory) / L"PING.EXE";
+  if (!std::filesystem::exists(pingPath)) {
+    collector.stop();
+    FAIL("Windows PING.EXE is unavailable for the process fixture");
+    return;
+  }
+
+  std::wstring commandLine = L"\"" + pingPath.wstring() + L"\" -n 20 127.0.0.1";
+  std::vector<wchar_t> mutableCommandLine(commandLine.begin(), commandLine.end());
+  mutableCommandLine.push_back(L'\0');
+
+  STARTUPINFOW startup{};
+  startup.cb = sizeof(startup);
+  PROCESS_INFORMATION child{};
+  const BOOL created = CreateProcessW(
+    pingPath.c_str(),
+    mutableCommandLine.data(),
+    nullptr,
+    nullptr,
+    FALSE,
+    CREATE_NO_WINDOW,
+    nullptr,
+    systemDirectory,
+    &startup,
+    &child);
+  if (!created) {
+    collector.stop();
+    FAIL("CreateProcessW failed while starting the loopback process fixture");
+    return;
+  }
+
+  fixturePid = child.dwProcessId;
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+  while (!sawPollingOrigin.load() && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+
+  TerminateProcess(child.hProcess, 0);
+  WaitForSingleObject(child.hProcess, 3000);
+  CloseHandle(child.hThread);
+  CloseHandle(child.hProcess);
   collector.stop();
 
   ASSERT_TRUE(sawPollingOrigin.load());
@@ -880,6 +958,7 @@ static const KTestEntry s_ktests[] = {
   {"ProcessSnapshot: contains self", test_snapshot_contains_self},
   {"ProcessSnapshot: findByPid", test_snapshot_find_by_pid},
   {"ProcessSnapshot: processes list", test_snapshot_processes_list},
+  {"ProcessSnapshot: identity-only contract", test_snapshot_identity_only_metadata_contract},
   {"ProcessSnapshot: diffsFrom", test_snapshot_diffs_from},
   {"ProcessSnapshot: newPids", test_snapshot_new_pids},
   {"ProcessSnapshot: removedPids", test_snapshot_removed_pids},

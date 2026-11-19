@@ -1,6 +1,7 @@
 #include "Universal.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <variant>
 
 namespace monix::universal {
@@ -37,10 +38,20 @@ static std::string toLowerAscii(std::string s) {
 static bool readNumber(const events::EventPayload& payload, const char* key, double& out) {
   const events::PayloadValue* v = payload.get(key);
   if (!v) return false;
-  if (const auto* d = std::get_if<double>(v)) { out = *d; return true; }
+  if (const auto* d = std::get_if<double>(v)) {
+    if (!std::isfinite(*d)) return false;
+    out = *d;
+    return true;
+  }
   if (const auto* i = std::get_if<std::int64_t>(v)) { out = static_cast<double>(*i); return true; }
   if (const auto* u = std::get_if<std::uint64_t>(v)) { out = static_cast<double>(*u); return true; }
   return false;
+}
+
+static bool validNumericValue(const events::EventPayload& payload, const char* key) {
+  const events::PayloadValue* value = payload.get(key);
+  const auto* number = value ? std::get_if<double>(value) : nullptr;
+  return !number || std::isfinite(*number);
 }
 
 static void applyValue(const events::Event& ev, Representation& r) {
@@ -112,9 +123,14 @@ void Universal::applyStateTransition(const events::Event& semantic_event, const 
 }
 
 SubmitResult Universal::observe(const events::Event& observation) {
+  if (!observation.isRaw()) return SubmitResult::Invalid;
   if (!observation.type.isValid()) return SubmitResult::Invalid;
   if (!observation.entity || !observation.entity->isValid()) return SubmitResult::Invalid;
   if (!validTime(observation.time)) return SubmitResult::Invalid;
+  if (!validNumericValue(observation.payload, "value") ||
+      !validNumericValue(observation.payload, "prev_value")) {
+    return SubmitResult::Invalid;
+  }
 
   std::lock_guard<std::mutex> lock(mutex_);
 
@@ -141,6 +157,10 @@ SubmitResult Universal::emitEvent(const events::Event& semantic_event) {
   if (!semantic_event.entity || !semantic_event.entity->isValid()) return SubmitResult::Invalid;
   if (!semantic_event.action || !semantic_event.action->isValid()) return SubmitResult::Invalid;
   if (!validTime(semantic_event.time)) return SubmitResult::Invalid;
+  if (!validNumericValue(semantic_event.payload, "value") ||
+      !validNumericValue(semantic_event.payload, "prev_value")) {
+    return SubmitResult::Invalid;
+  }
 
   const std::string action = toLowerAscii(semantic_event.action->name);
   if (action != "opened" && action != "cleared" && action != "state_changed") {

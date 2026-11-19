@@ -79,7 +79,18 @@ bool FilesystemWatcher::start(const FilesystemConfig& config) {
             std::error_code fec;
             auto decision = scope_.evaluate(entry.path());
             if (decision != ScopeDecision::Include) continue;
-            if (entry.is_regular_file(fec)) {
+            if (entry.is_directory(fec)) {
+              PollEntry pe;
+              pe.path = entry.path();
+              pe.exists = true;
+              pe.is_directory = true;
+              auto ftime = std::filesystem::last_write_time(pe.path, fec);
+              if (!fec) {
+                pe.last_modification_time = std::chrono::duration_cast<std::chrono::milliseconds>(
+                  ftime.time_since_epoch()).count();
+              }
+              pollEntries_.push_back(std::move(pe));
+            } else if (entry.is_regular_file(fec)) {
               PollEntry pe;
               pe.path = entry.path();
               pe.exists = true;
@@ -97,7 +108,18 @@ bool FilesystemWatcher::start(const FilesystemConfig& config) {
             std::error_code fec;
             auto decision = scope_.evaluate(entry.path());
             if (decision != ScopeDecision::Include) continue;
-            if (entry.is_regular_file(fec)) {
+            if (entry.is_directory(fec)) {
+              PollEntry pe;
+              pe.path = entry.path();
+              pe.exists = true;
+              pe.is_directory = true;
+              auto ftime = std::filesystem::last_write_time(pe.path, fec);
+              if (!fec) {
+                pe.last_modification_time = std::chrono::duration_cast<std::chrono::milliseconds>(
+                  ftime.time_since_epoch()).count();
+              }
+              pollEntries_.push_back(std::move(pe));
+            } else if (entry.is_regular_file(fec)) {
               PollEntry pe;
               pe.path = entry.path();
               pe.exists = true;
@@ -135,7 +157,9 @@ bool FilesystemWatcher::start(const FilesystemConfig& config) {
             std::error_code fec;
             auto decision = scope_.evaluate(entry.path());
             if (decision != ScopeDecision::Include) continue;
-            if (!entry.is_regular_file(fec)) continue;
+            const bool isFile = entry.is_regular_file(fec);
+            const bool isDirectory = !isFile && entry.is_directory(fec);
+            if (!isFile && !isDirectory) continue;
             const auto& ep = entry.path();
             bool found = false;
             for (const auto& pe : pollEntries_) {
@@ -144,8 +168,17 @@ bool FilesystemWatcher::start(const FilesystemConfig& config) {
             if (!found) {
               PollEntry pe;
               pe.path = ep;
-              pe.exists = false;
-              pollEntries_.push_back(pe);
+              pe.exists = isDirectory;
+              pe.is_directory = isDirectory;
+              if (isDirectory) {
+                std::error_code timeEc;
+                const auto ftime = std::filesystem::last_write_time(ep, timeEc);
+                if (!timeEc) {
+                  pe.last_modification_time = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    ftime.time_since_epoch()).count();
+                }
+              }
+              pollEntries_.push_back(std::move(pe));
             }
           }
         };
@@ -247,14 +280,14 @@ void FilesystemWatcher::watchLoop() {
       std::lock_guard<std::mutex> lock(mu_);
       for (auto& pe : pollEntries_) {
         std::error_code ec;
-        bool exists = std::filesystem::exists(pe.path, ec);
+        const bool exists = std::filesystem::exists(pe.path, ec);
         if (ec || !exists) {
           if (pe.exists) {
             pe.exists = false;
             FilesystemEvent event;
-            event.kind = pe.path.has_extension()
-              ? FilesystemEventKind::FileDeleted
-              : FilesystemEventKind::DirectoryDeleted;
+            event.kind = pe.is_directory
+              ? FilesystemEventKind::DirectoryDeleted
+              : FilesystemEventKind::FileDeleted;
             event.path = pe.path;
             event.parent_path = pe.path.parent_path();
             event.name = pe.path.filename().string();
@@ -264,43 +297,59 @@ void FilesystemWatcher::watchLoop() {
           continue;
         }
 
-        auto ftime = std::filesystem::last_write_time(pe.path, ec);
-        if (!ec) {
-          auto modTime = std::chrono::duration_cast<std::chrono::milliseconds>(
-            ftime.time_since_epoch()).count();
-          auto fileSize = std::filesystem::file_size(pe.path, ec);
+        const bool isDirectory = std::filesystem::is_directory(pe.path, ec);
+        if (ec) continue;
 
+        const auto ftime = std::filesystem::last_write_time(pe.path, ec);
+        if (ec) continue;
+        const auto modTime = std::chrono::duration_cast<std::chrono::milliseconds>(
+          ftime.time_since_epoch()).count();
+
+        if (isDirectory) {
           if (!pe.exists) {
             FilesystemEvent event;
-            event.kind = pe.path.has_extension()
-              ? FilesystemEventKind::FileCreated
-              : FilesystemEventKind::DirectoryCreated;
+            event.kind = FilesystemEventKind::DirectoryCreated;
             event.path = pe.path;
             event.parent_path = pe.path.parent_path();
             event.name = pe.path.filename().string();
-            event.size = fileSize;
             event.modification_time = modTime;
             event.last_seen_ms = nowMs();
-            pe.exists = true;
-            pe.last_modification_time = modTime;
-            pe.last_size = fileSize;
-            emitEvent(std::move(event));
-          } else if (modTime != pe.last_modification_time || fileSize != pe.last_size) {
-            FilesystemEvent event;
-            event.kind = pe.path.has_extension()
-              ? FilesystemEventKind::FileModified
-              : FilesystemEventKind::DirectoryCreated;
-            event.path = pe.path;
-            event.parent_path = pe.path.parent_path();
-            event.name = pe.path.filename().string();
-            event.size = fileSize;
-            event.modification_time = modTime;
-            event.last_seen_ms = nowMs();
-            pe.last_modification_time = modTime;
-            pe.last_size = fileSize;
             emitEvent(std::move(event));
           }
+          pe.exists = true;
+          pe.is_directory = true;
+          pe.last_modification_time = modTime;
+          pe.last_size = 0;
+          continue;
         }
+
+        const auto fileSize = std::filesystem::file_size(pe.path, ec);
+        if (ec) continue;
+        if (!pe.exists) {
+          FilesystemEvent event;
+          event.kind = FilesystemEventKind::FileCreated;
+          event.path = pe.path;
+          event.parent_path = pe.path.parent_path();
+          event.name = pe.path.filename().string();
+          event.size = fileSize;
+          event.modification_time = modTime;
+          event.last_seen_ms = nowMs();
+          emitEvent(std::move(event));
+        } else if (modTime != pe.last_modification_time || fileSize != pe.last_size) {
+          FilesystemEvent event;
+          event.kind = FilesystemEventKind::FileModified;
+          event.path = pe.path;
+          event.parent_path = pe.path.parent_path();
+          event.name = pe.path.filename().string();
+          event.size = fileSize;
+          event.modification_time = modTime;
+          event.last_seen_ms = nowMs();
+          emitEvent(std::move(event));
+        }
+        pe.exists = true;
+        pe.is_directory = false;
+        pe.last_modification_time = modTime;
+        pe.last_size = fileSize;
       }
 
       for (const auto& wpath : watchPaths_) {
@@ -326,7 +375,8 @@ void FilesystemWatcher::watchLoop() {
               PollEntry pe;
               pe.path = ep;
               pe.exists = false;
-              pollEntries_.push_back(pe);
+              pe.is_directory = isDir;
+              pollEntries_.push_back(std::move(pe));
             }
           }
         };

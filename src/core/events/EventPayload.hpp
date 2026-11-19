@@ -21,12 +21,14 @@ using PayloadValue = std::variant<
 >;
 
 struct EventPayload {
+  static constexpr std::size_t kMaxEntries = 1024;
+  static constexpr std::size_t kMaxValueSize = 4096;
   std::vector<std::pair<std::string, PayloadValue>> entries;
 
   bool empty() const { return entries.empty(); }
   std::size_t size() const { return entries.size(); }
 
-  void set(const std::string& key, PayloadValue value);
+  bool set(const std::string& key, PayloadValue value);
   const PayloadValue* get(const std::string& key) const;
 
   bool has(const std::string& key) const { return get(key) != nullptr; }

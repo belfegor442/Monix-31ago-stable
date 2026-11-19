@@ -19,6 +19,7 @@ const char* SourceKindName(SourceKind k) {
 }
 
 SourceKind SourceKindFromString(const char* s) {
+  if (!s) return SourceKind::Unknown;
   if (std::strcmp(s, "operating_system") == 0) return SourceKind::OperatingSystem;
   if (std::strcmp(s, "monix_collector") == 0)  return SourceKind::MonixCollector;
   if (std::strcmp(s, "monix_component") == 0)  return SourceKind::MonixComponent;

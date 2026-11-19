@@ -3,6 +3,11 @@
 #include <sstream>
 #include <iomanip>
 #include <chrono>
+#include <cmath>
+#include <ctime>
+#include <limits>
+#include <locale>
+#include <vector>
 
 namespace monix::events {
 
@@ -27,14 +32,6 @@ void writeU64(std::ostringstream& ss, const std::string& key,
      << (last ? "" : ",") << "\n";
 }
 
-void writeBool(std::ostringstream& ss, const std::string& key,
-               bool val, int d, bool last = true) {
-  writeIndent(ss, d);
-  ss << "\"" << EventSerializer::escapeJsonString(key) << "\": "
-     << (val ? "true" : "false")
-     << (last ? "" : ",") << "\n";
-}
-
 void writeVal(std::ostringstream& ss, const PayloadValue& val) {
   std::visit([&](const auto& v) {
     using T = std::decay_t<decltype(v)>;
@@ -43,7 +40,7 @@ void writeVal(std::ostringstream& ss, const PayloadValue& val) {
     } else if constexpr (std::is_same_v<T, bool>) {
       ss << (v ? "true" : "false");
     } else if constexpr (std::is_same_v<T, double>) {
-      ss << std::fixed << std::setprecision(6) << v;
+      ss << std::setprecision(std::numeric_limits<double>::max_digits10) << v;
     } else if constexpr (std::is_same_v<T, std::int64_t>) {
       ss << v;
     } else if constexpr (std::is_same_v<T, std::uint64_t>) {
@@ -80,18 +77,23 @@ std::string EventSerializer::escapeJsonString(const std::string& s) {
 }
 
 std::string EventSerializer::timestampToJson(Timestamp ts) {
-  auto tp = std::chrono::system_clock::time_point(std::chrono::milliseconds(ts));
-  auto time_t_val = std::chrono::system_clock::to_time_t(tp);
+  std::int64_t seconds = ts / 1000;
+  std::int64_t remainder = ts % 1000;
+  if (remainder < 0) { --seconds; remainder += 1000; }
+  if (static_cast<long double>(seconds) < std::numeric_limits<std::time_t>::lowest() ||
+      static_cast<long double>(seconds) > std::numeric_limits<std::time_t>::max()) return {};
+  const auto time_t_val = static_cast<std::time_t>(seconds);
   std::tm utc{};
 #ifdef _WIN32
-  gmtime_s(&utc, &time_t_val);
+  if (gmtime_s(&utc, &time_t_val) != 0) return {};
 #else
-  gmtime_r(&time_t_val, &utc);
+  if (!gmtime_r(&time_t_val, &utc)) return {};
 #endif
-  auto ms = ts % 1000;
+  if (utc.tm_year < -1899 || utc.tm_year > 8099) return {};
   std::ostringstream ss;
+  ss.imbue(std::locale::classic());
   ss << std::put_time(&utc, "%Y-%m-%dT%H:%M:%S") << "."
-     << std::setw(3) << std::setfill('0') << ms << "Z";
+     << std::setw(3) << std::setfill('0') << remainder << "Z";
   return ss.str();
 }
 
@@ -107,10 +109,32 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
     return EventErrorDetail(EventError::InvalidEventId, "Event ID is invalid");
   if (!event.type.isValid())
     return EventErrorDetail(EventError::MissingEventType, "Event type is invalid");
+  if (!event.time.isValid())
+    return EventErrorDetail(EventError::InvalidTimestamp, "Event timestamps are invalid");
+  if (timestampToJson(event.time.occurrence).empty() ||
+      timestampToJson(event.time.ingestion).empty())
+    return EventErrorDetail(EventError::InvalidTimestamp, "Event timestamp is out of range");
+
+  const auto valuesAreValid = [](const auto& entries) {
+    for (const auto& entry : entries) {
+      if (entry.first.size() > EventMetadata::kMaxValueSize) return false;
+      if (const auto* value = std::get_if<std::string>(&entry.second);
+          value && value->size() > EventMetadata::kMaxValueSize) return false;
+      if (const auto* value = std::get_if<double>(&entry.second);
+          value && !std::isfinite(*value)) return false;
+    }
+    return true;
+  };
+  if (!valuesAreValid(event.payload.entries) || !valuesAreValid(event.metadata.entries))
+    return EventErrorDetail(EventError::InvalidPayload, "Invalid or oversized payload value");
+  if (event.payload.size() > EventPayload::kMaxEntries)
+    return EventErrorDetail(EventError::PayloadTooLarge, "Event payload exceeds limits");
+  if (event.metadata.size() > EventMetadata::kMaxEntries)
+    return EventErrorDetail(EventError::MetadataTooLarge, "Event metadata exceeds limits");
 
   std::ostringstream ss;
+  ss.imbue(std::locale::classic());
   int d = 0;
-  const std::string ind = "  ";
 
   ss << "{\n";
   ++d;
@@ -133,6 +157,9 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
   --d;
   writeIndent(ss, d);
   ss << "},\n";
+  if (event.monotonic_time) {
+    writeU64(ss, "monotonic_time", event.monotonic_time->nanoseconds, d, false);
+  }
 
   ss << "\"type\": {\n";
   ++d;
@@ -159,14 +186,21 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
     ss << "\"actor\": {\n";
     ++d;
     writeStr(ss, "id", event.actor->id, d, false);
-    writeStr(ss, "kind", ActorKindName(event.actor->kind), d, false);
-    if (event.actor->name) writeStr(ss, "name", *event.actor->name, d, false);
-    if (event.actor->username) writeStr(ss, "username", *event.actor->username, d, false);
+    const bool hasOptional = event.actor->name || event.actor->username ||
+                             event.actor->process_id || event.actor->session_id;
+    writeStr(ss, "kind", ActorKindName(event.actor->kind), d, hasOptional ? false : true);
+    const bool nameLast = event.actor->name && !event.actor->username &&
+                          !event.actor->process_id && !event.actor->session_id;
+    if (event.actor->name) writeStr(ss, "name", *event.actor->name, d, nameLast);
+    const bool usernameLast = event.actor->username && !event.actor->process_id &&
+                              !event.actor->session_id;
+    if (event.actor->username) writeStr(ss, "username", *event.actor->username, d, usernameLast);
     if (event.actor->process_id) {
       writeIndent(ss, d);
-      ss << "\"process_id\": " << *event.actor->process_id << ",\n";
+      ss << "\"process_id\": " << *event.actor->process_id
+         << (event.actor->session_id ? ",\n" : "\n");
     }
-    writeBool(ss, "_has_session", event.actor->session_id.has_value(), d);
+    if (event.actor->session_id) writeStr(ss, "session_id", *event.actor->session_id, d);
     --d;
     writeIndent(ss, d);
     ss << "},\n";
@@ -176,7 +210,7 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
     ss << "\"entity\": {\n";
     ++d;
     writeStr(ss, "id", event.entity->id, d, false);
-    writeStr(ss, "kind", EntityKindName(event.entity->kind), d, false);
+    writeStr(ss, "kind", EntityKindName(event.entity->kind), d, !event.entity->name.has_value());
     if (event.entity->name) writeStr(ss, "name", *event.entity->name, d);
     --d;
     writeIndent(ss, d);
@@ -186,7 +220,10 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
   if (event.action) {
     ss << "\"action\": {\n";
     ++d;
-    writeStr(ss, "name", event.action->name, d);
+    if (event.action->numeric_id) {
+      writeStr(ss, "name", event.action->name, d, false);
+      writeU64(ss, "numeric_id", *event.action->numeric_id, d);
+    } else writeStr(ss, "name", event.action->name, d);
     --d;
     writeIndent(ss, d);
     ss << "},\n";
@@ -195,19 +232,19 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
   if (event.correlation.hasAny()) {
     ss << "\"correlation\": {\n";
     ++d;
-    bool first = true;
-    if (event.correlation.correlation_id) {
-      writeStr(ss, "correlation_id", *event.correlation.correlation_id, d, false);
-      first = false;
-    }
-    if (event.correlation.parent_event_id) {
-      writeStr(ss, "parent_event_id", event.correlation.parent_event_id->toString(), d, false);
-      first = false;
-    }
-    if (event.correlation.activity_id) {
-      writeStr(ss, "activity_id", *event.correlation.activity_id, d, first);
-      first = false;
-    }
+    std::vector<std::pair<std::string, std::string>> fields;
+    if (event.correlation.correlation_id)
+      fields.emplace_back("correlation_id", *event.correlation.correlation_id);
+    if (event.correlation.parent_event_id)
+      fields.emplace_back("parent_event_id", event.correlation.parent_event_id->toString());
+    if (event.correlation.activity_id)
+      fields.emplace_back("activity_id", *event.correlation.activity_id);
+    if (event.correlation.session_id)
+      fields.emplace_back("session_id", *event.correlation.session_id);
+    if (event.correlation.request_id)
+      fields.emplace_back("request_id", *event.correlation.request_id);
+    for (std::size_t i = 0; i < fields.size(); ++i)
+      writeStr(ss, fields[i].first, fields[i].second, d, i + 1 == fields.size());
     --d;
     writeIndent(ss, d);
     ss << "},\n";
@@ -255,6 +292,8 @@ EventErrorDetail EventSerializer::serializeTo(const Event& event, std::string& o
   ss << "}\n";
 
   output = ss.str();
+  if (output.size() > Event::kMaxPayloadSize)
+    return EventErrorDetail(EventError::EventTooLarge, "Serialized event exceeds maximum size");
   return EventErrorDetail();
 }
 

@@ -26,6 +26,8 @@
 #include <vector>
 #include <chrono>
 #include <mutex>
+#include <limits>
+#include <stdexcept>
 
 using namespace monix::events;
 
@@ -39,7 +41,11 @@ static int gFailed = 0;
 #define ASSERT_FALSE(e) do { if ((e)) { FAIL(#e); return; } } while(0)
 #define ASSERT_EQ(a, b) do { if ((a) != (b)) { FAIL(#a " != " #b); return; } } while(0)
 #define ASSERT_NE(a, b) do { if ((a) == (b)) { FAIL(#a " == " #b); return; } } while(0)
-#define ASSERT_NEAR(a, b, e) do { if (std::abs((a)-(b)) > (e)) { FAIL(#a " !~= " #b); return; } } while(0)
+static bool nearlyEqual(double a, double b, double epsilon) {
+  return std::isfinite(a) && std::isfinite(b) && std::isfinite(epsilon) &&
+         epsilon >= 0.0 && std::abs(a - b) <= epsilon;
+}
+#define ASSERT_NEAR(a, b, e) do { if (!nearlyEqual((a), (b), (e))) { FAIL(#a " !~= " #b); return; } } while(0)
 
 // ==================== EventId Tests ====================
 
@@ -138,6 +144,15 @@ static void test_severity_from_string() {
   ASSERT_EQ(EventSeverityFromString("info"), EventSeverity::Info);
   ASSERT_EQ(EventSeverityFromString("warning"), EventSeverity::Warning);
   ASSERT_EQ(EventSeverityFromString("unknown"), EventSeverity::Info);
+  ASSERT_EQ(EventSeverityFromString(nullptr), EventSeverity::Info);
+  ASSERT_EQ(ActorKindFromString(nullptr), ActorKind::Unknown);
+  ASSERT_EQ(ActorKindFromString("invalid"), ActorKind::Unknown);
+  ASSERT_EQ(EntityKindFromString(nullptr), EntityKind::Unknown);
+  ASSERT_EQ(EntityKindFromString("invalid"), EntityKind::Unknown);
+  ASSERT_EQ(SourceKindFromString(nullptr), SourceKind::Unknown);
+  ASSERT_EQ(SourceKindFromString("invalid"), SourceKind::Unknown);
+  ASSERT_EQ(ProvenanceKindFromString(nullptr), ProvenanceKind::NativeObservation);
+  ASSERT_EQ(ProvenanceKindFromString("invalid"), ProvenanceKind::NativeObservation);
   PASS();
 }
 
@@ -274,6 +289,21 @@ static void test_payload_overwrite() {
   PASS();
 }
 
+static void test_payload_bounds_and_conversions() {
+  TEST("EventPayload: bounds and safe integer conversions");
+  EventPayload payload;
+  ASSERT_TRUE(payload.set("negative", static_cast<std::int64_t>(-1)));
+  ASSERT_TRUE(payload.set("large", std::numeric_limits<std::uint64_t>::max()));
+  ASSERT_EQ(payload.getUInt("negative", 77), 77u);
+  ASSERT_EQ(payload.getInt("large", 88), 88);
+  ASSERT_FALSE(payload.set("oversized", std::string(EventPayload::kMaxValueSize + 1, 'x')));
+  for (std::size_t i = 1; i + 1 < EventPayload::kMaxEntries; ++i)
+    ASSERT_TRUE(payload.set("key_" + std::to_string(i), static_cast<std::int64_t>(i)));
+  ASSERT_FALSE(payload.set("entry_overflow", static_cast<std::int64_t>(1)));
+  ASSERT_EQ(payload.size(), EventPayload::kMaxEntries);
+  PASS();
+}
+
 // ==================== EventMetadata Tests ====================
 
 static void test_metadata_limits() {
@@ -283,6 +313,7 @@ static void test_metadata_limits() {
     ASSERT_TRUE(m.set("key_" + std::to_string(i), static_cast<std::int64_t>(i)));
   }
   ASSERT_FALSE(m.set("overflow", static_cast<std::int64_t>(999)));
+  ASSERT_FALSE(m.set("too_large", std::string(EventMetadata::kMaxValueSize + 1, 'x')));
   ASSERT_EQ(m.size(), EventMetadata::kMaxEntries);
   PASS();
 }
@@ -408,6 +439,18 @@ static void test_factory_derived() {
   PASS();
 }
 
+static void test_factory_propagates_build_error() {
+  TEST("EventFactory: propagates build failures");
+  bool threw = false;
+  try {
+    EventFactory::createSimple("", "invalid", SourceRef{"src", "", "", SourceKind::Unknown});
+  } catch (const std::runtime_error& error) {
+    threw = std::string(error.what()).find("Event type") != std::string::npos;
+  }
+  ASSERT_TRUE(threw);
+  PASS();
+}
+
 // ==================== Event Immutability Tests ====================
 
 static void test_event_is_value_type() {
@@ -433,6 +476,14 @@ static void test_event_time_invalid() {
   TEST("EventTime: zero is invalid");
   EventTime t{0, 0};
   ASSERT_FALSE(t.isValid());
+  EventTime reversed{1005, 1000};
+  ASSERT_FALSE(reversed.isValid());
+  ASSERT_EQ(reversed.latencyMs(), 0.0);
+  EventTime widest{1, std::numeric_limits<Timestamp>::max()};
+  ASSERT_TRUE(widest.isValid());
+  ASSERT_NEAR(widest.latencyMs(),
+              static_cast<double>(std::numeric_limits<Timestamp>::max() - 1), 0.0);
+  ASSERT_FALSE(nearlyEqual(std::numeric_limits<double>::quiet_NaN(), 0.0, 1.0));
   PASS();
 }
 
@@ -449,27 +500,40 @@ static void test_monotonic_now() {
 
 static void test_serializer_roundtrip() {
   TEST("Serialization: full roundtrip");
-  auto id = EventId::generate();
-
   SourceRef src{"win.fs", "FS Collector", "1.0", SourceKind::OperatingSystem};
-  ActorRef actor{"process:4218", ActorKind::Process, std::nullopt, std::nullopt, 4218u};
+  ActorRef actor{"process:4218", ActorKind::Process, std::string("worker"),
+                 std::string("alice"), 4218u, std::string("session-9")};
   EntityRef entity{"file:928183", EntityKind::File, std::string("config.json")};
-  Action action{"modify"};
-  Provenance prov{"win.fs", "FS Collector", "1.0", "monix.event", 1, ProvenanceKind::NativeObservation};
+  Action action{"modify", 0xabcdef01u};
+  Provenance prov{"win.fs", "FS Collector", "1.0", "custom.schema", 23,
+                  ProvenanceKind::CollectorObservation};
   Correlation corr;
+  corr.correlation_id = "correlation-7";
+  corr.parent_event_id = EventId::generate();
   corr.activity_id = "activity:8821";
+  corr.session_id = "session-11";
+  corr.request_id = "request-22";
 
   EventPayload payload;
   payload.set("path", std::string("C:\\Project\\config.json"));
   payload.set("size", static_cast<std::int64_t>(18321));
+  payload.set("signed_max", std::numeric_limits<std::int64_t>::max());
+  payload.set("unsigned_max", std::numeric_limits<std::uint64_t>::max());
+  payload.set("precise", 1.2345678901234567);
+  payload.set("escaped", std::string("line\ncontrol\x01"));
 
   EventMetadata meta;
   meta.set("platform_notification", static_cast<std::int64_t>(829182));
+  meta.set("label", std::string("snowman \xe2\x98\x83"));
 
   EventBuilder builder;
-  builder.type("filesystem", "modified")
-    .severity(EventSeverity::Info)
+  builder.type("filesystem", "modified", 774)
+    .severity(EventSeverity::Warning)
     .source(src)
+    .sequence(0xfedcba9876543210ull)
+    .occurrenceTime(1700000000123ll)
+    .ingestionTime(1700000000456ll)
+    .monotonicTime(MonotonicTime{9876543210123ull})
     .actor(actor)
     .entity(entity)
     .action(action)
@@ -477,7 +541,7 @@ static void test_serializer_roundtrip() {
     .provenance(prov)
     .payload(std::move(payload))
     .metadata(std::move(meta))
-    .flags(EventFlags::None);
+    .flags(EventFlags::Derived | EventFlags::Late);
 
   auto result = builder.build();
   ASSERT_TRUE(std::holds_alternative<Event>(result));
@@ -491,16 +555,50 @@ static void test_serializer_roundtrip() {
   Event& e2 = std::get<Event>(deserialized);
 
   ASSERT_EQ(event.id, e2.id);
+  ASSERT_EQ(event.sequence, e2.sequence);
   ASSERT_EQ(event.type, e2.type);
+  ASSERT_EQ(event.type.numeric_id, e2.type.numeric_id);
   ASSERT_EQ(event.severity, e2.severity);
   ASSERT_EQ(event.source.id, e2.source.id);
+  ASSERT_EQ(event.source.name, e2.source.name);
+  ASSERT_EQ(event.source.version, e2.source.version);
+  ASSERT_EQ(event.source.kind, e2.source.kind);
+  ASSERT_EQ(event.time.occurrence, e2.time.occurrence);
+  ASSERT_EQ(event.time.ingestion, e2.time.ingestion);
+  ASSERT_TRUE(e2.monotonic_time.has_value());
+  ASSERT_EQ(event.monotonic_time->nanoseconds, e2.monotonic_time->nanoseconds);
+  ASSERT_EQ(event.provenance.schema_name, e2.provenance.schema_name);
+  ASSERT_EQ(event.provenance.schema_version, e2.provenance.schema_version);
+  ASSERT_EQ(event.provenance.kind, e2.provenance.kind);
+  ASSERT_EQ(event.flags, e2.flags);
   ASSERT_TRUE(e2.hasActor());
   ASSERT_EQ(e2.actor->id, "process:4218");
+  ASSERT_EQ(e2.actor->kind, ActorKind::Process);
+  ASSERT_EQ(e2.actor->name.value(), "worker");
+  ASSERT_EQ(e2.actor->username.value(), "alice");
+  ASSERT_EQ(e2.actor->process_id.value(), 4218u);
+  ASSERT_EQ(e2.actor->session_id.value(), "session-9");
   ASSERT_TRUE(e2.hasEntity());
   ASSERT_EQ(e2.entity->id, "file:928183");
+  ASSERT_EQ(e2.entity->name.value(), "config.json");
+  ASSERT_EQ(e2.action->name, "modify");
+  ASSERT_EQ(e2.action->numeric_id.value(), 0xabcdef01u);
+  ASSERT_EQ(e2.correlation.correlation_id.value(), "correlation-7");
+  ASSERT_EQ(e2.correlation.parent_event_id.value(), corr.parent_event_id.value());
+  ASSERT_EQ(e2.correlation.activity_id.value(), "activity:8821");
+  ASSERT_EQ(e2.correlation.session_id.value(), "session-11");
+  ASSERT_EQ(e2.correlation.request_id.value(), "request-22");
   ASSERT_TRUE(e2.hasPayload());
   ASSERT_EQ(e2.payload.getString("path"), "C:\\Project\\config.json");
   ASSERT_EQ(e2.payload.getInt("size"), 18321);
+  ASSERT_EQ(e2.payload.getInt("signed_max"), std::numeric_limits<std::int64_t>::max());
+  ASSERT_EQ(e2.payload.getUInt("unsigned_max"), std::numeric_limits<std::uint64_t>::max());
+  ASSERT_EQ(std::get<double>(*e2.payload.get("precise")), 1.2345678901234567);
+  ASSERT_EQ(e2.payload.getString("escaped"), std::string("line\ncontrol\x01"));
+  ASSERT_EQ(e2.metadata.get("platform_notification") != nullptr, true);
+  ASSERT_EQ(std::get<std::int64_t>(*e2.metadata.get("platform_notification")), 829182);
+  ASSERT_EQ(e2.metadata.get("label") ? std::get<std::string>(*e2.metadata.get("label")) : "",
+            std::string("snowman \xe2\x98\x83"));
   PASS();
 }
 
@@ -516,6 +614,61 @@ static void test_serializer_minimal() {
   auto& ed = std::get<Event>(e2);
   ASSERT_EQ(ed.type.qualifiedName(), "system.heartbeat");
   ASSERT_TRUE(ed.source.isValid());
+  PASS();
+}
+
+static void test_serializer_deserializer_strict_edges() {
+  TEST("Serialization: timestamps, unicode, strict input and bounds");
+  Event event = EventFactory::createWithPayload(
+      "test", "strict", SourceRef{"source", "test", "1", SourceKind::Synthetic},
+      [] { EventPayload payload; payload.set("escape", std::string("A")); return payload; }());
+  event.time = EventTime{1700000000123ll, 1700000000456ll};
+  Event sparse = event;
+  sparse.actor = ActorRef{"actor", ActorKind::Unknown};
+  sparse.entity = EntityRef{"entity", EntityKind::Unknown};
+  sparse.action = Action{"act", std::nullopt};
+  sparse.correlation.activity_id = "activity-only";
+  auto sparseResult = EventDeserializer::deserialize(EventSerializer::serialize(sparse));
+  ASSERT_TRUE(std::holds_alternative<Event>(sparseResult));
+  ASSERT_EQ(std::get<Event>(sparseResult).correlation.activity_id.value(), "activity-only");
+  std::string json = EventSerializer::serialize(event);
+  ASSERT_TRUE(json.find("2023-11-14T22:13:20.123Z") != std::string::npos);
+  const std::string serializedEscape = "\"escape\": \"A\"";
+  const auto at = json.find(serializedEscape);
+  ASSERT_NE(at, std::string::npos);
+  json.replace(at, serializedEscape.size(), "\"escape\": \"\\uD83D\\uDE00\"");
+
+  std::vector<char> exactLength(json.begin(), json.end());
+  auto parsed = EventDeserializer::deserialize(exactLength.data(), exactLength.size());
+  ASSERT_TRUE(std::holds_alternative<Event>(parsed));
+  auto& roundtrip = std::get<Event>(parsed);
+  ASSERT_EQ(roundtrip.payload.getString("escape"), std::string("\xf0\x9f\x98\x80"));
+  ASSERT_EQ(roundtrip.time.occurrence, event.time.occurrence);
+
+  auto trailing = EventDeserializer::deserialize(json + " garbage");
+  ASSERT_TRUE(std::holds_alternative<EventErrorDetail>(trailing));
+  auto malformedUnicode = json;
+  const auto escapeAt = malformedUnicode.find("\\uD83D\\uDE00");
+  ASSERT_NE(escapeAt, std::string::npos);
+  malformedUnicode.replace(escapeAt, 12, "\\uD83D");
+  auto badEscape = EventDeserializer::deserialize(malformedUnicode);
+  ASSERT_TRUE(std::holds_alternative<EventErrorDetail>(badEscape));
+  std::string oversized(Event::kMaxPayloadSize + 1, ' ');
+  ASSERT_TRUE(std::holds_alternative<EventErrorDetail>(
+      EventDeserializer::deserialize(oversized.data(), oversized.size())));
+
+  Event invalid = event;
+  invalid.time.ingestion = invalid.time.occurrence - 1;
+  std::string output;
+  ASSERT_TRUE(EventSerializer::serializeTo(invalid, output).hasError());
+  invalid = event;
+  invalid.payload.set("not_finite", std::numeric_limits<double>::quiet_NaN());
+  ASSERT_TRUE(EventSerializer::serializeTo(invalid, output).hasError());
+  invalid = event;
+  for (int i = 0; i < 20; ++i)
+    invalid.payload.set("large_" + std::to_string(i),
+                        std::string(EventPayload::kMaxValueSize, 'x'));
+  ASSERT_EQ(EventSerializer::serializeTo(invalid, output).code, EventError::EventTooLarge);
   PASS();
 }
 
@@ -546,6 +699,23 @@ static void test_deserialize_missing_required() {
   TEST("Deserialization: missing id returns error");
   auto r = EventDeserializer::deserialize("{\"type\": {\"namespace\": \"x\", \"name\": \"y\"}}");
   ASSERT_TRUE(std::holds_alternative<EventErrorDetail>(r));
+  PASS();
+}
+
+static void test_deserialize_strict_numeric_fields() {
+  TEST("Deserialization: strict numeric ranges and JSON syntax");
+  Event event = EventFactory::createSimple(
+      "test", "numbers", SourceRef{"source", "", "", SourceKind::Unknown});
+  std::string json = EventSerializer::serialize(event);
+  const auto sequenceAt = json.find("\"sequence\": 0");
+  ASSERT_NE(sequenceAt, std::string::npos);
+  json.replace(sequenceAt, std::string("\"sequence\": 0").size(),
+               "\"sequence\": 18446744073709551616");
+  ASSERT_TRUE(std::holds_alternative<EventErrorDetail>(EventDeserializer::deserialize(json)));
+
+  json = EventSerializer::serialize(event);
+  json.insert(json.find("\"id\""), "\"extra\": [1,], ");
+  ASSERT_TRUE(std::holds_alternative<EventErrorDetail>(EventDeserializer::deserialize(json)));
   PASS();
 }
 
@@ -674,6 +844,7 @@ int main() {
   printf("\n[Payload & Metadata]\n");
   test_payload_set_get();
   test_payload_overwrite();
+  test_payload_bounds_and_conversions();
   test_metadata_limits();
 
   printf("\n[Builder]\n");
@@ -688,6 +859,7 @@ int main() {
   test_factory_simple();
   test_factory_with_payload();
   test_factory_derived();
+  test_factory_propagates_build_error();
 
   printf("\n[Semantics]\n");
   test_event_is_value_type();
@@ -696,12 +868,14 @@ int main() {
   printf("\n[Serialization]\n");
   test_serializer_roundtrip();
   test_serializer_minimal();
+  test_serializer_deserializer_strict_edges();
 
   printf("\n[Corruption]\n");
   test_deserialize_invalid_json();
   test_deserialize_empty();
   test_deserialize_null_type();
   test_deserialize_missing_required();
+  test_deserialize_strict_numeric_fields();
 
   printf("\n[Error Model]\n");
   test_error_names();
@@ -749,6 +923,7 @@ static const KTestEntry s_ktests[] = {
   {"ProvenanceKind: names", test_provenance_kind_names},
   {"Payload: set get", test_payload_set_get},
   {"Payload: overwrite", test_payload_overwrite},
+  {"Payload: bounds and conversions", test_payload_bounds_and_conversions},
   {"Metadata: limits", test_metadata_limits},
   {"Builder: valid event", test_builder_valid_event},
   {"Builder: missing type", test_builder_missing_type},
@@ -759,16 +934,19 @@ static const KTestEntry s_ktests[] = {
   {"Factory: simple", test_factory_simple},
   {"Factory: with payload", test_factory_with_payload},
   {"Factory: derived", test_factory_derived},
+  {"Factory: propagates errors", test_factory_propagates_build_error},
   {"Event: value type", test_event_is_value_type},
   {"EventTime: valid", test_event_time_valid},
   {"EventTime: invalid", test_event_time_invalid},
   {"MonotonicTime: now", test_monotonic_now},
   {"Serialization: roundtrip", test_serializer_roundtrip},
   {"Serialization: minimal", test_serializer_minimal},
+  {"Serialization: strict edges", test_serializer_deserializer_strict_edges},
   {"Deserialization: invalid json", test_deserialize_invalid_json},
   {"Deserialization: empty", test_deserialize_empty},
   {"Deserialization: null type", test_deserialize_null_type},
   {"Deserialization: missing required", test_deserialize_missing_required},
+  {"Deserialization: strict numeric", test_deserialize_strict_numeric_fields},
   {"ErrorModel: names", test_error_names},
   {"Unknown vs NULL", test_unknown_vs_null},
   {"Concurrency: 16 threads", test_concurrent_id_generation},

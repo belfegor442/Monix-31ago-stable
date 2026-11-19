@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <random>
+#include <mutex>
 #include <sstream>
 #include <iomanip>
 #include <chrono>
@@ -10,9 +11,6 @@
 namespace monix::events {
 
 namespace {
-
-thread_local std::mt19937_64 rng{std::random_device{}()};
-thread_local std::uniform_int_distribution<std::uint32_t> dist{0, 0xFFFFFFFF};
 
 std::uint64_t currentTimestampMs() {
   return static_cast<std::uint64_t>(
@@ -34,6 +32,24 @@ EventId::EventId() : value_{} {}
 EventId EventId::generate() {
   std::array<std::uint8_t, 16> bytes{};
 
+  // Initialize the generator on first use, after CRT/TLS startup. A
+  // thread_local generator still participates in Windows TLS initialization.
+  static std::mt19937_64 rng{std::random_device{}()};
+  static std::mutex rngMutex;
+
+  std::uint32_t rand1 = 0;
+  std::uint32_t rand2 = 0;
+  std::uint32_t rand3 = 0;
+  std::uint32_t rand4 = 0;
+  {
+    std::lock_guard<std::mutex> lock(rngMutex);
+    std::uniform_int_distribution<std::uint32_t> dist{0, 0xFFFFFFFF};
+    rand1 = dist(rng);
+    rand2 = dist(rng);
+    rand3 = dist(rng);
+    rand4 = dist(rng);
+  }
+
   std::uint64_t ts = currentTimestampMs();
   bytes[0] = static_cast<std::uint8_t>((ts >> 40) & 0xFF);
   bytes[1] = static_cast<std::uint8_t>((ts >> 32) & 0xFF);
@@ -41,9 +57,6 @@ EventId EventId::generate() {
   bytes[3] = static_cast<std::uint8_t>((ts >> 16) & 0xFF);
   bytes[4] = static_cast<std::uint8_t>((ts >> 8) & 0xFF);
   bytes[5] = static_cast<std::uint8_t>(ts & 0xFF);
-
-  std::uint32_t rand1 = dist(rng);
-  std::uint32_t rand2 = dist(rng);
 
   bytes[6] = static_cast<std::uint8_t>(0x70 | ((rand1 >> 28) & 0x0F));
   bytes[7] = static_cast<std::uint8_t>((rand1 >> 20) & 0xFF);
@@ -53,8 +66,8 @@ EventId EventId::generate() {
   bytes[11] = static_cast<std::uint8_t>((rand2 >> 20) & 0xFF);
   bytes[12] = static_cast<std::uint8_t>((rand2 >> 12) & 0xFF);
   bytes[13] = static_cast<std::uint8_t>((rand2 >> 4) & 0xFF);
-  bytes[14] = static_cast<std::uint8_t>(((rand2 & 0x0F) << 4) | (dist(rng) & 0x0F));
-  bytes[15] = static_cast<std::uint8_t>(dist(rng) & 0xFF);
+  bytes[14] = static_cast<std::uint8_t>(((rand2 & 0x0F) << 4) | (rand3 & 0x0F));
+  bytes[15] = static_cast<std::uint8_t>(rand4 & 0xFF);
 
   return EventId(bytes);
 }

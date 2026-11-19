@@ -90,28 +90,49 @@ void UltraPipeline::setAnalysisCallback(AnalysisCallback callback) {
 }
 
 PipelineResult UltraPipeline::processEvent(const PipelineEvent& event) {
-  std::lock_guard<std::mutex> lock(mu_);
+  std::unique_lock<std::mutex> processLock(process_mu_);
   PipelineResult result;
-  total_processed_++;
-  metrics_.events_received++;
+  EventValidator validator;
+  EventFilter filter;
+  EventStore store;
+  EventCallback callback;
+  bool validationEnabled = false;
+  bool noiseControlEnabled = false;
+  bool correlationEnabled = false;
+  bool storageEnabled = false;
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    total_processed_++;
+    metrics_.events_received++;
 
-  if (state_ == PipelineState::Paused || state_ == PipelineState::Shutdown) {
-    result.error = "Pipeline not accepting events";
-    return result;
-  }
+    if (state_ == PipelineState::Paused || state_ == PipelineState::Shutdown) {
+      result.error = "Pipeline not accepting events";
+      return result;
+    }
 
-  state_ = PipelineState::Running;
+    state_ = PipelineState::Running;
 
-  if (!event.isValid()) {
-    result.error = "Invalid event";
-    metrics_.errors++;
-    return result;
+    if (!event.isValid()) {
+      result.error = "Invalid event";
+      metrics_.errors++;
+      return result;
+    }
+
+    validationEnabled = stage_enabled_[PipelineStage::Validation];
+    noiseControlEnabled = stage_enabled_[PipelineStage::NoiseControl];
+    correlationEnabled = stage_enabled_[PipelineStage::Correlation];
+    storageEnabled = stage_enabled_[PipelineStage::Storage];
+    validator = validator_;
+    filter = filter_;
+    store = store_;
+    callback = event_callback_;
   }
 
   PipelineEvent normalized = normalize(event);
 
-  if (stage_enabled_[PipelineStage::Validation]) {
-    if (validator_ && !validator_(normalized)) {
+  if (validationEnabled) {
+    if (validator && !validator(normalized)) {
+      std::lock_guard<std::mutex> lock(mu_);
       result.quarantined = true;
       metrics_.events_quarantined++;
       result.failed_at = PipelineStage::Validation;
@@ -120,36 +141,41 @@ PipelineResult UltraPipeline::processEvent(const PipelineEvent& event) {
     }
   }
 
-  if (stage_enabled_[PipelineStage::NoiseControl]) {
-    if (filter_ && !filter_(normalized)) {
+  if (noiseControlEnabled) {
+    if (filter && !filter(normalized)) {
+      std::lock_guard<std::mutex> lock(mu_);
       result.noisy_filtered = true;
       metrics_.events_filtered++;
       return result;
     }
   }
 
-  if (stage_enabled_[PipelineStage::Correlation]) {
+  if (correlationEnabled) {
     if (!normalized.metadata.empty()) {
       result.correlated = true;
+      std::lock_guard<std::mutex> lock(mu_);
       metrics_.events_correlated++;
     }
   }
 
-  if (stage_enabled_[PipelineStage::Storage]) {
-    if (store_ && !store_(normalized)) {
+  if (storageEnabled) {
+    if (store && !store(normalized)) {
+      std::lock_guard<std::mutex> lock(mu_);
       result.error = "Storage failed";
       metrics_.errors++;
       return result;
     }
+    std::lock_guard<std::mutex> lock(mu_);
     metrics_.events_stored++;
   }
 
-  if (event_callback_) {
-    event_callback_(normalized);
-  }
-
   result.accepted = true;
-  metrics_.events_valid++;
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    metrics_.events_valid++;
+  }
+  processLock.unlock();
+  if (callback) callback(normalized);
   return result;
 }
 
@@ -164,16 +190,19 @@ PipelineMetrics UltraPipeline::metrics() const {
 }
 
 void UltraPipeline::pause() {
+  std::lock_guard<std::mutex> processLock(process_mu_);
   std::lock_guard<std::mutex> lock(mu_);
   state_ = PipelineState::Paused;
 }
 
 void UltraPipeline::resume() {
+  std::lock_guard<std::mutex> processLock(process_mu_);
   std::lock_guard<std::mutex> lock(mu_);
   state_ = PipelineState::Idle;
 }
 
 void UltraPipeline::shutdown() {
+  std::lock_guard<std::mutex> processLock(process_mu_);
   std::lock_guard<std::mutex> lock(mu_);
   state_ = PipelineState::Shutdown;
 }

@@ -3,8 +3,10 @@
 namespace monix::events {
 
 double EventTime::latencyMs() const {
-  if (!isValid()) return 0.0;
-  return static_cast<double>(ingestion - occurrence);
+  if (!isValid() || ingestion < occurrence) return 0.0;
+  const auto elapsed = static_cast<std::uint64_t>(ingestion) -
+                       static_cast<std::uint64_t>(occurrence);
+  return static_cast<double>(elapsed);
 }
 
 MonotonicTime MonotonicTime::now() {

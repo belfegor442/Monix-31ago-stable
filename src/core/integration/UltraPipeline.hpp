@@ -115,6 +115,7 @@ private:
   bool applyNoiseControl(const PipelineEvent& event) const;
   bool store(const PipelineEvent& event) const;
 
+  std::mutex process_mu_;
   mutable std::mutex mu_;
   PipelineState state_ = PipelineState::Idle;
   PipelineMetrics metrics_;

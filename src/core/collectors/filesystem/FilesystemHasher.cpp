@@ -4,6 +4,7 @@
 #include <sstream>
 #include <iomanip>
 #include <cstring>
+#include <limits>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -16,6 +17,10 @@
 namespace monix::collectors::fs {
 
 std::string FilesystemHasher::hashBytes(const void* data, std::size_t size) {
+  if ((size > 0 && data == nullptr) ||
+      size > (std::numeric_limits<ULONG>::max)()) {
+    return "";
+  }
   BCRYPT_ALG_HANDLE algHandle = nullptr;
   BCRYPT_HASH_HANDLE hashHandle = nullptr;
 
@@ -73,16 +78,27 @@ std::string FilesystemHasher::hashFileSHA256(const std::filesystem::path& path) 
   constexpr std::size_t kBufferSize = 65536;
   char buffer[kBufferSize];
 
-  while (file.read(buffer, kBufferSize) || file.gcount() > 0) {
-    status = BCryptHashData(hashHandle,
-                            reinterpret_cast<PUCHAR>(buffer),
-                            static_cast<ULONG>(file.gcount()), 0);
-    if (!BCRYPT_SUCCESS(status)) {
+  for (;;) {
+    file.read(buffer, static_cast<std::streamsize>(kBufferSize));
+    const std::streamsize bytesRead = file.gcount();
+    if (bytesRead > 0) {
+      status = BCryptHashData(
+          hashHandle,
+          reinterpret_cast<PUCHAR>(buffer),
+          static_cast<ULONG>(bytesRead),
+          0);
+      if (!BCRYPT_SUCCESS(status)) {
+        BCryptDestroyHash(hashHandle);
+        BCryptCloseAlgorithmProvider(algHandle, 0);
+        return "";
+      }
+    }
+    if (file.bad() || (file.fail() && !file.eof())) {
       BCryptDestroyHash(hashHandle);
       BCryptCloseAlgorithmProvider(algHandle, 0);
       return "";
     }
-    if (!file) break;
+    if (file.eof()) break;
   }
 
   std::vector<std::uint8_t> digest(32);

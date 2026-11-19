@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -112,6 +113,26 @@ static void test_observe_rejects_missing_entity() {
   Universal u;
   auto ev = rawObs(1, 100);
   ev.entity.reset();
+  ASSERT_EQ(u.observe(ev), SubmitResult::Invalid);
+  ASSERT_EQ(u.historySize(), std::size_t(0));
+  PASS();
+}
+
+static void test_observe_rejects_derived_event() {
+  TEST("observe: rejects derived event");
+  Universal u;
+  auto ev = rawObs(1, 100);
+  ev.flags = ev.flags | EventFlags::Derived;
+  ASSERT_EQ(u.observe(ev), SubmitResult::Invalid);
+  ASSERT_EQ(u.historySize(), std::size_t(0));
+  PASS();
+}
+
+static void test_observe_rejects_non_finite_values() {
+  TEST("observe: rejects non-finite numeric values");
+  Universal u;
+  auto ev = rawObs(1, 100);
+  ev.payload.set("value", std::numeric_limits<double>::quiet_NaN());
   ASSERT_EQ(u.observe(ev), SubmitResult::Invalid);
   ASSERT_EQ(u.historySize(), std::size_t(0));
   PASS();
@@ -449,6 +470,16 @@ static void test_state_payload_validation() {
   PASS();
 }
 
+static void test_emit_rejects_non_finite_values() {
+  TEST("emitEvent: rejects non-finite representation values");
+  Universal u;
+  auto ev = semantic("opened", 1, 100);
+  ev.payload.set("value", std::numeric_limits<double>::infinity());
+  ASSERT_EQ(u.emitEvent(ev), SubmitResult::Invalid);
+  ASSERT_EQ(u.activeConditionCount(), std::size_t(0));
+  PASS();
+}
+
 static void test_state_updates_while_suppressed() {
   TEST("Estado: apertura repetida actualiza estado");
   Universal u;
@@ -653,7 +684,9 @@ int main() {
   test_transition_kind_names();
   test_condition_key();
   test_observe_valid();
+  test_observe_rejects_derived_event();
   test_observe_rejects_missing_entity();
+  test_observe_rejects_non_finite_values();
   test_observe_rejects_bad_time();
   test_emit_rejects_not_derived();
   test_emit_rejects_missing_action();
@@ -673,6 +706,7 @@ int main() {
   test_cpu_threshold_flow();
   test_state_changed_without_condition();
   test_state_payload_validation();
+  test_emit_rejects_non_finite_values();
   test_state_updates_while_suppressed();
   test_simultaneous_conditions();
   test_entity_isolation_pid_reuse();
@@ -684,6 +718,8 @@ int main() {
 #endif
 
 #ifdef MONIX_KERNEL_BUILD
+int GetFailedCount_UniversalTests() { return gFailed; }
+
 struct KTestEntry {
   const char* display_name;
   void (*func)();
@@ -694,7 +730,9 @@ static const KTestEntry s_ktests[] = {
   {"TransitionKind: names", test_transition_kind_names},
   {"Condition key format", test_condition_key},
   {"observe: valid accepted", test_observe_valid},
+  {"observe: rejects derived", test_observe_rejects_derived_event},
   {"observe: rejects entity", test_observe_rejects_missing_entity},
+  {"observe: rejects non-finite", test_observe_rejects_non_finite_values},
   {"observe: rejects time", test_observe_rejects_bad_time},
   {"emitEvent: rejects raw", test_emit_rejects_not_derived},
   {"emitEvent: rejects action", test_emit_rejects_missing_action},
@@ -714,6 +752,7 @@ static const KTestEntry s_ktests[] = {
   {"CPU_THRESHOLD: umbral y estado", test_cpu_threshold_flow},
   {"Estado: state_changed puro", test_state_changed_without_condition},
   {"Contrato: payload state/condition", test_state_payload_validation},
+  {"emitEvent: rejects non-finite", test_emit_rejects_non_finite_values},
   {"Estado: update con open suprimido", test_state_updates_while_suppressed},
   {"Condiciones simultaneas (caso 6)", test_simultaneous_conditions},
   {"Reuso de PID aislado (caso 9)", test_entity_isolation_pid_reuse},

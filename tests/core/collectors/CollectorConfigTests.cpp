@@ -6,6 +6,7 @@
 #include <thread>
 #include <vector>
 #include <atomic>
+#include <chrono>
 
 using namespace monix::collectors;
 
@@ -398,28 +399,73 @@ static void test_thread_safety_concurrent_set() {
 static void test_thread_safety_concurrent_read_write() {
   TEST("ThreadSafety: concurrent reads and writes");
   CollectorConfig cfg;
-  std::atomic<bool> stop{false};
+  std::atomic<bool> start{false};
+  std::atomic<bool> readerReady{false};
+  std::atomic<bool> writerActive{false};
+  std::atomic<bool> writerDone{false};
+  std::atomic<bool> readerObservedInterleaving{false};
+  std::atomic<int> completedWrites{0};
   std::atomic<int> readCount{0};
 
   std::thread writer([&]() {
+    while (!start.load(std::memory_order_acquire) ||
+           !readerReady.load(std::memory_order_acquire)) {
+      std::this_thread::yield();
+    }
+
+    writerActive.store(true, std::memory_order_release);
     for (int i = 0; i < 10000; ++i) {
       cfg.set(CollectorConfigField::SamplingIntervalMs, std::int64_t(i));
+      completedWrites.fetch_add(1, std::memory_order_release);
+
+      // Keep a deterministic overlap window. A scheduler is free to run one
+      // thread to completion before the other; the test must not mistake that
+      // scheduling choice for a thread-safety regression.
+      if (i == 255) {
+        const auto deadline = std::chrono::steady_clock::now() +
+          std::chrono::seconds(5);
+        while (!readerObservedInterleaving.load(std::memory_order_acquire) &&
+               std::chrono::steady_clock::now() < deadline) {
+          std::this_thread::yield();
+        }
+      } else if ((i & 63) == 0) {
+        std::this_thread::yield();
+      }
     }
-    stop = true;
+    writerActive.store(false, std::memory_order_release);
+    writerDone.store(true, std::memory_order_release);
   });
 
   std::thread reader([&]() {
-    while (!stop.load()) {
-      cfg.enabled();
-      cfg.samplingIntervalMs();
-      cfg.mode();
-      readCount++;
+    while (!start.load(std::memory_order_acquire)) {
+      std::this_thread::yield();
+    }
+    readerReady.store(true, std::memory_order_release);
+
+    while (!writerDone.load(std::memory_order_acquire)) {
+      const int writesBefore = completedWrites.load(std::memory_order_acquire);
+      (void)cfg.enabled();
+      (void)cfg.samplingIntervalMs();
+      (void)cfg.mode();
+      const int writesAfter = completedWrites.load(std::memory_order_acquire);
+
+      readCount.fetch_add(1, std::memory_order_relaxed);
+      if (writerActive.load(std::memory_order_acquire) &&
+          writesAfter > 0 && writesAfter < 10000) {
+        readerObservedInterleaving.store(true, std::memory_order_release);
+      }
+      (void)writesBefore;
     }
   });
 
+  start.store(true, std::memory_order_release);
   writer.join();
   reader.join();
-  ASSERT_TRUE(readCount.load() > 0);
+
+  ASSERT_TRUE(readerObservedInterleaving.load(std::memory_order_acquire));
+  ASSERT_TRUE(readCount.load(std::memory_order_relaxed) > 0);
+  ASSERT_TRUE(cfg.isValid());
+  ASSERT_EQ(cfg.samplingIntervalMs(), 9999);
   PASS();
 }
 

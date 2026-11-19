@@ -13,7 +13,7 @@ struct EventTime {
   Timestamp occurrence = 0;
   Timestamp ingestion = 0;
 
-  bool isValid() const { return occurrence > 0 && ingestion > 0; }
+  bool isValid() const { return occurrence > 0 && ingestion >= occurrence; }
   double latencyMs() const;
 };
 

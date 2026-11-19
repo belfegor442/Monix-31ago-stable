@@ -14,11 +14,16 @@ struct ProcessSnapshotEntry {
   bool is_new = false;
 };
 
+enum class ProcessSnapshotCaptureMode : std::uint8_t {
+  IdentityOnly,
+  FullMetadata
+};
+
 class ProcessSnapshot {
 public:
   ProcessSnapshot();
 
-  bool capture();
+  bool capture(ProcessSnapshotCaptureMode mode = ProcessSnapshotCaptureMode::FullMetadata);
   bool captureSingle(ProcessId pid);
 
   std::vector<ProcessInfo> processes() const;

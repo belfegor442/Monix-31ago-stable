@@ -1,17 +1,23 @@
 #include "EventPayload.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace monix::events {
 
-void EventPayload::set(const std::string& key, PayloadValue value) {
+bool EventPayload::set(const std::string& key, PayloadValue value) {
+  if (key.size() > kMaxValueSize) return false;
+  if (const auto* text = std::get_if<std::string>(&value);
+      text && text->size() > kMaxValueSize) return false;
   for (auto& [k, v] : entries) {
     if (k == key) {
       v = std::move(value);
-      return;
+      return true;
     }
   }
+  if (entries.size() >= kMaxEntries) return false;
   entries.emplace_back(key, std::move(value));
+  return true;
 }
 
 const PayloadValue* EventPayload::get(const std::string& key) const {
@@ -32,7 +38,10 @@ std::int64_t EventPayload::getInt(const std::string& key, std::int64_t def) cons
   const auto* v = get(key);
   if (!v) return def;
   if (auto* i = std::get_if<std::int64_t>(v)) return *i;
-  if (auto* u = std::get_if<std::uint64_t>(v)) return static_cast<std::int64_t>(*u);
+  if (auto* u = std::get_if<std::uint64_t>(v)) {
+    if (*u <= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+      return static_cast<std::int64_t>(*u);
+  }
   return def;
 }
 
@@ -40,7 +49,9 @@ std::uint64_t EventPayload::getUInt(const std::string& key, std::uint64_t def) c
   const auto* v = get(key);
   if (!v) return def;
   if (auto* u = std::get_if<std::uint64_t>(v)) return *u;
-  if (auto* i = std::get_if<std::int64_t>(v)) return static_cast<std::uint64_t>(*i);
+  if (auto* i = std::get_if<std::int64_t>(v)) {
+    if (*i >= 0) return static_cast<std::uint64_t>(*i);
+  }
   return def;
 }
 
@@ -63,6 +74,9 @@ void EventPayload::clear() {
 }
 
 bool EventMetadata::set(const std::string& key, PayloadValue value) {
+  if (key.size() > kMaxValueSize) return false;
+  if (const auto* text = std::get_if<std::string>(&value);
+      text && text->size() > kMaxValueSize) return false;
   for (auto& [k, v] : entries) {
     if (k == key) {
       v = std::move(value);

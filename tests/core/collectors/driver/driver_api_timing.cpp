@@ -1,6 +1,7 @@
 #include <iostream>
 #include <chrono>
 #include <vector>
+#include <algorithm>
 #include <windows.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
@@ -10,28 +11,47 @@ int main() {
     EnumDeviceDrivers(nullptr, 0, &needed);
     auto t1 = std::chrono::steady_clock::now();
     std::cerr << "1st call: " << std::chrono::duration_cast<std::chrono::milliseconds>(t1-t0).count() << " ms, needed=" << needed << std::endl;
+    if (needed == 0) {
+        std::cerr << "EnumDeviceDrivers did not report a required buffer size." << std::endl;
+        return 1;
+    }
 
     DWORD count = needed / sizeof(LPVOID);
+    if (count == 0) {
+        std::cerr << "EnumDeviceDrivers reported an invalid buffer size." << std::endl;
+        return 1;
+    }
     std::vector<LPVOID> bases(count);
     DWORD actual = 0;
-    EnumDeviceDrivers(bases.data(), needed, &actual);
+    const DWORD bufferBytes = static_cast<DWORD>(bases.size() * sizeof(LPVOID));
+    if (!EnumDeviceDrivers(bases.data(), bufferBytes, &actual)) {
+        std::cerr << "EnumDeviceDrivers failed: " << GetLastError() << std::endl;
+        return 1;
+    }
+    const DWORD actualCount = (std::min)(count, static_cast<DWORD>(actual / sizeof(LPVOID)));
     auto t2 = std::chrono::steady_clock::now();
-    std::cerr << "2nd call: " << std::chrono::duration_cast<std::chrono::milliseconds>(t2-t1).count() << " ms, actual=" << actual << std::endl;
+    std::cerr << "2nd call: " << std::chrono::duration_cast<std::chrono::milliseconds>(t2-t1).count() << " ms, drivers=" << actualCount << std::endl;
 
-    for (DWORD i = 0; i < min(actual, 10u); i++) {
+    for (DWORD i = 0; i < (std::min)(actualCount, static_cast<DWORD>(10)); i++) {
         char bname[256]{}; char bpath[512]{};
-        GetDeviceDriverBaseNameA(bases[i], bname, sizeof(bname));
-        GetDeviceDriverFileNameA(bases[i], bpath, sizeof(bpath));
+        if (GetDeviceDriverBaseNameA(bases[i], bname, sizeof(bname)) == 0 ||
+            GetDeviceDriverFileNameA(bases[i], bpath, sizeof(bpath)) == 0) {
+            std::cerr << "Could not query driver details: " << GetLastError() << std::endl;
+            return 1;
+        }
         std::cerr << "  " << bname << " @ " << bpath << std::endl;
     }
     auto t3 = std::chrono::steady_clock::now();
     std::cerr << "First 10: " << std::chrono::duration_cast<std::chrono::milliseconds>(t3-t2).count() << " ms" << std::endl;
 
     // Time ALL
-    for (DWORD i = 0; i < actual; i++) {
+    for (DWORD i = 0; i < actualCount; i++) {
         char bname[256]{}; char bpath[512]{};
-        GetDeviceDriverBaseNameA(bases[i], bname, sizeof(bname));
-        GetDeviceDriverFileNameA(bases[i], bpath, sizeof(bpath));
+        if (GetDeviceDriverBaseNameA(bases[i], bname, sizeof(bname)) == 0 ||
+            GetDeviceDriverFileNameA(bases[i], bpath, sizeof(bpath)) == 0) {
+            std::cerr << "Could not query driver details: " << GetLastError() << std::endl;
+            return 1;
+        }
     }
     auto t4 = std::chrono::steady_clock::now();
     std::cerr << "All " << actual << ": " << std::chrono::duration_cast<std::chrono::milliseconds>(t4-t3).count() << " ms" << std::endl;

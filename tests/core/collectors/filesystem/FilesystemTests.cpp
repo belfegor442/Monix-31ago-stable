@@ -1,9 +1,9 @@
-#include "../../../core/collectors/filesystem/FilesystemTypes.hpp"
-#include "../../../core/collectors/filesystem/FilesystemDeduplicator.hpp"
-#include "../../../core/collectors/filesystem/FilesystemCoalescer.hpp"
-#include "../../../core/collectors/filesystem/FilesystemHasher.hpp"
-#include "../../../core/collectors/filesystem/FilesystemCollector.hpp"
-#include "../../../core/events/Event.hpp"
+#include "../../../../src/core/collectors/filesystem/FilesystemTypes.hpp"
+#include "../../../../src/core/collectors/filesystem/FilesystemDeduplicator.hpp"
+#include "../../../../src/core/collectors/filesystem/FilesystemCoalescer.hpp"
+#include "../../../../src/core/collectors/filesystem/FilesystemHasher.hpp"
+#include "../../../../src/core/collectors/filesystem/FilesystemCollector.hpp"
+#include "../../../../src/core/events/Event.hpp"
 
 #include <cassert>
 #include <cstdio>
@@ -182,6 +182,28 @@ static void test_dedup_after_window_passes() {
   ASSERT_FALSE(dedup.isDuplicate(fe, t));
   ASSERT_TRUE(dedup.isDuplicate(fe, t + 50));
   ASSERT_FALSE(dedup.isDuplicate(fe, t + 200));
+  for (int i = 0; i < 100; ++i) {
+    FilesystemEvent other;
+    other.kind = FilesystemEventKind::FileModified;
+    other.path = "/tmp/expiry-" + std::to_string(i);
+    ASSERT_FALSE(dedup.isDuplicate(other, t));
+  }
+  FilesystemEvent fresh;
+  fresh.kind = FilesystemEventKind::FileModified;
+  fresh.path = "/tmp/fresh";
+  ASSERT_FALSE(dedup.isDuplicate(fresh, t + 400));
+  ASSERT_EQ(dedup.size(), std::size_t(1));
+  PASS();
+}
+
+static void test_dedup_zero_window() {
+  TEST("Dedup: zero window disables storage");
+  FilesystemDeduplicator dedup(0);
+  FilesystemEvent fe;
+  fe.kind = FilesystemEventKind::FileModified;
+  fe.path = "/tmp/test.txt";
+  ASSERT_FALSE(dedup.isDuplicate(fe, nowMs()));
+  ASSERT_EQ(dedup.size(), std::size_t(0));
   PASS();
 }
 
@@ -341,6 +363,15 @@ static void test_hash_bytes_deterministic() {
   PASS();
 }
 
+static void test_hash_bytes_known_vector() {
+  TEST("Hasher: SHA-256 known vector");
+  const std::string data = "abc";
+  ASSERT_EQ(
+      FilesystemHasher::hashBytes(data.data(), data.size()),
+      std::string("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+  PASS();
+}
+
 static void test_hash_bytes_different_data() {
   TEST("Hasher: different data produces different hash");
   std::string d1 = "hello";
@@ -442,6 +473,7 @@ static void test_collector_collects_events() {
   fsCfg.watcher_mode = WatcherMode::Polling;
   fsCfg.polling_interval_ms = 100;
   fsCfg.coalesce_window_ms = 50;
+  fsCfg.scope.exclude_temp_dirs = false;
   collector.setFilesystemConfig(std::move(fsCfg));
 
   CollectorConfig cfg;
@@ -482,6 +514,7 @@ static void test_collector_delete_detection() {
   fsCfg.watcher_mode = WatcherMode::Polling;
   fsCfg.polling_interval_ms = 100;
   fsCfg.coalesce_window_ms = 0;
+  fsCfg.scope.exclude_temp_dirs = false;
   collector.setFilesystemConfig(std::move(fsCfg));
 
   CollectorConfig cfg;
@@ -517,6 +550,7 @@ static void test_collector_directory_detection() {
   TEST("FilesystemCollector: directory create/delete detected");
   auto dir = testDir();
   auto subDir = dir / "dir_test";
+  cleanupDir(subDir);
   std::error_code ec;
   std::filesystem::create_directories(subDir, ec);
 
@@ -526,6 +560,7 @@ static void test_collector_directory_detection() {
   fsCfg.watcher_mode = WatcherMode::Polling;
   fsCfg.polling_interval_ms = 100;
   fsCfg.coalesce_window_ms = 0;
+  fsCfg.scope.exclude_temp_dirs = false;
   collector.setFilesystemConfig(std::move(fsCfg));
 
   CollectorConfig cfg;
@@ -538,20 +573,26 @@ static void test_collector_directory_detection() {
     }
   });
 
-  collector.start(cfg);
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  if (!collector.start(cfg)) {
+    cleanupDir(dir);
+    FAIL("FilesystemCollector failed to start");
+    return;
+  }
 
+  std::this_thread::sleep_for(std::chrono::milliseconds(200));
   auto newDir = subDir / "new_subdir";
   std::filesystem::create_directories(newDir, ec);
-  std::this_thread::sleep_for(std::chrono::milliseconds(150));
+  const auto createDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+  while (dirEvents.load() == 0 && std::chrono::steady_clock::now() < createDeadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  const bool createObserved = dirEvents.load() > 0;
 
   std::filesystem::remove_all(newDir, ec);
-  std::this_thread::sleep_for(std::chrono::milliseconds(150));
-
   collector.stop();
-
-  ASSERT_TRUE(dirEvents.load() >= 1);
   cleanupDir(dir);
+
+  ASSERT_TRUE(createObserved);
   PASS();
 }
 
@@ -684,6 +725,7 @@ int main() {
   test_dedup_different_path_not_duplicate();
   test_dedup_different_kind_not_duplicate();
   test_dedup_after_window_passes();
+  test_dedup_zero_window();
   test_dedup_clear();
 
   printf("\n[Coalescer]\n");
@@ -701,6 +743,7 @@ int main() {
 
   printf("\n[Hasher]\n");
   test_hash_bytes_deterministic();
+  test_hash_bytes_known_vector();
   test_hash_bytes_different_data();
   test_hash_file();
   test_hash_disabled_returns_empty();
@@ -751,6 +794,7 @@ static const KTestEntry s_ktests[] = {
   {"Dedup: different path", test_dedup_different_path_not_duplicate},
   {"Dedup: different kind", test_dedup_different_kind_not_duplicate},
   {"Dedup: after window passes", test_dedup_after_window_passes},
+  {"Dedup: zero window", test_dedup_zero_window},
   {"Dedup: clear", test_dedup_clear},
   {"Coalesce: first event new", test_coalesce_first_event_new},
   {"Coalesce: same event merges", test_coalesce_same_event_merges},
@@ -762,6 +806,7 @@ static const KTestEntry s_ktests[] = {
   {"Coalesce: 1000 rapid writes", test_coalesce_storm},
   {"Coalesce: storm different files", test_coalesce_storm_different_files_separate},
   {"Hasher: bytes deterministic", test_hash_bytes_deterministic},
+  {"Hasher: SHA-256 known vector", test_hash_bytes_known_vector},
   {"Hasher: different data", test_hash_bytes_different_data},
   {"Hasher: file", test_hash_file},
   {"Hasher: disabled returns empty", test_hash_disabled_returns_empty},

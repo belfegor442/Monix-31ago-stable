@@ -18,6 +18,7 @@ const char* EventSeverityName(EventSeverity s) {
 }
 
 EventSeverity EventSeverityFromString(const char* s) {
+  if (!s) return EventSeverity::Info;
   if (std::strcmp(s, "trace") == 0)    return EventSeverity::Trace;
   if (std::strcmp(s, "debug") == 0)    return EventSeverity::Debug;
   if (std::strcmp(s, "info") == 0)     return EventSeverity::Info;

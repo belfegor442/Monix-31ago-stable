@@ -39,7 +39,7 @@ static int gFailed = 0;
 #define ASSERT_NE(a, b) do { if ((a) == (b)) { FAIL(#a " == " #b); return; } } while(0)
 #define ASSERT_LE(a, b) do { if ((a) > (b)) { FAIL(#a " > " #b); return; } } while(0)
 #define ASSERT_GE(a, b) do { if ((a) < (b)) { FAIL(#a " < " #b); return; } } while(0)
-#define ASSERT_NEAR(a, b, e) do { if (std::abs((a)-(b)) > (e)) { FAIL(#a " !~= " #b); return; } } while(0)
+#define ASSERT_NEAR(a, b, e) do { const double va = static_cast<double>(a); const double vb = static_cast<double>(b); const double ve = static_cast<double>(e); if (!std::isfinite(va) || !std::isfinite(vb) || !std::isfinite(ve) || ve < 0.0 || std::abs(va - vb) > ve) { FAIL(#a " !~= " #b); return; } } while(0)
 
 static SourceRef testSource() {
   return {"test.src", "Test", "1.0", SourceKind::Synthetic};
@@ -712,6 +712,8 @@ static void test_perf_ingestion() {
   }
 
   bus.stop();
+  const int delivered = nullConsumer->count.load();
+  ASSERT_EQ(delivered, static_cast<int>(accepted));
   PASS();
 }
 

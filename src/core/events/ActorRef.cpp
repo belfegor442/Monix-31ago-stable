@@ -20,6 +20,7 @@ const char* ActorKindName(ActorKind k) {
 }
 
 ActorKind ActorKindFromString(const char* s) {
+  if (!s) return ActorKind::Unknown;
   if (std::strcmp(s, "user") == 0)       return ActorKind::User;
   if (std::strcmp(s, "process") == 0)    return ActorKind::Process;
   if (std::strcmp(s, "system") == 0)     return ActorKind::System;

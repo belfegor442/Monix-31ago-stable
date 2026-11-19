@@ -36,7 +36,7 @@ bool ProcessCollector::start(ProcessCollectorConfig config) {
   initial_snapshot_ids_.clear();
 
   ProcessSnapshot snap;
-  if (snap.capture()) {
+  if (snap.capture(ProcessSnapshotCaptureMode::IdentityOnly)) {
     previous_snapshot_ = snap;
     for (const auto& info : snap.processes()) {
       tracked_[info.instance_id] = info;
@@ -128,7 +128,7 @@ void ProcessCollector::pollLoop() {
   bool firstPoll = true;
   while (running_) {
     ProcessSnapshot current;
-    if (current.capture()) {
+    if (current.capture(ProcessSnapshotCaptureMode::IdentityOnly)) {
       std::lock_guard<std::mutex> lock(mu_);
       ObservationOrigin origin = firstPoll
         ? ObservationOrigin::InitialSnapshot

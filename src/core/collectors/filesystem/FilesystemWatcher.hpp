@@ -67,6 +67,7 @@ private:
     std::int64_t last_modification_time = 0;
     std::uint64_t last_size = 0;
     bool exists = true;
+    bool is_directory = false;
   };
   std::vector<PollEntry> pollEntries_;
 };

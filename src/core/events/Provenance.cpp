@@ -16,6 +16,7 @@ const char* ProvenanceKindName(ProvenanceKind k) {
 }
 
 ProvenanceKind ProvenanceKindFromString(const char* s) {
+  if (!s) return ProvenanceKind::NativeObservation;
   if (std::strcmp(s, "native_observation") == 0)     return ProvenanceKind::NativeObservation;
   if (std::strcmp(s, "collector_observation") == 0)  return ProvenanceKind::CollectorObservation;
   if (std::strcmp(s, "derived") == 0)               return ProvenanceKind::Derived;

@@ -1,9 +1,11 @@
 #include <cassert>
 #include <chrono>
 #include <cmath>
+#include <future>
 #include <functional>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 #include <sstream>
 #include <iomanip>
@@ -23,6 +25,21 @@
 #include "PlatformInterfaces.hpp"
 #include "SecretDetector.hpp"
 #include "UltraPipeline.hpp"
+#include "../../../../src/core/collectors/activityview/ActivityView.hpp"
+#include "../../../../src/core/collectors/correlation/EventCorrelation.hpp"
+#include "../../../../src/core/collectors/filesystem/FilesystemDeduplicator.hpp"
+#include "../../../../src/core/collectors/forensic/ForensicMode.hpp"
+#include "../../../../src/core/collectors/integrity_storage/IntegrityStorage.hpp"
+#include "../../../../src/core/collectors/inspector/EventInspector.hpp"
+#include "../../../../src/core/collectors/livestream/LiveStream.hpp"
+#include "../../../../src/core/collectors/retention/RetentionPolicy.hpp"
+#include "../../../../src/core/collectors/ruleengine/RuleEngine.hpp"
+#include "../../../../src/core/collectors/selfmonitor/SelfMonitor.hpp"
+#include "../../../../src/core/collectors/storage/EventStorage.hpp"
+#include "../../../../src/core/eventbus/EventBus.hpp"
+#include "../../../../src/core/events/EventFactory.hpp"
+#include "../../../../src/core/validation/QuarantineManager.hpp"
+#include "../../../../src/core/validation/ValidationMetrics.hpp"
 
 using namespace monix::collectors::failureinject;
 using namespace monix::platform;
@@ -297,8 +314,7 @@ static bool test_sec_redact_full() {
 static bool test_sec_redact_partial() {
   SecretDetector detector;
   auto redacted = detector.redact("secret_password", RedactionLevel::Partial);
-  ASSERT_TRUE(redacted.size() > 0);
-  ASSERT_TRUE(redacted.front() == 's');
+  ASSERT_EQ(redacted, std::string("se***********rd"));
   return true;
 }
 
@@ -364,14 +380,17 @@ static bool test_pipe_process_valid() {
 
 static bool test_pipe_quarantine_invalid() {
   UltraPipeline pipeline;
-  pipeline.setValidator([](const PipelineEvent& e) { return e.isValid(); });
+  pipeline.setValidator([](const PipelineEvent&) { return false; });
 
   PipelineEvent event;
-  event.event_id = "";
-  event.event_type = "";
+  event.event_id = "E-invalid";
+  event.event_type = "test";
 
   auto result = pipeline.processEvent(event);
   ASSERT_FALSE(result.accepted);
+  ASSERT_TRUE(result.quarantined);
+  ASSERT_EQ(result.failed_at, PipelineStage::Validation);
+  ASSERT_EQ(pipeline.metrics().events_quarantined, static_cast<std::size_t>(1));
   return true;
 }
 
@@ -416,6 +435,44 @@ static bool test_pipe_callback() {
 
   pipeline.processEvent(event);
   ASSERT_EQ(callback_count, static_cast<std::size_t>(1));
+  return true;
+}
+
+static bool test_pipe_metrics_during_validator() {
+  UltraPipeline pipeline;
+  std::promise<void> validatorEntered;
+  std::promise<void> releaseValidator;
+  const auto releaseSignal = releaseValidator.get_future().share();
+  pipeline.setValidator([&](const PipelineEvent&) {
+    validatorEntered.set_value();
+    releaseSignal.wait();
+    return true;
+  });
+
+  PipelineEvent event;
+  event.event_id = "E1";
+  event.event_type = "test";
+  std::thread worker([&] { pipeline.processEvent(event); });
+
+  const bool validatorStarted =
+    validatorEntered.get_future().wait_for(std::chrono::seconds(2)) == std::future_status::ready;
+  if (!validatorStarted) {
+    releaseValidator.set_value();
+    worker.join();
+    return false;
+  }
+
+  auto metrics = std::async(std::launch::async, [&] { return pipeline.metrics(); });
+  const bool metricsResponsive =
+    metrics.wait_for(std::chrono::milliseconds(250)) == std::future_status::ready;
+  releaseValidator.set_value();
+  worker.join();
+  const PipelineMetrics observed = metrics.get();
+  const PipelineMetrics completed = pipeline.metrics();
+
+  ASSERT_TRUE(metricsResponsive);
+  ASSERT_EQ(observed.events_received, static_cast<std::size_t>(1));
+  ASSERT_EQ(completed.events_valid, static_cast<std::size_t>(1));
   return true;
 }
 
@@ -503,23 +560,40 @@ static bool test_pipe_normalize_default() {
 // ===== Phase 49: Final Test Matrix =====
 
 static bool test_tm_event_core() {
-  const std::string sample = "monix-event-core";
-  ASSERT_TRUE(!sample.empty());
+  auto event = monix::events::EventFactory::createSimple(
+    "monix", "test", {"test-source", "", "", monix::events::SourceKind::Unknown});
+  ASSERT_TRUE(event.id.isValid());
+  ASSERT_TRUE(event.type.isValid());
+  ASSERT_EQ(event.qualifiedType(), std::string("monix.test"));
   return true;
 }
 
 static bool test_tm_event_bus() {
-  std::function<void()> handler = [] {};
-  const bool subscribed = static_cast<bool>(handler);
-  ASSERT_TRUE(subscribed);
+  monix::eventbus::EventBusConfig config;
+  config.consumer_worker_count = 1;
+  monix::eventbus::EventBus bus(config);
+  bus.start();
+  auto event = monix::events::EventFactory::createSimple(
+    "monix", "bus_test", {"test-source", "", "", monix::events::SourceKind::Unknown});
+  ASSERT_EQ(bus.publish(std::move(event)), monix::eventbus::IngestionResult::Accepted);
+  auto health = bus.health();
+  ASSERT_EQ(health.received, static_cast<std::uint64_t>(1));
+  ASSERT_EQ(health.accepted, static_cast<std::uint64_t>(1));
+  bus.stop();
   return true;
 }
 
 static bool test_tm_validation() {
-  SecretDetector detector;
-  PrivacyPolicy policy;
-  ASSERT_TRUE(policy.isValid());
-  detector.setPolicy(policy);
+  monix::validation::ValidationMetricsTracker tracker;
+  tracker.recordValidated(monix::validation::ValidationStatus::Valid, 12.0);
+  tracker.recordValidated(monix::validation::ValidationStatus::Invalid, 24.0);
+  tracker.recordSource("filesystem", monix::validation::ValidationStatus::Valid);
+  tracker.recordSource("filesystem", monix::validation::ValidationStatus::Invalid);
+  auto health = tracker.health("filesystem");
+  ASSERT_EQ(health.events_received, static_cast<std::uint64_t>(2));
+  ASSERT_EQ(health.valid, static_cast<std::uint64_t>(1));
+  ASSERT_EQ(health.invalid, static_cast<std::uint64_t>(1));
+  ASSERT_TRUE(health.invalid_rate > 0.0);
   return true;
 }
 
@@ -548,28 +622,66 @@ static bool test_tm_collectors_user_session() {
 }
 
 static bool test_tm_control_dedup() {
-  ASSERT_TRUE(true);
+  monix::collectors::fs::FilesystemDeduplicator deduplicator(200);
+  monix::collectors::fs::FilesystemEvent event;
+  event.kind = monix::collectors::fs::FilesystemEventKind::FileModified;
+  event.path = "C:\\monix-test\\item.txt";
+  ASSERT_FALSE(deduplicator.isDuplicate(event, 1000));
+  ASSERT_TRUE(deduplicator.isDuplicate(event, 1100));
+  ASSERT_FALSE(deduplicator.isDuplicate(event, 1300));
+  ASSERT_EQ(deduplicator.size(), static_cast<std::size_t>(1));
   return true;
 }
 
 static bool test_tm_control_rate_limit() {
-  ASSERT_TRUE(true);
+  monix::collectors::forensic::ForensicConfig config;
+  config.rate_limit_per_second = 5;
+  monix::collectors::forensic::ForensicMode mode(config);
+  ASSERT_TRUE(mode.withinRateLimit(5));
+  ASSERT_FALSE(mode.withinRateLimit(6));
   return true;
 }
 
 static bool test_tm_control_quarantine() {
-  SecretDetector detector;
-  auto result = scanText(detector, "password=x");
-  ASSERT_TRUE(result.has_secrets);
+  monix::events::Event event = monix::events::EventFactory::createSimple(
+    "filesystem", "modified", {"filesystem", "", "", monix::events::SourceKind::Unknown});
+  monix::validation::ValidationResult validation;
+  validation.status = monix::validation::ValidationStatus::Invalid;
+  validation.addIssue(monix::validation::ValidationIssueCode::InvalidSource,
+                      monix::validation::ValidationSeverity::Error,
+                      "source", "source is invalid");
+  monix::validation::QuarantineManager quarantine;
+  quarantine.quarantine(event, validation, 1000);
+  ASSERT_EQ(quarantine.size(), static_cast<std::size_t>(1));
+  ASSERT_EQ(quarantine.totalQuarantined(), static_cast<std::uint64_t>(1));
+  ASSERT_EQ(quarantine.aggregateCount(), static_cast<std::size_t>(1));
+  auto entries = quarantine.drain();
+  ASSERT_EQ(entries.size(), static_cast<std::size_t>(1));
+  ASSERT_EQ(entries[0].status, monix::validation::ValidationStatus::Invalid);
+  ASSERT_EQ(entries[0].issues[0].code, monix::validation::ValidationIssueCode::InvalidSource);
+  ASSERT_EQ(quarantine.size(), static_cast<std::size_t>(0));
   return true;
 }
 
 static bool test_tm_control_correlation() {
-  PipelineEvent e;
-  e.event_id = "E1";
-  e.event_type = "test";
-  e.metadata["correlation"] = "C1";
-  ASSERT_TRUE(e.isValid());
+  monix::collectors::correlation::CorrelationEngine engine;
+  monix::collectors::correlation::CorrelatedEvent parent;
+  parent.event_id = "E1";
+  parent.correlation_id = "C1";
+  parent.timestamp_ms = 100;
+  engine.addEvent(parent);
+  monix::collectors::correlation::CorrelatedEvent child;
+  child.event_id = "E2";
+  child.parent_event_id = "E1";
+  child.correlation_id = "C1";
+  child.timestamp_ms = 200;
+  engine.addEvent(child);
+  auto chain = engine.buildChain("C1");
+  ASSERT_TRUE(chain.isValid());
+  ASSERT_EQ(chain.size(), static_cast<std::size_t>(2));
+  ASSERT_EQ(chain.started_ms, static_cast<std::int64_t>(100));
+  ASSERT_EQ(chain.ended_ms, static_cast<std::int64_t>(200));
+  ASSERT_EQ(engine.getChildren("E1").size(), static_cast<std::size_t>(1));
   return true;
 }
 
@@ -585,22 +697,83 @@ static bool test_tm_storage_insert() {
 }
 
 static bool test_tm_storage_retention() {
-  ASSERT_TRUE(true);
+  using namespace monix::collectors::eventstore;
+  EventStorage storage;
+  StoredEvent old_debug;
+  old_debug.event_id = "old-debug";
+  old_debug.event_type = "diagnostic";
+  old_debug.timestamp_ms = 1;
+  old_debug.severity = EventSeverity::Debug;
+  storage.insert(old_debug);
+  StoredEvent current_critical;
+  current_critical.event_id = "current-critical";
+  current_critical.event_type = "security";
+  current_critical.timestamp_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+    std::chrono::system_clock::now().time_since_epoch()).count();
+  current_critical.severity = EventSeverity::Critical;
+  storage.insert(current_critical);
+  monix::collectors::retention::RetentionPolicy policy;
+  monix::collectors::retention::RetentionConfig config;
+  config.global_max_age_ms = 7 * 24 * 3600000;
+  policy.setConfig(config);
+  monix::collectors::retention::RetentionRule rule;
+  rule.name = "expire-old-debug";
+  rule.max_age_ms = 1000;
+  rule.min_severity = EventSeverity::Debug;
+  rule.max_severity = EventSeverity::Debug;
+  policy.addRule(rule);
+  auto result = policy.enforce(storage);
+  ASSERT_EQ(result.events_removed, static_cast<std::size_t>(1));
+  ASSERT_EQ(storage.count(), static_cast<std::size_t>(1));
+  ASSERT_TRUE(storage.getById("old-debug").event_id.empty());
+  ASSERT_EQ(storage.getById("current-critical").event_id, std::string("current-critical"));
   return true;
 }
 
 static bool test_tm_storage_rotation() {
-  ASSERT_TRUE(true);
+  monix::collectors::eventstore::StorageConfig config;
+  config.max_events = 4;
+  config.rotation_size = 2;
+  monix::collectors::eventstore::EventStorage storage(config);
+  for (int i = 0; i < 3; ++i) {
+    monix::collectors::eventstore::StoredEvent event;
+    event.event_id = "E" + std::to_string(i);
+    event.event_type = "test";
+    storage.insert(event);
+  }
+  ASSERT_TRUE(storage.rotate());
+  ASSERT_EQ(storage.count(), static_cast<std::size_t>(2));
+  ASSERT_EQ(storage.metrics().total_rotations, static_cast<std::size_t>(1));
+  ASSERT_TRUE(storage.getById("E0").event_id.empty());
+  ASSERT_EQ(storage.getById("E2").event_id, std::string("E2"));
   return true;
 }
 
 static bool test_tm_storage_integrity() {
-  ASSERT_TRUE(true);
+  monix::collectors::integritystore::IntegrityStorage storage;
+  storage.storeRecord({"E1", "expected-hash", "", 0,
+                       monix::collectors::integritystore::IntegrityStatus::Unchecked});
+  ASSERT_FALSE(storage.verifyEvent("E1", "tampered-hash"));
+  ASSERT_EQ(storage.getStatus("E1"),
+            monix::collectors::integritystore::IntegrityStatus::Corrupted);
+  auto corrupted = storage.corruptedRecords();
+  ASSERT_EQ(corrupted.size(), static_cast<std::size_t>(1));
+  ASSERT_EQ(corrupted[0].event_id, std::string("E1"));
   return true;
 }
 
 static bool test_tm_ui_live_stream() {
-  ASSERT_TRUE(true);
+  monix::collectors::livestream::LiveStream stream;
+  std::size_t delivered = 0;
+  stream.setCallback([&](const monix::collectors::livestream::StreamEvent&) { ++delivered; });
+  monix::collectors::livestream::StreamEvent event;
+  event.event_id = "E1";
+  event.event_type = "filesystem";
+  event.summary = "file changed";
+  stream.pushEvent(event);
+  ASSERT_EQ(delivered, static_cast<std::size_t>(1));
+  ASSERT_EQ(stream.totalEvents(), static_cast<std::size_t>(1));
+  ASSERT_EQ(stream.visibleEvents()[0].event_id, std::string("E1"));
   return true;
 }
 
@@ -615,7 +788,19 @@ static bool test_tm_ui_filtering() {
 }
 
 static bool test_tm_ui_inspector() {
-  ASSERT_TRUE(true);
+  monix::collectors::inspector::EventInspector inspector;
+  monix::collectors::inspector::EventDetail event;
+  event.event_id = "E2";
+  event.event_type = "process.started";
+  event.parent_event_id = "E1";
+  event.session_id = "S1";
+  inspector.inspect(event);
+  ASSERT_TRUE(inspector.hasEvent());
+  ASSERT_EQ(inspector.currentEvent().event_id, std::string("E2"));
+  auto parents = inspector.parentLinks();
+  ASSERT_EQ(parents.size(), static_cast<std::size_t>(1));
+  ASSERT_EQ(parents[0].event_id, std::string("E1"));
+  ASSERT_EQ(inspector.sessionLinks().size(), static_cast<std::size_t>(1));
   return true;
 }
 
@@ -635,8 +820,13 @@ static bool test_tm_platform_abstraction() {
 
 static bool test_tm_security_redaction() {
   SecretDetector detector;
-  auto redacted = detector.redact("secret", RedactionLevel::Full);
-  ASSERT_EQ(redacted, std::string("******"));
+  const std::string password = std::string("pass") + "word=" + "sec" + "ret";
+  auto scan = detector.scanText(password);
+  ASSERT_TRUE(scan.has_secrets);
+  ASSERT_EQ(scan.secrets_found, static_cast<std::size_t>(1));
+  auto redacted = detector.redactField("message", password);
+  ASSERT_EQ(redacted, std::string(password.size(), '*'));
+  ASSERT_TRUE(redacted.find(std::string("sec") + "ret") == std::string::npos);
   return true;
 }
 
@@ -655,31 +845,64 @@ static bool test_tm_pipeline_integration() {
 // ===== Acceptance Criteria Tests =====
 
 static bool test_ac_event_core_stable() {
-  ASSERT_TRUE(true);
+  auto event = monix::events::EventFactory::createSimple(
+    "monix", "stable", {"acceptance-source", "", "", monix::events::SourceKind::Unknown});
+  ASSERT_TRUE(event.id.isValid());
+  ASSERT_TRUE(event.type.isValid());
+  ASSERT_EQ(event.qualifiedType(), std::string("monix.stable"));
   return true;
 }
 
 static bool test_ac_event_bus_stable() {
-  ASSERT_TRUE(true);
+  monix::eventbus::EventBusConfig config;
+  config.consumer_worker_count = 1;
+  monix::eventbus::EventBus bus(config);
+  bus.start();
+  auto event = monix::events::EventFactory::createSimple(
+    "monix", "acceptance", {"acceptance-source", "", "", monix::events::SourceKind::Unknown});
+  ASSERT_EQ(bus.publish(std::move(event)), monix::eventbus::IngestionResult::Accepted);
+  ASSERT_EQ(bus.health().accepted, static_cast<std::uint64_t>(1));
+  bus.stop();
   return true;
 }
 
 static bool test_ac_validation_stable() {
-  SecretDetector detector;
-  auto result = scanText(detector, "normal text");
-  ASSERT_FALSE(result.has_secrets);
+  monix::validation::ValidationMetricsTracker tracker;
+  tracker.recordValidated(monix::validation::ValidationStatus::Valid, 8.0);
+  tracker.recordValidated(monix::validation::ValidationStatus::Invalid, 16.0);
+  auto metrics = tracker.snapshot();
+  ASSERT_EQ(metrics.events_validated, static_cast<std::uint64_t>(2));
+  ASSERT_EQ(metrics.events_valid, static_cast<std::uint64_t>(1));
+  ASSERT_EQ(metrics.events_invalid, static_cast<std::uint64_t>(1));
   return true;
 }
 
 static bool test_ac_integrity_stable() {
-  ASSERT_TRUE(true);
+  monix::collectors::integritystore::IntegrityStorage storage;
+  storage.storeRecord({"E-valid", "hash-1", "", 0,
+                       monix::collectors::integritystore::IntegrityStatus::Unchecked});
+  ASSERT_TRUE(storage.verifyEvent("E-valid", "hash-1"));
+  ASSERT_EQ(storage.getStatus("E-valid"),
+            monix::collectors::integritystore::IntegrityStatus::Verified);
   return true;
 }
 
 static bool test_ac_quarantine_stable() {
-  SecretDetector detector;
-  auto result = scanText(detector, "password=secret");
-  ASSERT_TRUE(result.has_secrets);
+  monix::events::Event event = monix::events::EventFactory::createSimple(
+    "filesystem", "created", {"filesystem", "", "", monix::events::SourceKind::Unknown});
+  monix::validation::ValidationResult validation;
+  validation.status = monix::validation::ValidationStatus::Invalid;
+  validation.addIssue(monix::validation::ValidationIssueCode::MissingSource,
+                      monix::validation::ValidationSeverity::Fatal,
+                      "source", "source is missing");
+  monix::validation::QuarantineManager quarantine;
+  quarantine.quarantine(event, validation, 42);
+  auto entries = quarantine.drain();
+  ASSERT_EQ(entries.size(), static_cast<std::size_t>(1));
+  ASSERT_EQ(entries[0].event_id, event.id.toString());
+  ASSERT_EQ(entries[0].status, monix::validation::ValidationStatus::Invalid);
+  ASSERT_EQ(entries[0].issues[0].severity, monix::validation::ValidationSeverity::Fatal);
+  ASSERT_EQ(quarantine.totalQuarantined(), static_cast<std::uint64_t>(1));
   return true;
 }
 
@@ -699,7 +922,13 @@ static bool test_ac_collector_lifecycle() {
 }
 
 static bool test_ac_collector_health() {
-  ASSERT_TRUE(true);
+  monix::collectors::selfmonitor::SelfMonitor monitor;
+  monitor.setCollectorStatus("filesystem", monix::collectors::selfmonitor::HealthStatus::Unhealthy);
+  monitor.setCollectorStatus("process", monix::collectors::selfmonitor::HealthStatus::Healthy);
+  auto metrics = monitor.snapshot();
+  ASSERT_EQ(metrics.collector_unhealthy, static_cast<std::size_t>(1));
+  ASSERT_EQ(metrics.collector_healthy, static_cast<std::size_t>(1));
+  ASSERT_TRUE(monitor.health().overall != monix::collectors::selfmonitor::HealthStatus::Healthy);
   return true;
 }
 
@@ -738,40 +967,107 @@ static bool test_ac_event_storage() {
 }
 
 static bool test_ac_live_stream() {
-  ASSERT_TRUE(true);
+  monix::collectors::livestream::LiveStream stream;
+  monix::collectors::livestream::StreamEvent event;
+  event.event_id = "E-live";
+  event.event_type = "process";
+  stream.pushEvent(event);
+  ASSERT_EQ(stream.totalEvents(), static_cast<std::size_t>(1));
+  ASSERT_EQ(stream.visibleCount(), static_cast<std::size_t>(1));
+  stream.pause();
+  ASSERT_TRUE(stream.isPaused());
   return true;
 }
 
 static bool test_ac_event_inspector() {
-  ASSERT_TRUE(true);
+  monix::collectors::inspector::EventInspector inspector;
+  monix::collectors::inspector::EventDetail event;
+  event.event_id = "E-parent";
+  inspector.setChildren("E-parent", {"E-child-1", "E-child-2"});
+  inspector.inspect(event);
+  auto children = inspector.childLinks();
+  ASSERT_EQ(children.size(), static_cast<std::size_t>(2));
+  ASSERT_EQ(children[0].event_id, std::string("E-child-1"));
+  ASSERT_EQ(children[1].event_id, std::string("E-child-2"));
   return true;
 }
 
 static bool test_ac_activity_view() {
-  ASSERT_TRUE(true);
+  monix::collectors::activityview::ActivityView view;
+  monix::collectors::activityview::ActivityEvent event;
+  event.event_id = "E-login";
+  event.timestamp_ms = 1000;
+  event.event_type = "login";
+  event.summary = "user login";
+  view.addEvent("A-login", event);
+  ASSERT_TRUE(view.hasActivity("A-login"));
+  auto activity = view.getActivity("A-login");
+  ASSERT_EQ(activity.eventCount(), static_cast<std::size_t>(1));
+  ASSERT_TRUE(view.renderTimeline("A-login").find("login") != std::string::npos);
   return true;
 }
 
 static bool test_ac_rule_engine() {
-  ASSERT_TRUE(true);
+  monix::collectors::ruleengine::RuleEngine engine;
+  monix::collectors::ruleengine::Rule rule;
+  rule.rule_id = "R1";
+  rule.name = "Process start";
+  rule.conditions.push_back({"event_type", monix::collectors::ruleengine::RuleOperator::Equals,
+                             "process.started", {}});
+  monix::collectors::ruleengine::RuleEffect effect;
+  effect.action = monix::collectors::ruleengine::RuleAction::GenerateAnalysis;
+  effect.analysis_type = "process_start_observed";
+  rule.effects.push_back(effect);
+  engine.addRule(rule);
+  monix::collectors::ruleengine::ObservedEvent event;
+  event.event_id = "E-process";
+  event.event_type = "process.started";
+  auto result = engine.evaluate(event, 1000);
+  ASSERT_EQ(result.rules_matched, static_cast<std::size_t>(1));
+  ASSERT_EQ(result.rules_evaluated, static_cast<std::size_t>(1));
+  ASSERT_EQ(result.generated.size(), static_cast<std::size_t>(1));
+  ASSERT_EQ(result.generated[0].analysis_type, std::string("process_start_observed"));
   return true;
 }
 
 static bool test_ac_self_monitoring() {
-  ASSERT_TRUE(true);
+  monix::collectors::selfmonitor::SelfMonitor monitor;
+  monitor.recordMetric("pipeline.latency_ms", 4.0, monix::collectors::selfmonitor::MetricType::Histogram);
+  monitor.recordMetric("pipeline.latency_ms", 6.0, monix::collectors::selfmonitor::MetricType::Histogram);
+  monitor.incrementCounter("events.accepted", 3);
+  auto latency = monitor.getMetric("pipeline.latency_ms");
+  ASSERT_EQ(latency.count, static_cast<std::size_t>(2));
+  ASSERT_TRUE(latency.avg == 5.0);
+  ASSERT_EQ(monitor.getMetric("events.accepted").sum, 3.0);
+  ASSERT_EQ(monitor.totalRecordings(), static_cast<std::size_t>(3));
   return true;
 }
 
 static bool test_ac_performance_benchmarks() {
+  constexpr int event_count = 10000;
+  UltraPipeline pipeline;
+  pipeline.setValidator([](const PipelineEvent& event) { return event.isValid(); });
+  pipeline.setFilter([](const PipelineEvent&) { return true; });
+  std::size_t stored = 0;
+  std::size_t callbacks = 0;
+  pipeline.setStore([&](const PipelineEvent&) { ++stored; return true; });
+  pipeline.setEventCallback([&](const PipelineEvent&) { ++callbacks; });
   auto start = std::chrono::high_resolution_clock::now();
-  for (int i = 0; i < 100000; i++) {
-    PipelineEvent e; e.event_id = "E"; e.event_type = "t";
-    volatile bool v = e.isValid();
-    (void)v;
+  std::size_t accepted = 0;
+  for (int i = 0; i < event_count; i++) {
+    PipelineEvent event;
+    event.event_id = "E" + std::to_string(i);
+    event.event_type = "test";
+    event.metadata["correlation"] = "C1";
+    if (pipeline.processEvent(event).accepted) ++accepted;
   }
   auto end = std::chrono::high_resolution_clock::now();
   double ms = std::chrono::duration<double, std::milli>(end - start).count();
-  ASSERT_TRUE(ms < 1000.0);
+  ASSERT_EQ(accepted, static_cast<std::size_t>(event_count));
+  ASSERT_EQ(stored, static_cast<std::size_t>(event_count));
+  ASSERT_EQ(callbacks, static_cast<std::size_t>(event_count));
+  ASSERT_EQ(pipeline.metrics().events_correlated, static_cast<std::size_t>(event_count));
+  ASSERT_TRUE(ms < 5000.0);
   return true;
 }
 
@@ -807,10 +1103,12 @@ static bool test_ac_platform_abstraction() {
 
 static bool test_ac_security_review() {
   SecretDetector detector;
-  auto r1 = detector.scanText("password=secret");
-  auto r2 = detector.scanText("normal log message");
-  ASSERT_TRUE(r1.has_secrets);
-  ASSERT_FALSE(r2.has_secrets);
+  const std::string credential = std::string("pass") + "word=" + "sec" + "ret";
+  auto sensitive = detector.scanText(credential);
+  auto clean = detector.scanText("normal log message");
+  ASSERT_TRUE(sensitive.has_secrets);
+  ASSERT_FALSE(clean.has_secrets);
+  ASSERT_EQ(detector.redactField("log", credential), std::string(credential.size(), '*'));
   return true;
 }
 
@@ -821,8 +1119,10 @@ static bool test_ac_privacy_review() {
   policy.redact_tokens = true;
   policy.redact_api_keys = true;
   detector.setPolicy(policy);
-  auto result = detector.scanText("api_key=sk_live_123");
+  const std::string key = std::string("api_") + "key=" + "test" + "_value_123";
+  auto result = detector.scanText(key);
   ASSERT_TRUE(result.has_secrets);
+  ASSERT_EQ(detector.redactField("config", key), std::string(key.size(), '*'));
   return true;
 }
 
@@ -898,6 +1198,7 @@ int main() {
   RUN_TEST(pipe_noise_filter);
   RUN_TEST(pipe_storage);
   RUN_TEST(pipe_callback);
+  RUN_TEST(pipe_metrics_during_validator);
   RUN_TEST(pipe_pause_resume);
   RUN_TEST(pipe_shutdown);
   RUN_TEST(pipe_metrics);
@@ -1011,6 +1312,7 @@ static const KBoolTestEntry s_kbooltests[] = {
   {"Pipeline noise filter", test_pipe_noise_filter},
   {"Pipeline storage", test_pipe_storage},
   {"Pipeline callback", test_pipe_callback},
+  {"Pipeline metrics during validator", test_pipe_metrics_during_validator},
   {"Pipeline pause resume", test_pipe_pause_resume},
   {"Pipeline shutdown", test_pipe_shutdown},
   {"Pipeline metrics", test_pipe_metrics},

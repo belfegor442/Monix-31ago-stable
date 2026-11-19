@@ -20,14 +20,17 @@ static std::string wideToUtf8(const wchar_t* wstr) {
   if (!wstr || wstr[0] == L'\0') return "";
   int size = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, nullptr, 0, nullptr, nullptr);
   if (size <= 0) return "";
-  std::string result(static_cast<std::size_t>(size) - 1, '\0');
-  WideCharToMultiByte(CP_UTF8, 0, wstr, -1, result.data(), size, nullptr, nullptr);
+  std::string result(static_cast<std::size_t>(size), '\0');
+  const int written = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, result.data(), size, nullptr, nullptr);
+  if (written <= 0) return {};
+  result.resize(static_cast<std::size_t>(written - 1));
   return result;
 }
 
 ProcessSnapshot::ProcessSnapshot() = default;
 
-bool ProcessSnapshot::capture() {
+bool ProcessSnapshot::capture(ProcessSnapshotCaptureMode mode) {
+  const bool fullMetadata = mode == ProcessSnapshotCaptureMode::FullMetadata;
   entries_.clear();
   pid_to_id_.clear();
   capture_time_ms_ = nowMs();
@@ -50,14 +53,17 @@ bool ProcessSnapshot::capture() {
     info.image_name = extractBaseName(
       wideToUtf8(pe.szExeFile));
 
-    HANDLE hProc = OpenProcess(
-      PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ,
-      FALSE, info.pid);
+    const DWORD access = fullMetadata
+      ? PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ
+      : PROCESS_QUERY_LIMITED_INFORMATION;
+    HANDLE hProc = OpenProcess(access, FALSE, info.pid);
 
     if (hProc) {
-      DWORD exitCode = 0;
-      if (GetExitCodeProcess(hProc, &exitCode)) {
-        info.exit_code = exitCode;
+      if (fullMetadata) {
+        DWORD exitCode = 0;
+        if (GetExitCodeProcess(hProc, &exitCode)) {
+          info.exit_code = exitCode;
+        }
       }
 
       FILETIME creation_time{}, exit_time{}, kernel_time{}, user_time{};
@@ -69,32 +75,35 @@ bool ProcessSnapshot::capture() {
           return static_cast<std::int64_t>(li.QuadPart / 10000);
         };
         info.creation_time_ms = toMs(creation_time);
-        info.exit_time_ms = toMs(exit_time);
-        info.kernel_time_100ns = (static_cast<std::uint64_t>(kernel_time.dwHighDateTime) << 32) |
-                                 static_cast<std::uint64_t>(kernel_time.dwLowDateTime);
-        info.user_time_100ns = (static_cast<std::uint64_t>(user_time.dwHighDateTime) << 32) |
-                               static_cast<std::uint64_t>(user_time.dwLowDateTime);
+        if (fullMetadata) {
+          info.exit_time_ms = toMs(exit_time);
+          info.kernel_time_100ns = (static_cast<std::uint64_t>(kernel_time.dwHighDateTime) << 32) |
+                                   static_cast<std::uint64_t>(kernel_time.dwLowDateTime);
+          info.user_time_100ns = (static_cast<std::uint64_t>(user_time.dwHighDateTime) << 32) |
+                                 static_cast<std::uint64_t>(user_time.dwLowDateTime);
+        }
       }
 
-      PROCESS_MEMORY_COUNTERS pmc{};
-      if (GetProcessMemoryInfo(hProc, &pmc, sizeof(pmc))) {
-        info.peak_working_set_size = pmc.PeakWorkingSetSize;
-        info.working_set_size = pmc.WorkingSetSize;
-      }
+      if (fullMetadata) {
+        PROCESS_MEMORY_COUNTERS pmc{};
+        if (GetProcessMemoryInfo(hProc, &pmc, sizeof(pmc))) {
+          info.peak_working_set_size = pmc.PeakWorkingSetSize;
+          info.working_set_size = pmc.WorkingSetSize;
+        }
 
-      wchar_t path_buf[MAX_PATH]{};
-      DWORD path_len = MAX_PATH;
-      if (QueryFullProcessImageNameW(hProc, 0, path_buf, &path_len)) {
-        info.full_path = wideToUtf8(path_buf);
-      }
+        wchar_t path_buf[MAX_PATH]{};
+        DWORD path_len = MAX_PATH;
+        if (QueryFullProcessImageNameW(hProc, 0, path_buf, &path_len)) {
+          info.full_path = wideToUtf8(path_buf);
+        }
 
-      DWORD session_id = 0;
-      if (ProcessIdToSessionId(info.pid, &session_id)) {
-        info.session_id = session_id;
-      }
+        DWORD session_id = 0;
+        if (ProcessIdToSessionId(info.pid, &session_id)) {
+          info.session_id = session_id;
+        }
 
-      HANDLE hToken = nullptr;
-      if (OpenProcessToken(hProc, TOKEN_QUERY, &hToken)) {
+        HANDLE hToken = nullptr;
+        if (OpenProcessToken(hProc, TOKEN_QUERY, &hToken)) {
         DWORD len = 0;
         GetTokenInformation(hToken, TokenIntegrityLevel, nullptr, 0, &len);
         if (len > 0) {
@@ -138,10 +147,11 @@ bool ProcessSnapshot::capture() {
             }
           }
         }
-        CloseHandle(hToken);
-      }
+          CloseHandle(hToken);
+        }
 
-      info.architecture = detectArch();
+        info.architecture = detectArch();
+      }
       CloseHandle(hProc);
     }
 

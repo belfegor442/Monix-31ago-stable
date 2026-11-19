@@ -23,6 +23,7 @@ const char* EntityKindName(EntityKind k) {
 }
 
 EntityKind EntityKindFromString(const char* s) {
+  if (!s) return EntityKind::Unknown;
   if (std::strcmp(s, "user") == 0)            return EntityKind::User;
   if (std::strcmp(s, "process") == 0)         return EntityKind::Process;
   if (std::strcmp(s, "file") == 0)            return EntityKind::File;

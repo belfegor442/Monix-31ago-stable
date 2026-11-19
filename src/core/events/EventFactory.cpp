@@ -1,7 +1,20 @@
 #include "EventFactory.hpp"
 #include "EventBuilder.hpp"
 
+#include <stdexcept>
+#include <string>
+
 namespace monix::events {
+namespace {
+
+Event takeBuiltEvent(std::variant<Event, EventErrorDetail>&& result) {
+  if (auto* event = std::get_if<Event>(&result)) return std::move(*event);
+  const auto& error = std::get<EventErrorDetail>(result);
+  throw std::runtime_error(std::string("EventFactory: ") +
+                           (error.message.empty() ? EventErrorDescription(error.code) : error.message));
+}
+
+} // namespace
 
 Event EventFactory::createSimple(
     const std::string& ns, const std::string& name,
@@ -20,7 +33,7 @@ Event EventFactory::createSimple(
       ProvenanceKind::NativeObservation
     })
     .build();
-  return std::get<Event>(std::move(result));
+  return takeBuiltEvent(std::move(result));
 }
 
 Event EventFactory::createWithPayload(
@@ -42,7 +55,7 @@ Event EventFactory::createWithPayload(
       ProvenanceKind::NativeObservation
     })
     .build();
-  return std::get<Event>(std::move(result));
+  return takeBuiltEvent(std::move(result));
 }
 
 Event EventFactory::createFull(
@@ -64,7 +77,7 @@ Event EventFactory::createFull(
   if (entity) builder.entity(std::move(*entity));
   if (action) builder.action(std::move(*action));
   auto result = builder.build();
-  return std::get<Event>(std::move(result));
+  return takeBuiltEvent(std::move(result));
 }
 
 Event EventFactory::createDerived(
@@ -87,7 +100,7 @@ Event EventFactory::createDerived(
     .correlation(std::move(corr))
     .flags(EventFlags::Derived)
     .build();
-  return std::get<Event>(std::move(result));
+  return takeBuiltEvent(std::move(result));
 }
 
 }  // namespace monix::events

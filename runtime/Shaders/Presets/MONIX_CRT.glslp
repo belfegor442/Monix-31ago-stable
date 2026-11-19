@@ -54,7 +54,7 @@ phosphor_triad_size = 3.0
 # Glow: Subtle bloom, moderate radius
 glow_strength = 0.10
 glow_radius = 4.0
-glow_brightpass = 0.6
+glow_brightpass = 0.35
 
 # Curvature: Gentle barrel distortion
 curvature_strength = 0.06

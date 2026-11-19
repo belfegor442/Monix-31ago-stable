@@ -1,12 +1,13 @@
 /*
-    MONIX CRT Curvature Shader
-    Based on CRT-Geom's barrel distortion model
-    License: GPL-2.0 (based on crt-geom by cgwg, Themaister, DOLLS)
+    MONIX CRT Scanlines Shader
+    Based on CRT-Royale's Gaussian beam scanline model
+    License: GPL-2.0 (based on crt-royale by TroggleMonkey)
     Reference: https://github.com/libretro/slang-shaders
 */
 
-#pragma parameter curvature_strength "Curvature" 0.06 0.0 0.5 0.01
-#pragma parameter curvature_radius "Curvature Radius" 12.0 2.0 30.0 1.0
+#pragma parameter scanline_sigma "Scanline Sharpness" 0.3 0.05 1.0 0.05
+#pragma parameter scanline_strength "Scanline Strength" 0.3 0.0 1.0 0.02
+#pragma parameter scanline_spacing "Scanline Spacing" 3.0 2.0 6.0 1.0
 
 #if defined(VERTEX)
 
@@ -34,7 +35,6 @@ COMPAT_ATTRIBUTE vec4 VertexCoord;
 COMPAT_ATTRIBUTE vec4 COLOR;
 COMPAT_ATTRIBUTE vec4 TexCoord;
 COMPAT_VARYING vec4 TEX0;
-COMPAT_VARYING vec2 vScreenCoord;
 
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
@@ -43,19 +43,22 @@ uniform COMPAT_PRECISION vec2 OutputSize;
 uniform COMPAT_PRECISION vec2 TextureSize;
 uniform COMPAT_PRECISION vec2 InputSize;
 
+#define vTexCoord TEX0.xy
+
 #ifdef PARAMETER_UNIFORM
-uniform COMPAT_PRECISION float curvature_strength;
-uniform COMPAT_PRECISION float curvature_radius;
+uniform COMPAT_PRECISION float scanline_sigma;
+uniform COMPAT_PRECISION float scanline_strength;
+uniform COMPAT_PRECISION float scanline_spacing;
 #else
-#define curvature_strength 0.06
-#define curvature_radius 12.0
+#define scanline_sigma 0.3
+#define scanline_strength 0.3
+#define scanline_spacing 3.0
 #endif
 
 void main()
 {
     gl_Position = MVPMatrix * VertexCoord;
     TEX0.xy = TexCoord.xy;
-    vScreenCoord = TexCoord.xy * 2.0 - 1.0;
 }
 
 #elif defined(FRAGMENT)
@@ -85,7 +88,7 @@ out COMPAT_PRECISION vec4 FragColor;
 #endif
 
 COMPAT_VARYING vec4 TEX0;
-COMPAT_VARYING vec2 vScreenCoord;
+#define vTexCoord TEX0.xy
 
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -97,40 +100,29 @@ uniform sampler2D Texture;
 #define SourceSize vec4(TextureSize, 1.0 / TextureSize)
 
 #ifdef PARAMETER_UNIFORM
-uniform COMPAT_PRECISION float curvature_strength;
-uniform COMPAT_PRECISION float curvature_radius;
+uniform COMPAT_PRECISION float scanline_sigma;
+uniform COMPAT_PRECISION float scanline_strength;
+uniform COMPAT_PRECISION float scanline_spacing;
 #else
-#define curvature_strength 0.06
-#define curvature_radius 12.0
+#define scanline_sigma 0.3
+#define scanline_strength 0.3
+#define scanline_spacing 3.0
 #endif
-
-vec2 crtCurvature(vec2 coord, float strength) {
-    vec2 cc = coord;
-    float delta = 1.0 - strength;
-    cc.x = cc.x * (1.0 + delta) / (1.0 + strength * (cc.x * cc.x));
-    cc.y = cc.y * (1.0 + delta) / (1.0 + strength * (cc.y * cc.y));
-    return cc * 0.5 + 0.5;
-}
-
-float borderMask(vec2 coord) {
-    vec2 border = smoothstep(0.0, 0.02, coord) * (1.0 - smoothstep(0.98, 1.0, coord));
-    return border.x * border.y;
-}
 
 void main()
 {
-    vec2 curvedCoord = crtCurvature(vScreenCoord, curvature_strength);
+    vec4 color = COMPAT_TEXTURE(Texture, vTexCoord);
 
-    if (curvedCoord.x < 0.0 || curvedCoord.x > 1.0 ||
-        curvedCoord.y < 0.0 || curvedCoord.y > 1.0) {
-        FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-        return;
-    }
+    float sigma = mix(0.12, 0.7, 1.0 - scanline_sigma);
 
-    vec4 color = COMPAT_TEXTURE(Texture, curvedCoord);
+    // A CRT's horizontal scanlines repeat every few phosphor rows.
+    float vy = vTexCoord.y * OutputSize.y / max(scanline_spacing, 1.0);
+    float vy_center = floor(vy) + 0.5;
+    float vy_dist = abs(vy - vy_center);
+    float v_beam = exp(-(vy_dist * vy_dist) / (2.0 * sigma * sigma));
+    float scanline = mix(1.0, v_beam, scanline_strength);
 
-    float mask = borderMask(curvedCoord);
-    color.rgb *= mix(0.7, 1.0, mask);
+    color.rgb *= scanline;
 
     FragColor = color;
 }

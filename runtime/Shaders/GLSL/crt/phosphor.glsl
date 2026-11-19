@@ -88,6 +88,7 @@ out COMPAT_PRECISION vec4 FragColor;
 #endif
 
 COMPAT_VARYING vec4 TEX0;
+#define vTexCoord TEX0.xy
 
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -108,74 +109,22 @@ uniform COMPAT_PRECISION float phosphor_triad_size;
 #define phosphor_triad_size 3.0
 #endif
 
-// Aperture grille: symmetric RGB grid (both H and V)
-vec3 apertureGrille(vec2 coord, float triadWidth) {
-    float px = mod(coord.x * triadWidth, 3.0);
-    float py = mod(coord.y * triadWidth, 3.0);
-
-    vec3 maskX = vec3(0.0);
-    if (px < 1.0) maskX.r = 1.0;
-    else if (px < 2.0) maskX.g = 1.0;
-    else maskX.b = 1.0;
-
-    vec3 maskY = vec3(0.0);
-    if (py < 1.0) maskY.r = 1.0;
-    else if (py < 2.0) maskY.g = 1.0;
-    else maskY.b = 1.0;
-
-    // Symmetric intersection: both H and V must match for a channel to be bright
-    return maskX * maskY;
+float apertureGrille(vec2 coord, float triadWidth) {
+    float phase = mod(coord.x * triadWidth, 3.0);
+    return phase < 1.0 ? 0.82 : phase < 2.0 ? 1.0 : 0.88;
 }
 
-// Slot mask: symmetric offset grid
-vec3 slotMask(vec2 coord, float triadWidth) {
-    float px = mod(coord.x * triadWidth, 3.0);
-    float py = mod(coord.y * triadWidth, 3.0);
-
-    // Offset every other row and column for slot pattern
-    float offsetX = mod(floor(coord.y * triadWidth), 2.0) * 1.5;
-    float offsetY = mod(floor(coord.x * triadWidth), 2.0) * 1.5;
-
-    float posX = mod(px + offsetX, 3.0);
-    float posY = mod(py + offsetY, 3.0);
-
-    vec3 maskX = vec3(0.0);
-    if (posX < 1.0) maskX.r = 1.0;
-    else if (posX < 2.0) maskX.g = 1.0;
-    else maskX.b = 1.0;
-
-    vec3 maskY = vec3(0.0);
-    if (posY < 1.0) maskY.r = 1.0;
-    else if (posY < 2.0) maskY.g = 1.0;
-    else maskY.b = 1.0;
-
-    return maskX * maskY;
+float slotMask(vec2 coord, float triadWidth) {
+    float row = floor(coord.y * OutputSize.y / 2.0);
+    float phase = mod(coord.x * triadWidth + mod(row, 2.0) * 1.5, 3.0);
+    return phase < 1.0 ? 0.84 : phase < 2.0 ? 1.0 : 0.88;
 }
 
-// Shadow mask: symmetric triad dot pattern
-vec3 shadowMask(vec2 coord, float triadWidth) {
-    float px = mod(coord.x * triadWidth, 3.0);
-    float py = mod(coord.y * triadWidth, 3.0);
-
-    float offsetX = mod(floor(coord.y * triadWidth), 2.0) * 1.5;
-    float offsetY = mod(floor(coord.x * triadWidth), 2.0) * 1.5;
-
-    float posX = mod(px + offsetX, 3.0);
-    float posY = mod(py + offsetY, 3.0);
-
-    vec3 mask = vec3(0.0);
-    float distX = mod(posX, 1.0) - 0.5;
-    float distY = mod(posY, 1.0) - 0.5;
-    float dist = length(vec2(distX, distY));
-
-    if (dist < 0.4) {
-        float channel = floor(min(posX, posY));
-        if (channel < 1.0) mask.r = 1.0;
-        else if (channel < 2.0) mask.g = 1.0;
-        else mask.b = 1.0;
-    }
-
-    return mask;
+float shadowMask(vec2 coord, float triadWidth) {
+    vec2 cell = vec2(coord.x * triadWidth, coord.y * OutputSize.y / 2.0);
+    vec2 phase = mod(cell, vec2(3.0, 1.0)) - vec2(1.5, 0.5);
+    float dotShape = 1.0 - smoothstep(0.45, 1.15, length(phase));
+    return mix(0.78, 1.0, dotShape);
 }
 
 void main()
@@ -183,7 +132,7 @@ void main()
     vec4 color = COMPAT_TEXTURE(Texture, vTexCoord);
 
     float triadWidth = OutputSize.x / phosphor_triad_size;
-    vec3 mask = vec3(1.0);
+    float mask = 1.0;
 
     if (phosphor_mask_type < 0.5) {
         mask = apertureGrille(vTexCoord, triadWidth);
@@ -193,9 +142,8 @@ void main()
         mask = shadowMask(vTexCoord, triadWidth);
     }
 
-    vec3 masked = color.rgb * mix(vec3(1.0), mask, phosphor_strength);
-
-    FragColor = vec4(masked, color.a);
+    float phosphor = mix(1.0, mask, phosphor_strength);
+    FragColor = vec4(color.rgb * phosphor, color.a);
 }
 
 #endif

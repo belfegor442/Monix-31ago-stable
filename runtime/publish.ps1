@@ -10,7 +10,9 @@ param(
 $ErrorActionPreference = "Stop"
 $ghExe = "C:\Program Files\GitHub CLI\gh.exe"
 $repo = "belfegor442/Monix.release"
-$exePath = "build\Monix.exe"
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$buildDir = Join-Path $scriptRoot "build"
+$exePath = Join-Path $buildDir "Monix.exe"
 
 Write-Host "=== Monix Release Publisher ===" -ForegroundColor Cyan
 Write-Host "Version: $Version"
@@ -26,8 +28,7 @@ if ($LASTEXITCODE -ne 0) {
 
 # Build
 Write-Host "`nBuilding Monix..."
-$invocationDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-Push-Location $invocationDir
+Push-Location $scriptRoot
 try {
   & powershell -ExecutionPolicy Bypass -File "build.ps1"
   if ($LASTEXITCODE -ne 0) { throw "Build failed" }
@@ -64,29 +65,26 @@ $notesFile = Join-Path $env:TEMP "monix_release_notes.md"
 Set-Content -Path $notesFile -Value $releaseNotes -Encoding UTF8
 
 # Build gh release command
-$releaseArgs = @("release", "create", $Version, $exePath, "--repo", $repo, "--title", "Monix $Version", "--notes-file", $notesFile, "--target", "main")
+$releaseExe = Join-Path $buildDir "Monix-$Version.exe"
+Copy-Item $exePath $releaseExe -Force
+$releaseArgs = @("release", "create", $Version, $releaseExe, "--repo", $repo, "--title", "Monix $Version", "--notes-file", $notesFile, "--target", "main")
 
 if ($Draft) { $releaseArgs += "--draft" }
 if ($Prerelease) { $releaseArgs += "--prerelease" }
 
-# Rename exe to include version
-$releaseExe = "Monix-$Version.exe"
-Copy-Item $exePath "build\$releaseExe" -Force
-$releaseArgs[-1] = "build\$releaseExe"  # Replace the exe path with versioned name
-
 # Attach hardware temperature helper + LHM dependencies when built
 $helperAssets = @(
-  "build\Monix.Hw.exe",
-  "build\Monix.Hw.exe.config",
-  "build\LibreHardwareMonitorLib.dll",
-  "build\HidSharp.dll",
-  "build\DiskInfoToolkit.dll",
-  "build\RAMSPDToolkit-NDD.dll",
-  "build\BlackSharp.Core.dll",
-  "build\System.Memory.dll",
-  "build\System.Buffers.dll",
-  "build\System.Numerics.Vectors.dll",
-  "build\System.Runtime.CompilerServices.Unsafe.dll"
+  (Join-Path $buildDir "Monix.Hw.exe"),
+  (Join-Path $buildDir "Monix.Hw.exe.config"),
+  (Join-Path $buildDir "LibreHardwareMonitorLib.dll"),
+  (Join-Path $buildDir "HidSharp.dll"),
+  (Join-Path $buildDir "DiskInfoToolkit.dll"),
+  (Join-Path $buildDir "RAMSPDToolkit-NDD.dll"),
+  (Join-Path $buildDir "BlackSharp.Core.dll"),
+  (Join-Path $buildDir "System.Memory.dll"),
+  (Join-Path $buildDir "System.Buffers.dll"),
+  (Join-Path $buildDir "System.Numerics.Vectors.dll"),
+  (Join-Path $buildDir "System.Runtime.CompilerServices.Unsafe.dll")
 )
 foreach ($asset in $helperAssets) {
   if (Test-Path $asset) { $releaseArgs += $asset }

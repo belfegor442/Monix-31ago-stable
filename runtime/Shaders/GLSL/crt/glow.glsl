@@ -88,6 +88,7 @@ out COMPAT_PRECISION vec4 FragColor;
 #endif
 
 COMPAT_VARYING vec4 TEX0;
+#define vTexCoord TEX0.xy
 
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;

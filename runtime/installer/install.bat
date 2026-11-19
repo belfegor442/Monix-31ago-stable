@@ -33,11 +33,24 @@ if errorlevel 1 (
     exit /b 1
 )
 xcopy /y /e /q "%~dp0..\build\fonts" "%BIN_DIR%\fonts\" >nul 2>&1
+if errorlevel 1 echo     WARNING: Could not copy fonts.
 xcopy /y /e /q "%~dp0..\src\icon" "%BIN_DIR%\icon\" >nul 2>&1
-copy /y "%~dp0..\build\Monix.Hw.exe" "%BIN_DIR%\Monix.Hw.exe" >nul 2>&1
-copy /y "%~dp0..\build\Monix.Hw.exe.config" "%BIN_DIR%\Monix.Hw.exe.config" >nul 2>&1
-for %%d in (LibreHardwareMonitorLib HidSharp DiskInfoToolkit RAMSPDToolkit-NDD BlackSharp.Core System.Memory System.Buffers System.Numerics.Vectors System.Runtime.CompilerServices.Unsafe) do copy /y "%~dp0..\build\%%d.dll" "%BIN_DIR%\" >nul 2>&1
-echo     Copied Monix.exe + fonts + icons + hardware helper
+if errorlevel 1 echo     WARNING: Could not copy icons.
+if exist "%~dp0..\build\Monix.Hw.exe" (
+    copy /y "%~dp0..\build\Monix.Hw.exe" "%BIN_DIR%\Monix.Hw.exe" >nul
+    if errorlevel 1 echo     WARNING: Could not copy Monix.Hw.exe.
+)
+if exist "%~dp0..\build\Monix.Hw.exe.config" (
+    copy /y "%~dp0..\build\Monix.Hw.exe.config" "%BIN_DIR%\Monix.Hw.exe.config" >nul
+    if errorlevel 1 echo     WARNING: Could not copy Monix.Hw.exe.config.
+)
+for %%d in (LibreHardwareMonitorLib HidSharp DiskInfoToolkit RAMSPDToolkit-NDD BlackSharp.Core System.Memory System.Buffers System.Numerics.Vectors System.Runtime.CompilerServices.Unsafe) do (
+    if exist "%~dp0..\build\%%d.dll" (
+        copy /y "%~dp0..\build\%%d.dll" "%BIN_DIR%\" >nul
+        if errorlevel 1 echo     WARNING: Could not copy %%d.dll.
+    )
+)
+echo     Core executable copied; optional component warnings are shown above.
 
 echo [4/5] Creating desktop shortcut...
 set "SHORTCUT_PATH=%USERPROFILE%\Desktop\Monix.lnk"

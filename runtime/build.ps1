@@ -1,31 +1,40 @@
 $ErrorActionPreference = "Stop"
 
+# Runtime root: assets, tools, DLLs, generated output.
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$source = Join-Path $root "src\native\main.cpp"
-$monixAppSource = Join-Path $root "src\native\MonixApp.cpp"
-$cliParserSource = Join-Path $root "src\native\app\bootstrap\CliParser.cpp"
-$pipelineTestsSource = Join-Path $root "src\native\tests\renderer_vk\test_pipeline.cpp"
-$runtimeTestsSource = Join-Path $root "src\native\tests\renderer_vk\test_runtime.cpp"
-$crashHandlerSource = Join-Path $root "src\native\crash\CrashHandler.cpp"
-$vulkanRendererSource = Join-Path $root "src\native\vulkan_renderer.cpp"
-$rendererVkSource = Join-Path $root "src\native\renderer_vk_unity.cpp"
-$settingsRegistrySource = Join-Path $root "src\native\settings\SettingsRegistry.cpp"
-$settingDefsSource = Join-Path $root "src\native\settings\registry\SettingDefs.cpp"
-$settingSerializerSource = Join-Path $root "src\native\settings\serialization\SettingSerializer.cpp"
-$textUtilsSource = Join-Path $root "src\native\core\TextUtils.cpp"
-$collectorsSource = Join-Path $root "src\native\telemetry\Collectors.cpp"
-$projectRoot = Split-Path (Split-Path $root -Parent) -Parent
-$kernelDiagSource = Join-Path $projectRoot "src\native\kernel\KernelDiagnostics.cpp"
-$loginSource = Join-Path $root "login\LoginOverlay.cpp"
-$monixKernelSource = Join-Path $root "login\MonixKernel.cpp"
-$kernelDisplaySource = Join-Path $root "login\KernelDisplay.cpp"
-$bootUpSource = Join-Path $root "login\BootUp.cpp"
-$bootUpDisplaySource = Join-Path $root "login\BootUpDisplay.cpp"
-$gdiPlusLoaderSource = Join-Path $root "login\GdiPlusLoader.cpp"
-$glBackendSource = Join-Path $root "src\native\renderer_vk\opengl\GlBackend.cpp"
-$hwCSource = Join-Path $root "sensors\hardware.c"
-$cpuAsmSource = Join-Path $root "sensors\cpu.asm"
-$resourceFile = Join-Path $root "src\native\resources.rc"
+# Repository root: all maintained source code lives here.
+$projectRoot = Split-Path $root -Parent
+$windowsSourceRoot = Join-Path $projectRoot "src\windows"
+$appSourceRoot = Join-Path $windowsSourceRoot "application"
+$supportSourceRoot = Join-Path $windowsSourceRoot "support"
+$testSourceRoot = Join-Path $projectRoot "tests\windows"
+
+$source = Join-Path $appSourceRoot "main.cpp"
+$monixAppSource = Join-Path $appSourceRoot "MonixApp.cpp"
+$cliParserSource = Join-Path $appSourceRoot "app\bootstrap\CliParser.cpp"
+$pipelineTestsSource = Join-Path $testSourceRoot "renderer_vk\test_pipeline.cpp"
+$runtimeTestsSource = Join-Path $testSourceRoot "renderer_vk\test_runtime.cpp"
+$crashHandlerSource = Join-Path $appSourceRoot "crash\CrashHandler.cpp"
+$vulkanRendererSource = Join-Path $appSourceRoot "vulkan_renderer.cpp"
+$rendererVkSource = Join-Path $appSourceRoot "renderer_vk_unity.cpp"
+$settingsRegistrySource = Join-Path $appSourceRoot "settings\SettingsRegistry.cpp"
+$settingDefsSource = Join-Path $appSourceRoot "settings\registry\SettingDefs.cpp"
+$settingPresentationSource = Join-Path $appSourceRoot "settings\serialization\SettingPresentation.cpp"
+$settingWriterSource = Join-Path $appSourceRoot "settings\serialization\SettingWriter.cpp"
+$settingReaderSource = Join-Path $appSourceRoot "settings\serialization\SettingReader.cpp"
+$textUtilsSource = Join-Path $appSourceRoot "core\TextUtils.cpp"
+$collectorsSource = Join-Path $appSourceRoot "telemetry\Collectors.cpp"
+$kernelDiagSource = Join-Path $supportSourceRoot "kernel\KernelDiagnostics.cpp"
+$loginSource = Join-Path $windowsSourceRoot "login\LoginOverlay.cpp"
+$monixKernelSource = Join-Path $windowsSourceRoot "login\MonixKernel.cpp"
+$kernelDisplaySource = Join-Path $windowsSourceRoot "login\KernelDisplay.cpp"
+$bootUpSource = Join-Path $windowsSourceRoot "login\BootUp.cpp"
+$bootUpDisplaySource = Join-Path $windowsSourceRoot "login\BootUpDisplay.cpp"
+$gdiPlusLoaderSource = Join-Path $windowsSourceRoot "login\GdiPlusLoader.cpp"
+$glBackendSource = Join-Path $appSourceRoot "renderer_vk\opengl\GlBackend.cpp"
+$hwCSource = Join-Path $windowsSourceRoot "sensors\hardware.c"
+$cpuAsmSource = Join-Path $windowsSourceRoot "sensors\cpu.asm"
+$resourceFile = Join-Path $appSourceRoot "resources.rc"
 $icoFile = Join-Path $root "ico.ico"
 $rcedit = Join-Path $root "tools\rcedit\rcedit.exe"
 $outputDir = Join-Path $root "build"
@@ -37,12 +46,14 @@ $cliParserObjOutput = Join-Path $outputDir "CliParser.obj"
 $pipelineTestsObjOutput = Join-Path $outputDir "test_pipeline.obj"
 $runtimeTestsObjOutput = Join-Path $outputDir "test_runtime.obj"
 $crashHandlerObjOutput = Join-Path $outputDir "CrashHandler.obj"
-$vkSourceDir = Join-Path $root "src\native\renderer_vk\vk"
+$vkSourceDir = Join-Path $appSourceRoot "renderer_vk\vk"
 $vulkanRendererObjOutput = Join-Path $outputDir "vulkan_renderer.obj"
 $rendererVkObjOutput = Join-Path $outputDir "renderer_vk_unity.obj"
 $settingsRegistryObjOutput = Join-Path $outputDir "SettingsRegistry.obj"
 $settingDefsObjOutput = Join-Path $outputDir "SettingDefs.obj"
-$settingSerializerObjOutput = Join-Path $outputDir "SettingSerializer.obj"
+$settingPresentationObjOutput = Join-Path $outputDir "SettingPresentation.obj"
+$settingWriterObjOutput = Join-Path $outputDir "SettingWriter.obj"
+$settingReaderObjOutput = Join-Path $outputDir "SettingReader.obj"
 $textUtilsObjOutput = Join-Path $outputDir "TextUtils.obj"
 $collectorsObjOutput = Join-Path $outputDir "Collectors.obj"
 $kernelDiagObjOutput = Join-Path $outputDir "KernelDiagnostics.obj"
@@ -57,7 +68,6 @@ $hwCObjOutput = Join-Path $outputDir "hardware.obj"
 $cpuAsmObjOutput = Join-Path $outputDir "cpu.obj"
 
 New-Item -ItemType Directory -Force $outputDir | Out-Null
-
 # --- Locate Visual Studio Build Tools vcvarsall.bat ---
 $vcvarsPathCache = Join-Path $outputDir "vcvarsall.path"
 $vcvarsEnvCache = Join-Path $outputDir "vcvars.env"
@@ -165,7 +175,7 @@ $resUpToDate = $false
 if ((Test-Path $rcExe) -and (Test-Path $resOutput)) {
   $resTime = (Get-Item $resOutput).LastWriteTimeUtc
   $rcInputs = @($resourceFile, $icoFile)
-  $rcInputs += @(Get-ChildItem -Path (Join-Path $root "src\native") -File | Where-Object { $_.Extension -in ".h", ".rc", ".ico" } | ForEach-Object { $_.FullName })
+  $rcInputs += @(Get-ChildItem -Path ($appSourceRoot) -File | Where-Object { $_.Extension -in ".h", ".rc", ".ico" } | ForEach-Object { $_.FullName })
   $resUpToDate = $true
   foreach ($rcInput in $rcInputs) {
     if (-not (Test-Path $rcInput)) { continue }
@@ -192,11 +202,11 @@ if ($resUpToDate) {
 }
 
 # --- Build the compile+link commands via vcvarsall ---
-$linkArgsStr = "/subsystem:windows /entry:wWinMainCRTStartup /map:""$outputDir\Monix.map"" /out:""$output"" ""$objOutput"" ""$monixAppObjOutput"" ""$cliParserObjOutput"" ""$pipelineTestsObjOutput"" ""$runtimeTestsObjOutput"" ""$crashHandlerObjOutput"" ""$vulkanRendererObjOutput"" ""$rendererVkObjOutput"" ""$settingsRegistryObjOutput"" ""$settingDefsObjOutput"" ""$settingSerializerObjOutput"" ""$textUtilsObjOutput"" ""$collectorsObjOutput"" ""$kernelDiagObjOutput"" ""$loginObjOutput"" ""$monixKernelObjOutput"" ""$kernelDisplayObjOutput"" ""$bootUpObjOutput"" ""$bootUpDisplayObjOutput"" ""$gdiPlusLoaderObjOutput"" ""$glBackendObjOutput"" ""$hwCObjOutput"" ""$cpuAsmObjOutput"""
+$linkArgsStr = "/subsystem:windows /entry:wWinMainCRTStartup /map:""$outputDir\Monix.map"" /out:""$output"" ""$objOutput"" ""$monixAppObjOutput"" ""$cliParserObjOutput"" ""$pipelineTestsObjOutput"" ""$runtimeTestsObjOutput"" ""$crashHandlerObjOutput"" ""$vulkanRendererObjOutput"" ""$rendererVkObjOutput"" ""$settingsRegistryObjOutput"" ""$settingDefsObjOutput"" ""$settingPresentationObjOutput"" ""$settingWriterObjOutput"" ""$settingReaderObjOutput"" ""$textUtilsObjOutput"" ""$collectorsObjOutput"" ""$kernelDiagObjOutput"" ""$loginObjOutput"" ""$monixKernelObjOutput"" ""$kernelDisplayObjOutput"" ""$bootUpObjOutput"" ""$bootUpDisplayObjOutput"" ""$gdiPlusLoaderObjOutput"" ""$glBackendObjOutput"" ""$hwCObjOutput"" ""$cpuAsmObjOutput"""
 if ($resCompiled -and (Test-Path $resOutput)) {
   $linkArgsStr += " ""$resOutput"""
 }
-$linkArgsStr += " user32.lib gdi32.lib psapi.lib comdlg32.lib shell32.lib shlwapi.lib iphlpapi.lib ws2_32.lib ole32.lib opengl32.lib uuid.lib winmm.lib kernel32.lib ntdll.lib setupapi.lib bcrypt.lib wintrust.lib crypt32.lib advapi32.lib powrprof.lib gdiplus.lib pdh.lib winhttp.lib dbghelp.lib"
+$linkArgsStr += " user32.lib gdi32.lib psapi.lib comdlg32.lib shell32.lib shlwapi.lib iphlpapi.lib ws2_32.lib ole32.lib opengl32.lib uuid.lib winmm.lib kernel32.lib ntdll.lib setupapi.lib bcrypt.lib wintrust.lib crypt32.lib advapi32.lib wevtapi.lib powrprof.lib gdiplus.lib pdh.lib winhttp.lib dbghelp.lib"
 # Ultra Logger .obj files
 $ulObjFiles = @()
 $coreDirs = @("events", "eventbus", "validation", "collectors", "security", "integration", "platform", "universal")
@@ -242,43 +252,45 @@ Get-ChildItem -Path $vkSourceDir -Recurse -Filter "*.cpp" | ForEach-Object {
   $linkArgsStr += " `"$vkObj`""
 }
 
-# Collect scattered MonixApp method .cpp files — matching exactly what batch compiles
+# Collect scattered MonixApp method .cpp files â€” matching exactly what batch compiles
 $nativeObjFiles = @()
 $nativeCpps = @()
 # src\native\app (recursive; skip CliParser.cpp since it's compiled separately)
-Get-ChildItem -Path (Join-Path $root "src\native\app") -Filter "*.cpp" -Recurse | Where-Object { $_.Name -ne "CliParser.cpp" } | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "app") -Filter "*.cpp" -Recurse | Where-Object { $_.Name -ne "CliParser.cpp" } | ForEach-Object { $nativeCpps += $_ }
 # platform\win32 (recursive)
-Get-ChildItem -Path (Join-Path $root "src\native\platform\win32") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "platform\win32") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
 # logging (root only)
-Get-ChildItem -Path (Join-Path $root "src\native\logging") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "logging") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
 # logging\sound, logging\notify, logging\history, logging\export
-Get-ChildItem -Path (Join-Path $root "src\native\logging\sound") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
-Get-ChildItem -Path (Join-Path $root "src\native\logging\notify") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
-Get-ChildItem -Path (Join-Path $root "src\native\logging\history") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
-Get-ChildItem -Path (Join-Path $root "src\native\logging\export") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "logging\sound") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "logging\notify") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "logging\history") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "logging\export") -Filter "*.cpp" | ForEach-Object { $nativeCpps += $_ }
 # telemetry\runtime\TelemetryThread.cpp only
-$nativeCpps += Get-Item (Join-Path $root "src\native\telemetry\runtime\TelemetryThread.cpp")
+$nativeCpps += Get-Item (Join-Path $appSourceRoot "telemetry\runtime\TelemetryThread.cpp")
 # ui (root only - render panels compiled explicitly below)
-Get-ChildItem -Path (Join-Path $root "src\native\ui") -Filter "*.cpp" | Where-Object { $_.Name -ne "ShaderBrowserPanel.cpp" } | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "ui") -Filter "*.cpp" | Where-Object { $_.Name -ne "ShaderBrowserPanel.cpp" } | ForEach-Object { $nativeCpps += $_ }
+# theme implementations moved under themes and are compiled as native units too
+Get-ChildItem -Path (Join-Path $appSourceRoot "themes") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
 # settings (SettingHelpers etc.)
-Get-ChildItem -Path (Join-Path $root "src\native\settings") -Filter "*.cpp" -Recurse | Where-Object { $_.Name -ne "SettingDefs.cpp" -and $_.Name -ne "SettingSerializer.cpp" -and $_.Name -ne "SettingsRegistry.cpp" } | ForEach-Object { $nativeCpps += $_ }
+Get-ChildItem -Path (Join-Path $appSourceRoot "settings") -Filter "*.cpp" -Recurse | Where-Object { $_.Name -ne "SettingDefs.cpp" -and $_.Name -ne "SettingPresentation.cpp" -and $_.Name -ne "SettingWriter.cpp" -and $_.Name -ne "SettingReader.cpp" -and $_.Name -ne "SettingsRegistry.cpp" } | ForEach-Object { $nativeCpps += $_ }
 # scram\ScramEngine.cpp + scram\rules
-$nativeCpps += Get-Item (Join-Path $root "src\native\scram\ScramEngine.cpp")
-Get-ChildItem -Path (Join-Path $root "src\native\scram\rules") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
+$nativeCpps += Get-Item (Join-Path $appSourceRoot "scram\ScramEngine.cpp")
+Get-ChildItem -Path (Join-Path $appSourceRoot "scram\rules") -Filter "*.cpp" -Recurse | ForEach-Object { $nativeCpps += $_ }
 # updater\AutoUpdater.cpp
-$nativeCpps += Get-Item (Join-Path $root "src\native\updater\AutoUpdater.cpp")
+$nativeCpps += Get-Item (Join-Path $appSourceRoot "updater\AutoUpdater.cpp")
 foreach ($f in $nativeCpps) {
   $nativeObj = Join-Path $outputDir ("native_" + $f.BaseName + ".obj")
   $nativeObjFiles += "`"$nativeObj`""
   $linkArgsStr += " `"$nativeObj`""
 }
 # Also add explicitly compiled files
-$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker","native_CorrelationEngine","native_StateStore")
+$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker","native_CorrelationEngine","native_StateStore","native_WindowsEventLogCollector")
 foreach ($name in $extraObjFiles) {
   $linkArgsStr += " `"$outputDir\$name.obj`""
 }
 # Add all ui/render .obj files (compiled by for /r in bat)
-Get-ChildItem -Path (Join-Path $root "src\native\ui\render") -Filter "*.cpp" -Recurse | ForEach-Object {
+Get-ChildItem -Path (Join-Path $appSourceRoot "ui\render") -Filter "*.cpp" -Recurse | ForEach-Object {
   $linkArgsStr += " `"$outputDir\native_$($_.BaseName).obj`""
 }
 
@@ -338,19 +350,19 @@ function Add-Scan {
   }
 }
 
-$incNative = "/I`"$root\src\native`""
-$incVk = "/I`"$root\src\native\renderer_vk`""
-$incLogin = "/I`"$root\login`""
-$incSensors = "/I`"$root\sensors`""
-$incProjNative = "/I`"$projectRoot\src\native`""
+$incNative = '/I"' + $appSourceRoot + '"'
+$incVk = '/I"' + (Join-Path $appSourceRoot 'renderer_vk') + '"'
+$incLogin = '/I"' + (Join-Path $windowsSourceRoot 'login') + '"'
+$incSensors = '/I"' + (Join-Path $windowsSourceRoot 'sensors') + '"'
+$incProjNative = '/I"' + $supportSourceRoot + '"'
+$incTests = '/I"' + $testSourceRoot + '"'
 
-$nativeCommon = "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incLogin $incSensors /W4"
-$nativeWithVk = "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incVk $incLogin $incSensors /W4"
-$nativeSimple = "/MT /std:c++20 /O2 /EHsc /utf-8 /I`"$root\src\native`" /W4"
-
+$nativeCommon = "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incProjNative $incLogin $incSensors /W4"
+$nativeWithVk = "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incProjNative $incVk $incLogin $incSensors /W4"
+$nativeSimple = "/MT /std:c++20 /O2 /EHsc /utf-8 $incNative $incProjNative /W4"
 $ulSrc = Join-Path $projectRoot "src\core"
 $ulTests = Join-Path $projectRoot "tests\core"
-$ulInc = "/I`"$ulSrc\events`" /I`"$ulSrc\eventbus`" /I`"$ulSrc\validation`" /I`"$ulSrc\collectors`" /I`"$ulSrc\security`" /I`"$ulSrc\integration`" /I`"$ulSrc\platform`" /I`"$ulSrc\platform\windows`" /I`"$ulSrc`" /I`"$projectRoot\src\native\kernel`" $collectorSubInc"
+$ulInc = "/I`"$ulSrc\events`" /I`"$ulSrc\eventbus`" /I`"$ulSrc\validation`" /I`"$ulSrc\collectors`" /I`"$ulSrc\security`" /I`"$ulSrc\integration`" /I`"$ulSrc\platform`" /I`"$ulSrc\platform\windows`" /I`"$ulSrc`" /I`"$supportSourceRoot\kernel`" $collectorSubInc"
 $ulFlags = "/MT /std:c++20 /O2 /EHsc /W4 /DWIN32_LEAN_AND_MEAN /DMONIX_KERNEL_BUILD $ulInc"
 
 # --- Vendored third_party (nlohmann/json, fmt, doctest, stb, spdlog) ---
@@ -359,7 +371,7 @@ $script:tpFlags = " /I`"$thirdPartyDir`" /I`"$thirdPartyDir\fmt\include`" /D FMT
 
 $units.Add([pscustomobject]@{ Src = $cpuAsmSource; Obj = $cpuAsmObjOutput; Flags = ""; Args = "/c /Fo `"$cpuAsmObjOutput`" `"$cpuAsmSource`""; Exe = "ml64.exe"; Fp = $null; TrackDeps = $false; IsPch = $false; PchPath = $null })
 Add-Unit $hwCSource $hwCObjOutput "/MT /O1 /Zm200 /utf-8 $incSensors /W4"
-Add-Unit $source $objOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incSensors $incNative $incVk"
+Add-Unit $source $objOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incSensors $incNative $incVk $incTests"
 Add-Unit $settingsRegistrySource $settingsRegistryObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
 Add-Unit $monixAppSource $monixAppObjOutput "/MT /std:c++20 /O2 /Zm800 /bigobj /EHsc /utf-8 /DUNICODE /D_UNICODE $incNative $incLogin $incSensors $incVk /W4"
 Add-Unit $cliParserSource $cliParserObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 $incNative /W4"
@@ -369,7 +381,9 @@ $vkScanFlags = "/MT /std:c++20 /O2 /Zm800 /EHsc /utf-8 $incNative $incVk /W4"
 Add-Scan $vkSourceDir "*.cpp" "vk_" $vkScanFlags $true
 Add-Unit $crashHandlerSource $crashHandlerObjOutput $nativeSimple
 Add-Unit $settingDefsSource $settingDefsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
-Add-Unit $settingSerializerSource $settingSerializerObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
+Add-Unit $settingPresentationSource $settingPresentationObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
+Add-Unit $settingWriterSource $settingWriterObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
+Add-Unit $settingReaderSource $settingReaderObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /W4 $incNative"
 Add-Unit $textUtilsSource $textUtilsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 $incNative"
 Add-Unit $collectorsSource $collectorsObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 $incNative"
 Add-Unit $kernelDiagSource $kernelDiagObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 /DWIN32_LEAN_AND_MEAN /W4 $incProjNative"
@@ -377,55 +391,57 @@ Add-Unit $vulkanRendererSource $vulkanRendererObjOutput "/MT /std:c++20 /O2 /EHs
 Add-Unit $rendererVkSource $rendererVkObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incNative $incVk"
 Add-Unit $loginSource $loginObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 $incLogin $incSensors"
 Add-Unit $monixKernelSource $monixKernelObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /D MONIX_ARCH_X64 /W4 $incLogin $incSensors $incNative"
-Add-Unit $kernelDisplaySource $kernelDisplayObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incNative"
+Add-Unit $kernelDisplaySource $kernelDisplayObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incNative $incProjNative"
 Add-Unit $bootUpSource $bootUpObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 $incLogin"
-Add-Unit $bootUpDisplaySource $bootUpDisplayObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incNative"
+Add-Unit $bootUpDisplaySource $bootUpDisplayObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /DUNICODE /D_UNICODE /W4 $incLogin $incNative $incProjNative"
 Add-Unit $gdiPlusLoaderSource $gdiPlusLoaderObjOutput "/MT /std:c++20 /O2 /Zm200 /EHsc /utf-8 /W4 $incLogin"
 Add-Unit $glBackendSource $glBackendObjOutput "/MT /std:c++20 /O2 /EHsc /utf-8 $incNative $incVk /W4"
 
 $extraUnits = @(
-  @("$root\src\native\AppWindowProc.cpp", "native_AppWindowProc", $nativeWithVk),
-  @("$root\src\native\shader\preset_parser\GlslpPresetParser.cpp", "native_GlslpPresetParser", $nativeWithVk),
-  @("$root\src\native\telemetry\collectors\network\NetworkCollectors.cpp", "native_NetworkCollectors", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\sys\SchedulerCollector.cpp", "native_SchedulerCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\sys\OsKernelCollector.cpp", "native_OsKernelCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\sys\ReliabilityCollector.cpp", "native_ReliabilityCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\security\SecurityCollector.cpp", "native_SecurityCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\power\PowerCollector.cpp", "native_PowerCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\thermal\ThermalCollector.cpp", "native_ThermalCollector", $nativeWithVk),
-  @("$root\src\native\telemetry\collectors\thermal\LhmClient.cpp", "native_LhmClient", $nativeWithVk),
-  @("$root\src\native\telemetry\collectors\hw\HardwareBoardCollector.cpp", "native_HardwareBoardCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\fs\FilesystemCollector.cpp", "native_FilesystemCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\fs\RegistryCollector.cpp", "native_RegistryCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\audio\AudioCollector.cpp", "native_AudioCollector", $nativeCommon),
-  @("$root\src\native\telemetry\collectors\gpu\GpuDisplayCollector.cpp", "native_GpuDisplayCollector", $nativeCommon),
-  @("$root\src\native\telemetry\snapshot\ReferenceSeeder.cpp", "native_ReferenceSeeder", $nativeCommon),
-  @("$root\src\native\telemetry\snapshot\SnapshotPoller.cpp", "native_SnapshotPoller", $nativeCommon),
-  @("$root\src\native\telemetry\snapshot\SnapshotConsumer.cpp", "native_SnapshotConsumer", $nativeCommon),
-  @("$root\src\native\crash\CrashHandling.cpp", "native_CrashHandling", $nativeSimple),
-  @("$root\src\native\TelemetryThread.cpp", "native_TelemetryThreadRoot", $nativeCommon),
-  @("$root\src\native\telemetry\state\EntityTracker.cpp", "native_EntityTracker", $nativeCommon),
-  @("$root\src\native\telemetry\correlation\CorrelationEngine.cpp", "native_CorrelationEngine", $nativeCommon),
-  @("$root\src\native\telemetry\state\StateStore.cpp", "native_StateStore", $nativeCommon),
-  @("$root\src\native\scram\ScramEngine.cpp", "native_ScramEngine", $nativeCommon)
+  @("$appSourceRoot\AppWindowProc.cpp", "native_AppWindowProc", $nativeWithVk),
+  @("$appSourceRoot\shader\preset_parser\GlslpPresetParser.cpp", "native_GlslpPresetParser", $nativeWithVk),
+  @("$appSourceRoot\telemetry\collectors\network\NetworkCollectors.cpp", "native_NetworkCollectors", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\sys\SchedulerCollector.cpp", "native_SchedulerCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\sys\OsKernelCollector.cpp", "native_OsKernelCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\sys\ReliabilityCollector.cpp", "native_ReliabilityCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\security\SecurityCollector.cpp", "native_SecurityCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\events\WindowsEventLogCollector.cpp", "native_WindowsEventLogCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\power\PowerCollector.cpp", "native_PowerCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\thermal\ThermalCollector.cpp", "native_ThermalCollector", $nativeWithVk),
+  @("$appSourceRoot\telemetry\collectors\thermal\LhmClient.cpp", "native_LhmClient", $nativeWithVk),
+  @("$appSourceRoot\telemetry\collectors\hw\HardwareBoardCollector.cpp", "native_HardwareBoardCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\fs\FilesystemCollector.cpp", "native_FilesystemCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\fs\RegistryCollector.cpp", "native_RegistryCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\audio\AudioCollector.cpp", "native_AudioCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\collectors\gpu\GpuDisplayCollector.cpp", "native_GpuDisplayCollector", $nativeCommon),
+  @("$appSourceRoot\telemetry\snapshot\ReferenceSeeder.cpp", "native_ReferenceSeeder", $nativeCommon),
+  @("$appSourceRoot\telemetry\snapshot\SnapshotPoller.cpp", "native_SnapshotPoller", $nativeCommon),
+  @("$appSourceRoot\telemetry\snapshot\SnapshotConsumer.cpp", "native_SnapshotConsumer", $nativeCommon),
+  @("$appSourceRoot\crash\CrashHandling.cpp", "native_CrashHandling", $nativeSimple),
+  @("$appSourceRoot\TelemetryThread.cpp", "native_TelemetryThreadRoot", $nativeCommon),
+  @("$appSourceRoot\telemetry\state\EntityTracker.cpp", "native_EntityTracker", $nativeCommon),
+  @("$appSourceRoot\telemetry\correlation\CorrelationEngine.cpp", "native_CorrelationEngine", $nativeCommon),
+  @("$appSourceRoot\telemetry\state\StateStore.cpp", "native_StateStore", $nativeCommon),
+  @("$appSourceRoot\scram\ScramEngine.cpp", "native_ScramEngine", $nativeCommon)
 )
 foreach ($eu in $extraUnits) {
   Add-Unit $eu[0] (Join-Path $outputDir ($eu[1] + ".obj")) $eu[2]
 }
-Add-Unit "$root\src\native\telemetry\runtime\TelemetryThread.cpp" (Join-Path $outputDir "native_TelemetryThread.obj") "/MT /std:c++20 /O2 /Zm800 /bigobj /EHa /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incLogin $incSensors /W4"
+Add-Unit "$appSourceRoot\telemetry\runtime\TelemetryThread.cpp" (Join-Path $outputDir "native_TelemetryThread.obj") "/MT /std:c++20 /O2 /Zm800 /bigobj /EHa /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX $incNative $incLogin $incSensors /W4"
 
-Add-Scan (Join-Path $root "src\native\app") "*.cpp" "native_" $nativeCommon $true @("CliParser.cpp")
-Add-Scan (Join-Path $root "src\native\platform\win32") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $appSourceRoot "app") "*.cpp" "native_" $nativeCommon $true @("CliParser.cpp")
+Add-Scan (Join-Path $appSourceRoot "platform\win32") "*.cpp" "native_" $nativeCommon $true
 foreach ($ld in @("logging", "logging\sound", "logging\notify", "logging\history", "logging\export")) {
-  Add-Scan (Join-Path $root "src\native\$ld") "*.cpp" "native_" $nativeCommon $false
+  Add-Scan (Join-Path $appSourceRoot "$ld") "*.cpp" "native_" $nativeCommon $false
 }
-Add-Scan (Join-Path $root "src\native\ui\render") "*.cpp" "native_" $nativeCommon $true
-Add-Scan (Join-Path $root "src\native\settings") "*.cpp" "native_" $nativeCommon $true @("SettingDefs.cpp", "SettingSerializer.cpp", "SettingsRegistry.cpp")
-Add-Scan (Join-Path $root "src\native\scram\rules") "*.cpp" "native_" $nativeCommon $true
-Add-Scan (Join-Path $root "src\native\updater") "*.cpp" "native_" $nativeCommon $true
-Add-Scan (Join-Path $root "src\native\ui") "*.cpp" "native_" $nativeCommon $false @("ShaderBrowserPanel.cpp")
+Add-Scan (Join-Path $appSourceRoot "ui\render") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $appSourceRoot "settings") "*.cpp" "native_" $nativeCommon $true @("SettingDefs.cpp", "SettingPresentation.cpp", "SettingWriter.cpp", "SettingReader.cpp", "SettingsRegistry.cpp")
+Add-Scan (Join-Path $appSourceRoot "scram\rules") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $appSourceRoot "updater") "*.cpp" "native_" $nativeCommon $true
+Add-Scan (Join-Path $appSourceRoot "ui") "*.cpp" "native_" $nativeCommon $false @("ShaderBrowserPanel.cpp")
+Add-Scan (Join-Path $appSourceRoot "themes") "*.cpp" "native_" $nativeCommon $true
 # Third-party library tests (doctest)
-$tpTestsDir = Join-Path $root "src\native\tests\thirdparty"
+$tpTestsDir = Join-Path $testSourceRoot "thirdparty"
 if (Test-Path $tpTestsDir) {
   foreach ($f in (Get-ChildItem -Path $tpTestsDir -Filter "*.cpp" -File)) {
     $linkArgsStr += " `"$outputDir\native_$($f.BaseName).obj`""
@@ -444,7 +460,7 @@ foreach ($td in (Get-ChildItem -Path (Join-Path $ulTests "collectors") -Director
   Add-Scan $td.FullName "*Tests.cpp" "" $ulFlags $true
 }
 Add-Scan (Join-Path $ulTests "collectors") "*Tests.cpp" "" $ulFlags $false
-Add-Unit (Join-Path $projectRoot "src\native\kernel\KernelSelfTest.cpp") (Join-Path $outputDir "KernelSelfTest.obj") $ulFlags
+Add-Unit (Join-Path $supportSourceRoot "kernel\KernelSelfTest.cpp") (Join-Path $outputDir "KernelSelfTest.obj") $ulFlags
 
 $depMapPath = Join-Path $outputDir "deps.txt"
 $depMap = @{}
@@ -832,7 +848,7 @@ foreach ($dep in $lhmDeps) {
 }
 $lhmDllPath = Join-Path $libsDir "LibreHardwareMonitorLib.dll"
 $helperExe = Join-Path $outputDir "Monix.Hw.exe"
-$hwMonitorSrc = Join-Path $root "helper\HwMonitor.cs"
+$hwMonitorSrc = Join-Path $windowsSourceRoot "hardware\HwMonitor.cs"
 $hwNeedsBuild = -not (Test-Path $helperExe)
 if (-not $hwNeedsBuild) {
   $helperTime = (Get-Item $helperExe).LastWriteTimeUtc
@@ -840,7 +856,7 @@ if (-not $hwNeedsBuild) {
   if ((Test-Path $lhmDllPath) -and ((Get-Item $lhmDllPath).LastWriteTimeUtc -gt $helperTime)) { $hwNeedsBuild = $true }
 }
 if ($hwNeedsBuild -and (Test-Path $cscPath) -and (Test-Path $lhmDllPath)) {
-  & $cscPath /nologo /optimize+ /target:exe /out:"$helperExe" /r:"$lhmDllPath" (Join-Path $root "helper\HwMonitor.cs")
+  & $cscPath /nologo /optimize+ /target:exe /out:"$helperExe" /r:"$lhmDllPath" (Join-Path $windowsSourceRoot "hardware\HwMonitor.cs")
   if ($LASTEXITCODE -eq 0) {
     Copy-Item (Join-Path $root "helper\Monix.Hw.exe.config") $outputDir -Force
     foreach ($dep in $lhmDeps) {

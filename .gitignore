@@ -1,5 +1,9 @@
-﻿# Build artifacts (any module/runtime directory)
+# Build artifacts (any module/runtime directory)
 build/
+bin/
+obj/
+**/bin/
+**/obj/
 *.obj
 *.pdb
 *.ilk

@@ -1,32 +1,46 @@
-﻿# Monix runtime
+# Monix runtime
 
-This directory contains runtime resources and build output. Maintained application source code lives in the repository-level src/ tree.
+This directory contains runtime resources, build scripts, and generated output. Maintained application source code lives in the repository-level `src/` tree.
 
 ## Contents
 
-- Shaders/: GLSL/Slang sources and shader presets loaded at runtime.
-- themes/, fonts/, borders/: theme images, fonts, borders, and visual assets.
-- Sound/: startup and notification audio.
-- third_party/: vendored third-party headers and source dependencies needed by the native build.
-- libs/, tools/: helper DLLs and build utilities.
-- helper/: configuration for Monix.Hw.exe.
-- login/: runtime-only startup image assets (ami.png).
-- build/: generated executable, helper, object files, and build diagnostics.
-- cache/, logs/, exports/: generated runtime data.
+- `Shaders/`: GLSL/Slang sources and shader presets used by the legacy renderer.
+- `themes/`, `fonts/`, `borders/`: shared visual assets.
+- `Sound/`: existing startup and notification audio.
+- `third_party/`: vendored dependencies required by the native build.
+- `libs/`, `tools/`: helper DLLs and build utilities.
+- `helper/`: configuration for the legacy hardware helper.
+- `login/`: legacy startup image assets.
+- `build/`: generated native and WPF build output.
+- `cache/`, `logs/`, `exports/`: generated runtime data.
 
-Do not add C++, C, assembly, or C# implementation source here. Put Windows implementation source under ../src/windows/.
+Do not add maintained C++, C, assembly, or C# implementation source here. Put Windows implementation source under `../src/windows/`.
 
-## Build
+## Primary desktop beta: WPF
 
-Run from the repository root:
+Build the new C# / WPF / XAML desktop beta using the .NET 10 SDK:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build-desktop.ps1
+
+Output: `runtime/build/wpf/Monix.exe` and its self-contained Windows x64 runtime package.
+
+The package includes the .NET runtime and WPF framework, so users do not need to install .NET separately.
+
+For a normal development build:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build-desktop.ps1 -NoPublish -Configuration Debug
+
+## Legacy native build and regression testing
+
+The previous C++/Win32 executable is retained temporarily for backend and regression testing:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build.ps1
 
-Output: runtime/build/Monix.exe and, when the helper dependencies are available, runtime/build/Monix.Hw.exe.
+Output: `runtime/build/Monix.exe` and, when helper dependencies are available, `runtime/build/Monix.Hw.exe`.
 
-## Test modes
+Existing native test modes:
 
     & .\runtime\build\Monix.exe --test
     & .\runtime\build\Monix.exe --test-vulkan
 
-build.ps1 discovers the repository root from its location and writes generated files into this runtime directory.
+Do not treat the legacy native executable as the new WPF visual beta. The two outputs are deliberately kept in separate paths until the C++ services have been decoupled from the old windowing and renderer code.

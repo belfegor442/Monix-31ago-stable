@@ -1,44 +1,68 @@
-﻿# Monix
+# Monix
 
-Native Windows system monitor built with C++20 and Win32. It combines hardware telemetry, system diagnostics, SCRAM risk analysis, a native UI, Vulkan/OpenGL rendering, and shader-based post-processing.
+Windows system monitor transitioning its desktop presentation from a hand-built C++/Win32 renderer to **C# / WPF / XAML on .NET 10 LTS**.
+
+The new WPF dashboard is the visual beta direction. The existing native C++ application remains in the repository as a compatibility path while telemetry, logging, diagnostics, settings and other services are separated from the old windowing and rendering code.
+
+## Desktop applications
+
+| Application | Technology | Status |
+|---|---|---|
+| `src/windows/desktop/Monix.Desktop` | C#, WPF, XAML, .NET 10 | New visual beta shell |
+| `src/windows/application` | C++20, Win32, GDI, Vulkan/OpenGL | Legacy frontend and existing native services during migration |
+
+The WPF beta currently presents the eight-panel dashboard, the bundled reference-derived Monix mark, the DOS bitmap-style font, demo graphs and explicitly labelled sample data. It is not yet connected to the live native telemetry and logging pipelines.
+
+## Build the WPF beta
+
+Requires the .NET 10 SDK. The build script checks the selected SDK and refuses to publish with an older major version.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build-desktop.ps1
+
+Output: `runtime/build/wpf/Monix.exe`
+
+The command publishes a self-contained Windows x64 package, including the .NET runtime and WPF framework. A separate .NET installation is not required on the target PC.
+
+For a regular Debug build without publishing:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build-desktop.ps1 -NoPublish -Configuration Debug
+
+## Build and test the legacy native application
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build.ps1
+
+Output: `runtime/build/Monix.exe`
+
+    & .\runtime\build\Monix.exe --test
+    & .\runtime\build\Monix.exe --test-vulkan
 
 ## Repository structure
 
 | Path | Responsibility |
 |---|---|
-| src/core | Platform-neutral event model, collectors, validation, integration, and shared data contracts |
-| src/windows/application | Windows application, telemetry runtime, SCRAM, logging, settings, UI, themes, and renderers |
-| src/windows/support | Low-level Windows kernel diagnostics and support contracts shared with the application |
-| src/windows/login | Authentication, startup flow, login UI, and kernel-facing UI modules |
-| src/windows/sensors | Native sensor probes and CPU assembly support |
-| src/windows/hardware | Source for the managed LibreHardwareMonitor helper |
-| tests/core | Platform-neutral tests |
-| tests/windows | Windows, Vulkan, theme, and hardware integration tests |
-| runtime | Runtime assets, shaders, fonts, themes, DLLs, tools, configuration, build output, logs, and exports |
-| docs | Architecture, audits, and maintenance documentation |
+| `src/core` | Platform-neutral event model, collectors, validation, integration, and shared data contracts |
+| `src/windows/desktop` | New C# WPF desktop application, XAML, visual assets and view-models |
+| `src/windows/application` | Existing C++ Windows application, telemetry runtime, SCRAM, logging, settings and legacy renderers |
+| `src/windows/support` | Low-level Windows kernel diagnostics and support contracts |
+| `src/windows/login` | Existing authentication and startup modules |
+| `src/windows/sensors` | Native sensor probes and CPU assembly support |
+| `src/windows/hardware` | Source for the managed LibreHardwareMonitor helper |
+| `tests` | Platform-neutral and Windows integration/regression tests |
+| `runtime` | Runtime assets, fonts, tools, build scripts and generated output |
+| `docs` | Architecture, migration, audits and maintenance documentation |
 
 ## Dependency boundaries
 
-- src/core must remain platform-neutral. It must not include Win32, Vulkan, GDI, or application UI headers.
-- src/windows/application is the Windows composition layer. It may consume src/core and src/windows/support.
-- src/windows/login, src/windows/sensors, and src/windows/hardware are Windows-specific modules, not runtime asset folders.
-- runtime contains no maintained C++ source. It is resolved relative to the executable and holds assets and runtime dependencies.
-- Tests live outside production source directories. Production code must not depend on test implementation headers except in explicit test builds.
-
-## Build
-
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build.ps1
-
-Output: runtime/build/Monix.exe
-
-## Test modes
-
-    & .\runtime\build\Monix.exe --test
-    & .\runtime\build\Monix.exe --test-vulkan
+- `src/core` remains platform-neutral.
+- New desktop presentation work belongs in `src/windows/desktop`; do not add new WPF controls to the Win32 renderer.
+- The WPF application must consume service contracts rather than depend on HWND, HDC, Win32 hit-testing or renderer internals.
+- Native services remain available until each has a tested WPF-facing adapter or managed replacement.
+- Sample values must remain visibly identified as sample data.
 
 ## Documentation
 
-- docs/PROJECT_STRUCTURE.md — authoritative directory layout and module boundaries
-- docs/ARCHITECTURE.md — telemetry and event flow
-- docs/naming-conventions.md — source and directory conventions
-- docs/BUG_AUDIT.md and docs/ERROR_AUDIT.md — historical audit records
+- `docs/architecture/WPF_UI_MIGRATION.md` — migration phases, boundaries, build and visual-fidelity rules
+- `docs/PROJECT_STRUCTURE.md` — authoritative directory layout and module boundaries
+- `docs/ARCHITECTURE.md` — telemetry and event flow
+- `docs/naming-conventions.md` — source and directory conventions
+- `docs/BUG_AUDIT.md` and `docs/ERROR_AUDIT.md` — historical audit records

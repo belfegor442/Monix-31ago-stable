@@ -54,3 +54,28 @@ jobs:
           path: runtime/qa/reports/
           if-no-files-found: warn
           retention-days: 30
+
+  wpf-visual-beta:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish WPF desktop beta
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\runtime\build-desktop.ps1 -Configuration Release
+
+      - name: Upload self-contained WPF beta
+        uses: actions/upload-artifact@v4
+        with:
+          name: monix-wpf-beta-win-x64
+          path: runtime/build/wpf/
+          if-no-files-found: error
+          retention-days: 14

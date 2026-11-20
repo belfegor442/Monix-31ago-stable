@@ -8,7 +8,8 @@ This document defines the canonical location for maintained source code, tests, 
     ├── src/
     │   ├── core/                         platform-neutral core
     │   └── windows/
-    │       ├── application/              Windows application composition root
+    │       ├── desktop/                  C# / WPF / XAML desktop beta
+    │       ├── application/              Legacy C++ Windows composition root
     │       │   ├── app/                  bootstrap, input, actions, lifecycle
     │       │   ├── core/                 Windows runtime helpers and typed snapshots
     │       │   ├── events/               application event integration
@@ -41,7 +42,8 @@ This document defines the canonical location for maintained source code, tests, 
     │   ├── helper/                       helper runtime configuration
     │   ├── login/                        runtime-only login image assets
     │   ├── logs/, exports/, cache/       generated runtime data
-    │   ├── build.ps1
+    │   ├── build.ps1                       legacy native build
+    │   ├── build-desktop.ps1               .NET 10 WPF beta build
     │   └── publish.ps1
     └── docs/
 
@@ -51,9 +53,13 @@ This document defines the canonical location for maintained source code, tests, 
 
 Contains shared models and logic that do not depend on Windows APIs or rendering. Platform adapters should translate OS-specific observations into these contracts rather than leaking platform types into the core.
 
+### src/windows/desktop
+
+The new C# / WPF / XAML desktop presentation layer. It owns the WPF window, control templates, visual theme, dashboard layout, view-models, and packaged visual assets. New presentation work belongs here rather than in the legacy Win32 renderer.
+
 ### src/windows/application
 
-Owns application startup, the Win32 message loop, telemetry orchestration, SCRAM, logging, settings, UI, themes, and graphics backends. It is the composition layer: it wires modules together but should not become a dumping ground for unrelated low-level platform code.
+The existing C++ application currently owns the legacy Win32 message loop, telemetry orchestration, SCRAM, logging, settings, UI, themes, and graphics backends. It remains available during migration. Its rendering and input subsystems will be retired only after the WPF frontend has stable service contracts and verified replacements.
 
 The application/core subtree is distinct from repository-level src/core: it contains Windows runtime helpers, anomaly detection, and typed snapshot adapters used by the application.
 
@@ -77,7 +83,12 @@ The runtime/login folder is reserved for the ami.png image used by the startup U
 
 ## Build entry point
 
-runtime/build.ps1 resolves:
+Build entry points:
+
+- `runtime/build.ps1` builds the legacy native C++ application and its tests.
+- `runtime/build-desktop.ps1` builds and publishes the .NET 10 WPF desktop beta to `runtime/build/wpf`.
+
+The native build entry point resolves:
 
 - $root to the runtime directory containing assets and generated output.
 - $projectRoot to the repository root.

@@ -285,7 +285,7 @@ foreach ($f in $nativeCpps) {
   $linkArgsStr += " `"$nativeObj`""
 }
 # Also add explicitly compiled files
-$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_TelemetryThreadRoot","native_EntityTracker","native_CorrelationEngine","native_StateStore","native_WindowsEventLogCollector")
+$extraObjFiles = @("native_AppWindowProc","native_GlslpPresetParser","native_NetworkCollectors","native_SchedulerCollector","native_OsKernelCollector","native_ReliabilityCollector","native_SecurityCollector","native_PowerCollector","native_ThermalCollector","native_LhmClient","native_HardwareBoardCollector","native_FilesystemCollector","native_RegistryCollector","native_AudioCollector","native_GpuDisplayCollector","native_ReferenceSeeder","native_SnapshotPoller","native_SnapshotConsumer","native_CrashHandling","native_EntityTracker","native_CorrelationEngine","native_StateStore","native_WindowsEventLogCollector")
 foreach ($name in $extraObjFiles) {
   $linkArgsStr += " `"$outputDir\$name.obj`""
 }
@@ -418,7 +418,7 @@ $extraUnits = @(
   @("$appSourceRoot\telemetry\snapshot\SnapshotPoller.cpp", "native_SnapshotPoller", $nativeCommon),
   @("$appSourceRoot\telemetry\snapshot\SnapshotConsumer.cpp", "native_SnapshotConsumer", $nativeCommon),
   @("$appSourceRoot\crash\CrashHandling.cpp", "native_CrashHandling", $nativeSimple),
-  @("$appSourceRoot\TelemetryThread.cpp", "native_TelemetryThreadRoot", $nativeCommon),
+
   @("$appSourceRoot\telemetry\state\EntityTracker.cpp", "native_EntityTracker", $nativeCommon),
   @("$appSourceRoot\telemetry\correlation\CorrelationEngine.cpp", "native_CorrelationEngine", $nativeCommon),
   @("$appSourceRoot\telemetry\state\StateStore.cpp", "native_StateStore", $nativeCommon),

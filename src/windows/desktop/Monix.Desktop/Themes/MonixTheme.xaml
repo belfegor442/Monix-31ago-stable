@@ -1,0 +1,180 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <FontFamily x:Key="MonixFont">pack://application:,,,/Assets/Fonts/#Perfect DOS VGA 437 Win</FontFamily>
+    <SolidColorBrush x:Key="CrtBlack" Color="#020502" />
+    <SolidColorBrush x:Key="CrtPanel" Color="#030904" />
+    <SolidColorBrush x:Key="CrtGreen" Color="#43F65B" />
+    <SolidColorBrush x:Key="CrtBright" Color="#83FF8C" />
+    <SolidColorBrush x:Key="CrtDim" Color="#268C3D" />
+    <SolidColorBrush x:Key="CrtGrid" Color="#12371B" />
+    <SolidColorBrush x:Key="CrtRed" Color="#FF3D32" />
+    <SolidColorBrush x:Key="CrtYellow" Color="#FFD64D" />
+    <SolidColorBrush x:Key="CrtCyan" Color="#31DBE8" />
+    <SolidColorBrush x:Key="CrtText" Color="#D0F4D3" />
+
+    <Style TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{StaticResource CrtText}" />
+        <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="PanelFrame" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource CrtPanel}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CrtGreen}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Margin" Value="4" />
+    </Style>
+
+    <Style x:Key="PanelTitle" TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Margin" Value="8,0,4,0" />
+    </Style>
+
+    <Style x:Key="TinyButton" TargetType="{x:Type Button}">
+        <Setter Property="Foreground" Value="{StaticResource CrtText}" />
+        <Setter Property="Background" Value="#030A04" />
+        <Setter Property="BorderBrush" Value="{StaticResource CrtGreen}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="ButtonBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="Background" Value="#103019" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource CrtGreen}" />
+                            <Setter Property="Foreground" Value="{StaticResource CrtBlack}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.42" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="WindowButton" TargetType="{x:Type Button}">
+        <Setter Property="Foreground" Value="{StaticResource CrtGreen}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="ChromeButton" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ChromeButton" Property="Background" Value="#103019" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="ChromeButton" Property="Background" Value="{StaticResource CrtGreen}" />
+                            <Setter Property="Foreground" Value="{StaticResource CrtBlack}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="CrtProgress" TargetType="{x:Type ProgressBar}">
+        <Setter Property="Foreground" Value="{StaticResource CrtGreen}" />
+        <Setter Property="Background" Value="#020402" />
+        <Setter Property="BorderBrush" Value="#238A35" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Height" Value="17" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ProgressBar}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            SnapsToDevicePixels="True">
+                        <Grid x:Name="PART_Track" ClipToBounds="True">
+                            <Rectangle x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                       Fill="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ThresholdBox" TargetType="{x:Type TextBox}">
+        <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+        <Setter Property="Background" Value="#020602" />
+        <Setter Property="BorderBrush" Value="{StaticResource CrtGreen}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4,1" />
+        <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="Height" Value="25" />
+    </Style>
+
+    <Style x:Key="MonixCheckBox" TargetType="{x:Type CheckBox}">
+        <Setter Property="Foreground" Value="{StaticResource CrtText}" />
+        <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type CheckBox}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="14" Height="14" BorderBrush="{StaticResource CrtGreen}"
+                                BorderThickness="1" Background="#020602"
+                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock x:Name="CheckMark" Text="X" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource CrtBright}" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Visibility="Collapsed" />
+                        </Border>
+                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                          RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource MonixCheckBox}" />
+</ResourceDictionary>

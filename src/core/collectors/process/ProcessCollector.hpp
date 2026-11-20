@@ -4,6 +4,7 @@
 #include "ProcessIdentity.hpp"
 #include "ProcessSnapshot.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -28,6 +29,11 @@ struct ProcessCollectorConfig {
   static ProcessCollectorConfig defaults();
 };
 
+struct ProcessCollectorStats {
+  std::size_t trackedCount = 0;
+  std::size_t initialSnapshotCount = 0;
+};
+
 class ProcessCollector {
 public:
   ProcessCollector();
@@ -43,6 +49,7 @@ public:
   void setCallback(ProcessEventCallback callback);
 
   ProcessSnapshot snapshot() const;
+  ProcessCollectorStats trackingStats() const;
   std::size_t trackedCount() const;
   std::size_t eventsEmitted() const;
   std::size_t initialSnapshotCount() const;
@@ -52,9 +59,17 @@ public:
   static ProcessId currentParentPid();
 
 private:
+  struct PendingEvent {
+    ProcessEventKind kind;
+    ObservationOrigin origin;
+    ProcessInfo info;
+  };
+
   void pollLoop();
-  void emitEvent(ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info);
-  void reconcile(const ProcessSnapshot& current, ObservationOrigin origin);
+  void reconcile(
+      const ProcessSnapshot& current,
+      ObservationOrigin origin,
+      std::vector<PendingEvent>& pendingEvents);
 
   ProcessCollectorConfig config_;
   ProcessEventCallback callback_;
@@ -66,7 +81,7 @@ private:
   mutable std::mutex mu_;
   std::thread poll_thread_;
   std::atomic<bool> running_{false};
-  bool stopping_{false};
+  bool stopping_ = false;
   std::condition_variable stop_cv_;
   std::atomic<std::size_t> events_emitted_{0};
 };

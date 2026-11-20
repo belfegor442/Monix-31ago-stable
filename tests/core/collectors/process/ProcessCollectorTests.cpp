@@ -639,8 +639,9 @@ static void test_initial_snapshot_tracks_processes() {
   collector.start();
   std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
-  std::size_t tracked = collector.trackedCount();
-  std::size_t initialCount = collector.initialSnapshotCount();
+  const ProcessCollectorStats tracking = collector.trackingStats();
+  const std::size_t tracked = tracking.trackedCount;
+  const std::size_t initialCount = tracking.initialSnapshotCount;
 
   ASSERT_TRUE(tracked > 0);
   ASSERT_EQ(tracked, initialCount);
@@ -665,72 +666,123 @@ static void test_initial_snapshot_marked_correctly() {
 static void test_process_appearing_after_snapshot() {
   TEST("Process appearing after snapshot: generates Started event");
   ProcessCollector collector;
+  ProcessCollectorConfig config = ProcessCollectorConfig::defaults();
+  config.poll_interval_ms = 100;
+
   std::atomic<int> startedCount{0};
   std::atomic<bool> gotPolling{false};
+  std::atomic<bool> callbackReadState{false};
+  std::atomic<DWORD> fixturePid{0};
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& /*info*/) {
-    if (kind == ProcessEventKind::Started && origin == ObservationOrigin::Polling) {
+  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+    const ProcessCollectorStats stats = collector.trackingStats();
+    if (kind == ProcessEventKind::Started &&
+        origin == ObservationOrigin::Polling &&
+        info.pid == fixturePid.load()) {
       startedCount++;
       gotPolling = true;
+      callbackReadState = stats.trackedCount > 0;
     }
   });
 
-  collector.start();
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  ASSERT_TRUE(collector.start(config));
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
 
   wchar_t exePath[] = L"C:\\Windows\\System32\\cmd.exe";
   wchar_t cmdLine[] = L"/c timeout /t 5 /nobreak >nul";
   STARTUPINFOW si1{};
   si1.cb = sizeof(si1);
   PROCESS_INFORMATION pi1{};
-  BOOL ok = CreateProcessW(
+  const BOOL ok = CreateProcessW(
     exePath, cmdLine,
     nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
     &si1, &pi1);
-  if (ok) {
-    CloseHandle(pi1.hProcess);
-    CloseHandle(pi1.hThread);
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  if (!ok) {
+    collector.stop();
+    FAIL("Could not create the process fixture");
+    return;
   }
 
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  fixturePid.store(pi1.dwProcessId);
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  while (!gotPolling.load() && std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+
+  TerminateProcess(pi1.hProcess, 0);
+  WaitForSingleObject(pi1.hProcess, 1000);
+  CloseHandle(pi1.hProcess);
+  CloseHandle(pi1.hThread);
   collector.stop();
 
-  ASSERT_TRUE(startedCount.load() >= 0);
+  ASSERT_TRUE(startedCount.load() >= 1);
+  ASSERT_TRUE(gotPolling.load());
+  ASSERT_TRUE(callbackReadState.load());
   PASS();
 }
 
 static void test_process_disappearing_generates_terminated() {
   TEST("Process disappearing: generates Terminated event");
   ProcessCollector collector;
-  std::atomic<int> terminatedCount{0};
+  ProcessCollectorConfig config = ProcessCollectorConfig::defaults();
+  config.poll_interval_ms = 100;
 
-  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin /*origin*/, const ProcessInfo& /*info*/) {
-    if (kind == ProcessEventKind::Terminated) terminatedCount++;
+  std::atomic<bool> sawStarted{false};
+  std::atomic<bool> sawTerminated{false};
+  std::atomic<DWORD> fixturePid{0};
+
+  collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
+    if (info.pid != fixturePid.load() || origin != ObservationOrigin::Polling) {
+      return;
+    }
+    if (kind == ProcessEventKind::Started) {
+      sawStarted = true;
+    } else if (kind == ProcessEventKind::Terminated) {
+      sawTerminated = true;
+    }
   });
 
-  collector.start();
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  ASSERT_TRUE(collector.start(config));
+  std::this_thread::sleep_for(std::chrono::milliseconds(250));
 
   STARTUPINFOW si{};
   si.cb = sizeof(si);
   PROCESS_INFORMATION pi{};
-  wchar_t exePath2[] = L"C:\\Windows\\System32\\cmd.exe";
-  wchar_t cmdLine2[] = L"/c exit";
-  if (CreateProcessW(
-    exePath2, cmdLine2,
+  wchar_t exePath[] = L"C:\\Windows\\System32\\cmd.exe";
+  wchar_t cmdLine[] = L"/c timeout /t 5 /nobreak >nul";
+  const BOOL created = CreateProcessW(
+    exePath, cmdLine,
     nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
-    &si, &pi)) {
-    CloseHandle(pi.hProcess);
-    CloseHandle(pi.hThread);
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    &si, &pi);
+  if (!created) {
+    collector.stop();
+    FAIL("Could not create the process fixture");
+    return;
   }
 
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
-  int finalTerminated = terminatedCount.load();
+  fixturePid.store(pi.dwProcessId);
+  const auto startedDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+  while (!sawStarted.load() && std::chrono::steady_clock::now() < startedDeadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+
+  if (sawStarted.load()) {
+    TerminateProcess(pi.hProcess, 0);
+    const auto terminatedDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!sawTerminated.load() && std::chrono::steady_clock::now() < terminatedDeadline) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+  } else {
+    TerminateProcess(pi.hProcess, 0);
+  }
+
+  WaitForSingleObject(pi.hProcess, 1000);
+  CloseHandle(pi.hProcess);
+  CloseHandle(pi.hThread);
   collector.stop();
 
-  ASSERT_TRUE(finalTerminated >= 0);
+  ASSERT_TRUE(sawStarted.load());
+  ASSERT_TRUE(sawTerminated.load());
   PASS();
 }
 
@@ -746,8 +798,9 @@ static void test_initial_snapshot_origin_is_initial() {
   collector.start();
   std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
-  std::size_t tracked = collector.trackedCount();
-  std::size_t initialCount = collector.initialSnapshotCount();
+  const ProcessCollectorStats tracking = collector.trackingStats();
+  const std::size_t tracked = tracking.trackedCount;
+  const std::size_t initialCount = tracking.initialSnapshotCount;
 
   ASSERT_TRUE(tracked > 0);
   ASSERT_EQ(tracked, initialCount);
@@ -767,12 +820,12 @@ static void test_polling_origin_after_initial() {
   config.capture_working_directory = false;
 
   std::atomic<bool> sawPollingOrigin{false};
-  DWORD fixturePid = 0;
+  std::atomic<DWORD> fixturePid{0};
 
   collector.setCallback([&](ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
     if (kind == ProcessEventKind::Started &&
         origin == ObservationOrigin::Polling &&
-        info.pid == fixturePid) {
+        info.pid == fixturePid.load()) {
       sawPollingOrigin.store(true);
     }
   });
@@ -820,7 +873,7 @@ static void test_polling_origin_after_initial() {
     return;
   }
 
-  fixturePid = child.dwProcessId;
+  fixturePid.store(child.dwProcessId);
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
   while (!sawPollingOrigin.load() && std::chrono::steady_clock::now() < deadline) {
     std::this_thread::sleep_for(std::chrono::milliseconds(25));

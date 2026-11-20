@@ -28,12 +28,16 @@ ProcessCollector::~ProcessCollector() {
 }
 
 bool ProcessCollector::start(ProcessCollectorConfig config) {
-  if (running_) return false;
+  std::lock_guard<std::mutex> lock(mu_);
+  if (running_ || stopping_ || poll_thread_.joinable()) return false;
+
   config_ = std::move(config);
-  running_ = true;
   stopping_ = false;
   events_emitted_ = 0;
+  tracked_.clear();
   initial_snapshot_ids_.clear();
+  suspended_pids_.clear();
+  previous_snapshot_ = ProcessSnapshot{};
 
   ProcessSnapshot snap;
   if (snap.capture(ProcessSnapshotCaptureMode::IdentityOnly)) {
@@ -44,26 +48,38 @@ bool ProcessCollector::start(ProcessCollectorConfig config) {
     }
   }
 
-  poll_thread_ = std::thread(&ProcessCollector::pollLoop, this);
+  running_ = true;
+  try {
+    poll_thread_ = std::thread(&ProcessCollector::pollLoop, this);
+  } catch (...) {
+    running_ = false;
+    stopping_ = false;
+    throw;
+  }
   return true;
 }
 
 bool ProcessCollector::stop() {
-  if (!running_) return false;
   {
     std::lock_guard<std::mutex> lock(mu_);
+    if (!running_) return false;
     stopping_ = true;
+    running_ = false;
   }
-  running_ = false;
   stop_cv_.notify_all();
 
   if (poll_thread_.joinable()) {
     poll_thread_.join();
   }
 
-  tracked_.clear();
-  initial_snapshot_ids_.clear();
-  suspended_pids_.clear();
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    tracked_.clear();
+    initial_snapshot_ids_.clear();
+    suspended_pids_.clear();
+    previous_snapshot_ = ProcessSnapshot{};
+    stopping_ = false;
+  }
   return true;
 }
 
@@ -72,17 +88,25 @@ bool ProcessCollector::isRunning() const {
 }
 
 void ProcessCollector::setCallback(ProcessEventCallback callback) {
+  std::lock_guard<std::mutex> lock(mu_);
   callback_ = std::move(callback);
 }
 
 ProcessSnapshot ProcessCollector::snapshot() const {
   std::lock_guard<std::mutex> lock(mu_);
-  ProcessSnapshot snap;
   return previous_snapshot_;
 }
 
+ProcessCollectorStats ProcessCollector::trackingStats() const {
+  std::lock_guard<std::mutex> lock(mu_);
+  return ProcessCollectorStats{
+    tracked_.size(),
+    initial_snapshot_ids_.size()
+  };
+}
+
 std::size_t ProcessCollector::trackedCount() const {
-  return tracked_.size();
+  return trackingStats().trackedCount;
 }
 
 std::size_t ProcessCollector::eventsEmitted() const {
@@ -90,10 +114,11 @@ std::size_t ProcessCollector::eventsEmitted() const {
 }
 
 std::size_t ProcessCollector::initialSnapshotCount() const {
-  return initial_snapshot_ids_.size();
+  return trackingStats().initialSnapshotCount;
 }
 
 bool ProcessCollector::wasInInitialSnapshot(ProcessInstanceId id) const {
+  std::lock_guard<std::mutex> lock(mu_);
   return initial_snapshot_ids_.find(id) != initial_snapshot_ids_.end();
 }
 
@@ -129,13 +154,29 @@ void ProcessCollector::pollLoop() {
   while (running_) {
     ProcessSnapshot current;
     if (current.capture(ProcessSnapshotCaptureMode::IdentityOnly)) {
-      std::lock_guard<std::mutex> lock(mu_);
-      ObservationOrigin origin = firstPoll
-        ? ObservationOrigin::InitialSnapshot
-        : ObservationOrigin::Polling;
-      reconcile(current, origin);
-      previous_snapshot_ = current;
-      firstPoll = false;
+      std::vector<PendingEvent> pendingEvents;
+      ProcessEventCallback callback;
+      {
+        std::lock_guard<std::mutex> lock(mu_);
+        if (!running_) {
+          break;
+        }
+
+        const ObservationOrigin origin = firstPoll
+          ? ObservationOrigin::InitialSnapshot
+          : ObservationOrigin::Polling;
+        reconcile(current, origin, pendingEvents);
+        previous_snapshot_ = current;
+        firstPoll = false;
+        callback = callback_;
+      }
+
+      for (const auto& event : pendingEvents) {
+        events_emitted_++;
+        if (callback) {
+          callback(event.kind, event.origin, event.info);
+        }
+      }
     }
 
     std::unique_lock<std::mutex> lock(mu_);
@@ -144,14 +185,16 @@ void ProcessCollector::pollLoop() {
   }
 }
 
-void ProcessCollector::emitEvent(ProcessEventKind kind, ObservationOrigin origin, const ProcessInfo& info) {
-  events_emitted_++;
-  if (callback_) {
-    callback_(kind, origin, info);
-  }
-}
+void ProcessCollector::reconcile(
+    const ProcessSnapshot& current,
+    ObservationOrigin origin,
+    std::vector<PendingEvent>& pendingEvents) {
+  const auto queueEvent = [&pendingEvents, origin](
+      ProcessEventKind kind,
+      const ProcessInfo& info) {
+    pendingEvents.push_back(PendingEvent{kind, origin, info});
+  };
 
-void ProcessCollector::reconcile(const ProcessSnapshot& current, ObservationOrigin origin) {
   for (const auto& info : current.processes()) {
     auto it = tracked_.find(info.instance_id);
     if (it == tracked_.end()) {
@@ -160,47 +203,54 @@ void ProcessCollector::reconcile(const ProcessSnapshot& current, ObservationOrig
         if (origin == ObservationOrigin::InitialSnapshot) {
           initial_snapshot_ids_.insert(info.instance_id);
         } else {
-          emitEvent(ProcessEventKind::Started, origin, info);
+          queueEvent(ProcessEventKind::Started, info);
         }
       }
     } else {
       if (!info.is_alive() && it->second.is_alive()) {
-        ProcessInfo terminated = info;
-        emitEvent(ProcessEventKind::Terminated, origin, terminated);
+        if (origin != ObservationOrigin::InitialSnapshot) {
+          queueEvent(ProcessEventKind::Terminated, info);
+        }
         tracked_.erase(it);
         initial_snapshot_ids_.erase(info.instance_id);
       } else if (config_.track_suspended) {
-        bool was_suspended = suspended_pids_.count(info.pid) > 0;
-        bool is_suspended = false;
+        const bool wasSuspended = suspended_pids_.count(info.pid) > 0;
+        bool isSuspended = false;
 
         HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, info.pid);
         if (hProc) {
           DWORD exitCode = 0;
           if (GetExitCodeProcess(hProc, &exitCode)) {
-            is_suspended = (exitCode == 259);
+            isSuspended = (exitCode == 259);
           }
           CloseHandle(hProc);
         }
 
-        if (is_suspended && !was_suspended) {
+        if (isSuspended && !wasSuspended) {
           suspended_pids_.insert(info.pid);
-          emitEvent(ProcessEventKind::Suspended, origin, info);
-        } else if (!is_suspended && was_suspended) {
+          if (origin != ObservationOrigin::InitialSnapshot) {
+            queueEvent(ProcessEventKind::Suspended, info);
+          }
+        } else if (!isSuspended && wasSuspended) {
           suspended_pids_.erase(info.pid);
-          emitEvent(ProcessEventKind::Resumed, origin, info);
+          if (origin != ObservationOrigin::InitialSnapshot) {
+            queueEvent(ProcessEventKind::Resumed, info);
+          }
         }
       }
     }
   }
 
-  auto removed = current.removedPids(previous_snapshot_);
+  const auto removed = current.removedPids(previous_snapshot_);
   for (ProcessId pid : removed) {
     auto it = tracked_.begin();
     while (it != tracked_.end()) {
       if (it->second.pid == pid) {
         ProcessInfo terminated = it->second;
         terminated.exit_time_ms = current.captureTimeMs();
-        emitEvent(ProcessEventKind::Terminated, origin, terminated);
+        if (origin != ObservationOrigin::InitialSnapshot) {
+          queueEvent(ProcessEventKind::Terminated, terminated);
+        }
         suspended_pids_.erase(pid);
         initial_snapshot_ids_.erase(it->first);
         it = tracked_.erase(it);

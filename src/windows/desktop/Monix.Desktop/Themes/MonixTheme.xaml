@@ -10,7 +10,12 @@
     <SolidColorBrush x:Key="CrtRed" Color="#FF3D32" />
     <SolidColorBrush x:Key="CrtYellow" Color="#FFD64D" />
     <SolidColorBrush x:Key="CrtCyan" Color="#31DBE8" />
-    <SolidColorBrush x:Key="CrtText" Color="#D0F4D3" />
+    <SolidColorBrush x:Key="CrtText" Color="#D8F5D9" />
+    <DrawingBrush x:Key="CrtScanlines" Viewport="0,0,1,4" ViewportUnits="Absolute" TileMode="Tile">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#26000000" Geometry="M 0,3 L 1,3 1,4 0,4 Z" />
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 
     <Style TargetType="{x:Type TextBlock}">
         <Setter Property="Foreground" Value="{StaticResource CrtText}" />
@@ -31,7 +36,7 @@
 
     <Style x:Key="PanelTitle" TargetType="{x:Type TextBlock}">
         <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
-        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontSize" Value="22" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Margin" Value="8,0,4,0" />
     </Style>
@@ -41,9 +46,9 @@
         <Setter Property="Background" Value="#030A04" />
         <Setter Property="BorderBrush" Value="{StaticResource CrtGreen}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="Padding" Value="2,1" />
         <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="Template">
@@ -79,7 +84,7 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource MonixFont}" />
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontSize" Value="24" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">

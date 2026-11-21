@@ -1,6 +1,6 @@
 # Monix WPF UI migration
 
-**Status:** Phase 1 — WPF visual shell built and runnable
+**Status:** Phase 1 — WPF visual shell built, runnable, and refined against the 1648 × 911 reference; pixel-level acceptance remains open
 **Target:** .NET 10 LTS, WPF, XAML, Windows x64
 
 ## Decision
@@ -28,6 +28,11 @@ It currently contains:
 - Window chrome, resize, minimize, maximize and close behaviour.
 - Working in-session demo log filtering, search visibility, clear, pause-state toggle, and text exports.
 - Demo charts and sample data, visually labelled as sample data and not presented as live measurements.
+- Reference-sized 1648 × 911 window composition, with the eight-panel geometry, title strip, panel dividers, progress bars, tables, charts and settings layout refined against the supplied screenshot.
+- Incorporated the pixel-style Monix mark and Perfect DOS VGA 437 font into the WPF asset pipeline; added a subtle scanline layer and adjusted text scale, spacing and control density.
+- Removed the extra WPF status footer because it is not present in the reference composition.
+
+The latest local visual review is saved as `runtime/build/monix-wpf-final-reference.png` (generated output; not a source asset). The screenshot is a close structural and typographic match, not yet certified pixel-identical. The original reference image still needs to be available as a local comparison source for automated overlay/difference measurement.
 
 ## Build and launch
 

@@ -28,6 +28,8 @@ public partial class MainWindow : Window
 
     private void Window_OnLoaded(object sender, RoutedEventArgs e)
     {
+        Left = Math.Max(0, (SystemParameters.PrimaryScreenWidth - ActualWidth) / 2);
+        Top = Math.Max(0, (SystemParameters.PrimaryScreenHeight - ActualHeight) / 2);
         _viewModel.CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
         _clockTimer.Start();
     }

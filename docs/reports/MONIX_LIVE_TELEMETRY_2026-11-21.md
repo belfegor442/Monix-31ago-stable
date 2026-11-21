@@ -1,6 +1,6 @@
 # Monix — integración de telemetría real en WPF
 
-Fecha: 21 de noviembre de 2026  
+Fecha: 21 de noviembre de 2026
 Ámbito: aplicación de escritorio WPF, .NET 10, Windows x64.
 
 ## Resultado
@@ -60,5 +60,5 @@ Se copia al subdirectorio hardware el auxiliar Monix.Hw.exe, LibreHardwareMonito
 
 ## Artefacto de ejecución
 
-Publicación local de validación: runtime/build/wpf/Monix.exe  
+Publicación local de validación: runtime/build/wpf/Monix.exe
 Script de publicación: runtime/build-desktop.ps1

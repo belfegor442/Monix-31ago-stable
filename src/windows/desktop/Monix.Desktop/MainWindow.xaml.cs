@@ -1,125 +1,105 @@
-using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
-using Microsoft.Win32;
-using Monix.Desktop.ViewModels;
 
 namespace Monix.Desktop;
 
 public partial class MainWindow : Window
 {
-    private readonly DashboardViewModel _viewModel;
-    private readonly DispatcherTimer _clockTimer;
+    private const double ReferenceWidth = 1536.0;
+    private const double ReferenceHeight = 1024.0;
+    private const int WmDpiChanged = 0x02E0;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
 
     public MainWindow()
     {
         InitializeComponent();
-        _viewModel = new DashboardViewModel();
-        DataContext = _viewModel;
-
-        _clockTimer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromSeconds(1)
-        };
-        _clockTimer.Tick += (_, _) =>
-            _viewModel.CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
-        Closed += (_, _) => _clockTimer.Stop();
     }
 
-    private void Window_OnLoaded(object sender, RoutedEventArgs e)
+    private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        Left = Math.Max(0, (SystemParameters.PrimaryScreenWidth - ActualWidth) / 2);
-        Top = Math.Max(0, (SystemParameters.PrimaryScreenHeight - ActualHeight) / 2);
-        _viewModel.CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
-        _clockTimer.Start();
+        var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(WindowProcedureHook);
+        ApplyReferenceSize();
     }
 
-    private void WindowMinimize_Click(object sender, RoutedEventArgs e) =>
+    private IntPtr WindowProcedureHook(
+        IntPtr hwnd,
+        int message,
+        IntPtr wParam,
+        IntPtr lParam,
+        ref bool handled)
+    {
+        if (message == WmDpiChanged)
+        {
+            // Let WPF process WM_DPICHANGED first, then preserve the reference's
+            // physical pixel dimensions on the destination monitor.
+            Dispatcher.BeginInvoke(
+                new Action(ApplyReferenceSize),
+                DispatcherPriority.ApplicationIdle);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void ApplyReferenceSize()
+    {
+        if (WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        var handle = new WindowInteropHelper(this).Handle;
+        var dpi = GetDpiForWindow(handle);
+        if (dpi == 0)
+        {
+            return;
+        }
+
+        var scale = dpi / 96.0;
+        var targetWidth = ReferenceWidth / scale;
+        var targetHeight = ReferenceHeight / scale;
+
+        var widthDelta = Width - targetWidth;
+        var heightDelta = Height - targetHeight;
+
+        Width = targetWidth;
+        Height = targetHeight;
+        Left += widthDelta / 2.0;
+        Top += heightDelta / 2.0;
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed)
+        {
+            DragMove();
+        }
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e)
+    {
         WindowState = WindowState.Minimized;
+    }
 
-    private void WindowMaximize_Click(object sender, RoutedEventArgs e) =>
-        ToggleMaximize();
-
-    private void WindowClose_Click(object sender, RoutedEventArgs e) =>
-        Close();
-
-    private void ToggleMaximize() =>
+    private void Maximize_Click(object sender, RoutedEventArgs e)
+    {
         WindowState = WindowState == WindowState.Maximized
             ? WindowState.Normal
             : WindowState.Maximized;
 
-    private void LogSearchButton_Click(object sender, RoutedEventArgs e)
-    {
-        LogSearchBox.Visibility = LogSearchBox.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        if (LogSearchBox.Visibility == Visibility.Visible)
-            LogSearchBox.Focus();
-        else
+        if (WindowState == WindowState.Normal)
         {
-            LogSearchBox.Clear();
-            _viewModel.SearchLogs(string.Empty);
+            ApplyReferenceSize();
         }
     }
 
-    private void LogSearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
-        _viewModel.SearchLogs(LogSearchBox.Text);
-
-    private void LogFilterButton_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.ToggleLogFilter();
-
-    private void LogPauseButton_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.TogglePause();
-
-    private void LogClearButton_Click(object sender, RoutedEventArgs e)
+    private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "¿Vaciar los registros de muestra de esta sesión?",
-                "Monix · Limpiar registro", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
-            _viewModel.ClearLogs();
-    }
-
-    private void LogExportButton_Click(object sender, RoutedEventArgs e) =>
-        ExportText("Monix-log-demo.txt", _viewModel.Logs.Select(row =>
-            $"{row.Time}\t{row.Source}\t{row.Level}\t{row.Id}\t{row.Message}"));
-
-    private void EventsRefreshButton_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.RefreshEvents();
-
-    private void EventsFilterButton_Click(object sender, RoutedEventArgs e) =>
-        _viewModel.ToggleEventFilter();
-
-    private void EventsExportButton_Click(object sender, RoutedEventArgs e) =>
-        ExportText("Monix-windows-events-demo.txt", _viewModel.Events.Select(row =>
-            $"{row.Channel}\t{row.Id}\t{row.Level}\t{row.Timestamp}"));
-
-    private void ExportText(string suggestedName, IEnumerable<string> lines)
-    {
-        var dialog = new SaveFileDialog
-        {
-            FileName = suggestedName,
-            Filter = "Archivo de texto (*.txt)|*.txt|Todos los archivos (*.*)|*.*",
-            AddExtension = true,
-            DefaultExt = ".txt"
-        };
-
-        if (dialog.ShowDialog(this) != true)
-            return;
-
-        try
-        {
-            File.WriteAllLines(dialog.FileName, lines);
-            MessageBox.Show(this, "Exportación completada.", "Monix",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (IOException ex)
-        {
-            MessageBox.Show(this, "No se pudo guardar el archivo.\n" + ex.Message,
-                "Monix · Error de exportación", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            MessageBox.Show(this, "No hay permisos para guardar en esa ubicación.\n" + ex.Message,
-                "Monix · Error de exportación", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        Close();
     }
 }

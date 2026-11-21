@@ -19,5 +19,7 @@
   <ItemGroup>
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\MonixLogo.png" />
+    <Resource Include="Assets\Reference\Monix-CRT-Reference.png" />
+    <Resource Include="Assets\Extracted\Reference\*.png" />
   </ItemGroup>
 </Project>

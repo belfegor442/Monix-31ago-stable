@@ -39,6 +39,7 @@ When background mode is active, the normal window-close event is cancelled and t
 | Release WPF build, .NET SDK 10.0.404 | PASS |
 | Window and tray ICO packaged | PASS; 32×32 ICO opened with System.Drawing |
 | All three General behaviour checkboxes present and enabled | PASS via UI Automation |
+| General LIVE TELEMETRY shortcut | PASS; opens the Sensors tab and sensor rows are present |
 | Start with Windows | PASS; Run value written with quoted absolute apphost path |
 | Disable start with Windows | PASS; Run value removed |
 | Settings persistence | PASS; all three Boolean values read back from settings.json |

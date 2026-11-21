@@ -591,7 +591,7 @@
                             <StackPanel Grid.Column="1" Margin="9,0,0,0">
                                 <TextBlock Text="Estado de hardware:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />
                                 <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" />
-                                <Button Content="LIVE TELEMETRY" IsEnabled="False" Style="{StaticResource TinyButton}" Margin="0,6,0,0" />
+                                <Button Content="LIVE TELEMETRY" Tag="Sensores" Click="SettingsTab_Click" AutomationProperties.HelpText="Abrir la lista de sensores en tiempo real" Style="{StaticResource TinyButton}" Margin="0,6,0,0" />
                             </StackPanel>
                         </Grid>
                         <Border Grid.Row="6" BorderBrush="{StaticResource CrtRed}" BorderThickness="0,1,0,0">

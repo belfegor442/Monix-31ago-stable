@@ -29,6 +29,7 @@ It contains:
 - Log search, filtering, pause/resume, clear and TXT export.
 - Windows Event Log refresh, filtering and TXT export.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
+- The General tab's LIVE TELEMETRY action opens the detailed Sensors tab.
 - Four editable warning thresholds and three General behaviour options persisted to the local user profile.
 - Per-user Windows startup registration through the HKCU Run key.
 - Minimize-on-start behaviour and notification-area mode with Open and Exit commands.

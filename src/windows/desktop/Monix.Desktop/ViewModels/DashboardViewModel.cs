@@ -72,6 +72,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private int _errorCount;
     private int _criticalCount;
     private bool _hardwareProviderLogged;
+    private bool _processSourceActive;
+    private bool _hardwareSourceActive;
+    private bool _eventLogSourceActive;
+    private bool _networkSourceActive;
     private int _sensorCountLogged = -1;
     private int _selectedProcessId = Environment.ProcessId;
     private IReadOnlyList<ProcessMetric> _latestProcessMetrics = Array.Empty<ProcessMetric>();
@@ -127,6 +131,35 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<double> DiskIoHistory { get; } = new();
     public ObservableCollection<double> NetworkDownHistory { get; } = new();
     public ObservableCollection<double> NetworkUpHistory { get; } = new();
+
+    public bool IsProcessSourceActive
+    {
+        get => _processSourceActive;
+        private set => SetField(ref _processSourceActive, value);
+    }
+
+    public bool IsHardwareSourceActive
+    {
+        get => _hardwareSourceActive;
+        private set => SetField(ref _hardwareSourceActive, value);
+    }
+
+    public bool IsEventLogSourceActive
+    {
+        get => _eventLogSourceActive;
+        private set => SetField(ref _eventLogSourceActive, value);
+    }
+
+    public bool IsNetworkSourceActive
+    {
+        get => _networkSourceActive;
+        private set => SetField(ref _networkSourceActive, value);
+    }
+
+    public bool IsMonixSourceActive => true;
+    public string EventSourceStatusText => _eventLogSourceActive
+        ? $"{_allEvents.Count} eventos accesibles en System y Application."
+        : "Registro de eventos sin lecturas disponibles.";
 
     public string SelectedSettingsTab
     {
@@ -401,6 +434,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         NetworkAdapter = snapshot.NetworkAdapter;
         NetworkIpv4 = snapshot.NetworkIpv4;
         NetworkDns = snapshot.NetworkDns;
+        IsHardwareSourceActive = snapshot.HardwareProviderAvailable && snapshot.HardwareSensorCount > 0;
+        IsNetworkSourceActive = !string.IsNullOrWhiteSpace(snapshot.NetworkIpv4) &&
+                                snapshot.NetworkIpv4 != "N/D" &&
+                                snapshot.NetworkAdapter != "Sin adaptador activo";
         NetworkDownloadText = FormatNetworkRate(snapshot.NetworkDownloadMbps);
         NetworkUploadText = FormatNetworkRate(snapshot.NetworkUploadMbps);
         _networkLatencyMilliseconds = snapshot.NetworkLatencyMilliseconds;
@@ -543,6 +580,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private void UpdateProcesses(IReadOnlyList<ProcessMetric> metrics)
     {
         _latestProcessMetrics = metrics;
+        IsProcessSourceActive = metrics.Count > 0;
         if (!metrics.Any(metric => metric.Pid == _selectedProcessId))
             _selectedProcessId = metrics.Count > 0 ? metrics[0].Pid : 0;
 
@@ -731,6 +769,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
                 entry.Timestamp,
                 entry.Provider,
                 entry.Message)));
+            IsEventLogSourceActive = _allEvents.Count > 0;
+            OnPropertyChanged(nameof(EventSourceStatusText));
 
             RefreshErrorCounts();
             RefreshSummary();
@@ -753,6 +793,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
+            IsEventLogSourceActive = false;
+            OnPropertyChanged(nameof(EventSourceStatusText));
             AddLog("Windows Event Log", "ERROR", "EVENTLOG", ex.Message);
         }
     }

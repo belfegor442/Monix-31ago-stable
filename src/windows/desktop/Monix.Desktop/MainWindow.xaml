@@ -464,11 +464,11 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Fuentes de monitoreo:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
-                                <CheckBox Content="Procesos de Windows" IsChecked="True" IsEnabled="False" />
-                                <CheckBox Content="Hardware y sensores" IsChecked="True" IsEnabled="False" />
-                                <CheckBox Content="Registro de eventos" IsChecked="True" IsEnabled="False" />
-                                <CheckBox Content="Red de Windows" IsChecked="True" IsEnabled="False" />
-                                <CheckBox Content="Componentes de Monix" IsChecked="True" IsEnabled="False" />
+                                <CheckBox Content="Procesos de Windows" IsChecked="{Binding IsProcessSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="Muestreo de procesos del sistema" />
+                                <CheckBox Content="Hardware y sensores" IsChecked="{Binding IsHardwareSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="{Binding HardwareProviderStatusText}" />
+                                <CheckBox Content="Registro de eventos" IsChecked="{Binding IsEventLogSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="{Binding EventSourceStatusText}" />
+                                <CheckBox Content="Red de Windows" IsChecked="{Binding IsNetworkSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="{Binding NetworkAdapterDisplay}" />
+                                <CheckBox Content="Componentes de Monix" IsChecked="{Binding IsMonixSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="Registro interno de actividad de Monix" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="9,0,0,0">
                                 <TextBlock Text="Estado de monitorización:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />

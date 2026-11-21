@@ -224,7 +224,13 @@
                             <ItemsControl ItemsSource="{Binding Processes}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Height="29" Margin="0,0,0,1" Background="{Binding RowBackground}" PreviewMouseLeftButtonUp="ProcessRow_MouseLeftButtonUp" Cursor="Hand">
+                                        <Button Height="29" Margin="0,0,0,1" Padding="0" Background="Transparent" BorderThickness="0" Click="ProcessRow_Click" Cursor="Hand" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Pid}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <Grid Height="29" Background="{Binding RowBackground}">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="64" /><ColumnDefinition Width="66" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Pid}" Margin="3,0" />
                                             <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="2,0" TextTrimming="CharacterEllipsis" />
@@ -232,6 +238,7 @@
                                             <TextBlock Grid.Column="3" Text="{Binding Memory}" Margin="2,0" />
                                             <TextBlock Grid.Column="4" Text="{Binding State}" Foreground="{StaticResource CrtGreen}" Margin="2,0" />
                                         </Grid>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

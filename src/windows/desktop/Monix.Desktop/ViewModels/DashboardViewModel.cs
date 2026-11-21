@@ -617,6 +617,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             query = query.Where(row =>
                 row.Source.Contains(_logSearch, StringComparison.OrdinalIgnoreCase) ||
                 row.Level.Contains(_logSearch, StringComparison.OrdinalIgnoreCase) ||
+                row.Id.Contains(_logSearch, StringComparison.OrdinalIgnoreCase) ||
                 row.Message.Contains(_logSearch, StringComparison.OrdinalIgnoreCase));
         }
 

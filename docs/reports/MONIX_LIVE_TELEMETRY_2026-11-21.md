@@ -44,8 +44,9 @@ Se copia al subdirectorio hardware el auxiliar Monix.Hw.exe, LibreHardwareMonito
 - Comprobada mediante UI Automation la presencia de los ocho paneles: System/Overview, Hardware, Processes, Performance, Log, Windows Events, Network y Settings.
 - Comprobada la geometría de la ventana en el monitor de prueba: 1680 × 900 unidades WPF, equivalentes a 2520 × 1350 píxeles físicos a 144 DPI. Los ocho encabezados quedan dentro del área de la ventana.
 - La lectura de procesos, RAM, disco, red y eventos devuelve datos del equipo en ejecución; LibreHardwareMonitor transmite lecturas.
-- Validada con UI Automation la selección de una fila de proceso: al seleccionar RazerCortex.exe, el panel de detalles cambia desde Monix.exe y actualiza la selección.
-- Verificados cuatro umbrales editables, búsqueda, filtrado, pausa, limpieza y exportación mediante el árbol de controles disponibles.
+- Validada con UI Automation la selección de una fila de proceso mediante InvokePattern: al seleccionar RazerCortex.exe, el panel de detalles cambia de Monix.exe a RazerCortex.exe.
+- Verificados cuatro umbrales editables con sus valores actuales (CPU 90, GPU 90, RAM 90 y temperatura 80).
+- Los controles de búsqueda, filtrado, pausa, limpieza, exportación y actualización de eventos aparecen habilitados y conectados a sus manejadores; no se ha automatizado de extremo a extremo el guardado de exportaciones ni el diálogo de confirmación de limpieza.
 - Capturada la ventana completa mediante PrintWindow; se observan los ocho paneles, las cuatro gráficas y datos variables de varias muestras.
 - El XML XAML se valida y la publicación Release se completa sin advertencias ni errores en el registro final.
 

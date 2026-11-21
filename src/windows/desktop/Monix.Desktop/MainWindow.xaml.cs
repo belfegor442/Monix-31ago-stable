@@ -56,7 +56,7 @@ public partial class MainWindow : Window
             ? WindowState.Normal
             : WindowState.Maximized;
 
-    private void ProcessRow_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void ProcessRow_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: ProcessRow row } &&
             int.TryParse(row.Pid, out var processId))

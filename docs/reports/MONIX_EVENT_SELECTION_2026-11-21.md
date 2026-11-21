@@ -1,6 +1,6 @@
 # Monix — selectable Windows events and live event details
 
-Date: 21 November 2026  
+Date: 21 November 2026
 Target: WPF .NET 10, Windows x64.
 
 ## Changes

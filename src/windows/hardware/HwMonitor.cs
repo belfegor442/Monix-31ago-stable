@@ -203,6 +203,7 @@ namespace MonixHw {
         if (!s.Value.HasValue) continue;
         float v = s.Value.Value;
         if (float.IsNaN(v) || float.IsInfinity(v) || v < 0.0f) continue;
+        if (s.SensorType == SensorType.Temperature && v <= 0.0f) continue;
         col.Sensors++;
         if (col.Readings.Count < 256) {
           col.Readings.Add(new SensorReading {

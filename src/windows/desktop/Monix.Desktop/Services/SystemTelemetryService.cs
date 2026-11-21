@@ -56,6 +56,9 @@ public sealed class SystemTelemetryService : IDisposable
         var diskIo = _diskCounters.Read();
         var processes = ReadProcesses(elapsed);
         var cpu = hardware is { CpuLoad: >= 0 } ? hardware.CpuLoad : ReadCpuLoad();
+        var cpuClockMHz = hardware is { CpuClockMHz: > 0 }
+            ? hardware.CpuClockMHz
+            : ReadWindowsCpuClockMHz();
         double? gpu = hardware is { GpuLoad: >= 0 } ? hardware.GpuLoad : null;
 
         return new SystemTelemetrySnapshot(
@@ -71,7 +74,7 @@ public sealed class SystemTelemetryService : IDisposable
             GpuTemperature: Available(hardware?.GpuTemperature ?? -1),
             BoardTemperature: Available(hardware?.BoardTemperature ?? -1),
             VrmTemperature: Available(hardware?.VrmTemperature ?? -1),
-            CpuClockMHz: Available(hardware?.CpuClockMHz ?? -1),
+            CpuClockMHz: Available(cpuClockMHz ?? -1),
             GpuClockMHz: Available(hardware?.GpuClockMHz ?? -1),
             GpuMemoryUsedMb: Available(hardware?.GpuMemoryUsedMb ?? -1),
             GpuMemoryTotalMb: Available(hardware?.GpuMemoryTotalMb ?? -1),
@@ -216,6 +219,50 @@ public sealed class SystemTelemetryService : IDisposable
             return 0;
 
         return Math.Clamp((totalDelta - idleDelta) * 100.0 / totalDelta, 0, 100);
+    }
+
+    private static double? ReadWindowsCpuClockMHz()
+    {
+        var processorCount = Math.Max(Environment.ProcessorCount, 1);
+        var structureSize = Marshal.SizeOf<ProcessorPowerInformation>();
+        var bufferSize = checked(structureSize * processorCount);
+        var buffer = Marshal.AllocHGlobal(bufferSize);
+
+        try
+        {
+            const int processorInformation = 11;
+            var status = CallNtPowerInformation(
+                processorInformation,
+                IntPtr.Zero,
+                0,
+                buffer,
+                (uint)bufferSize);
+            if (status != 0)
+                return null;
+
+            var frequencies = new List<double>(processorCount);
+            for (var index = 0; index < processorCount; index++)
+            {
+                var item = Marshal.PtrToStructure<ProcessorPowerInformation>(
+                    IntPtr.Add(buffer, index * structureSize));
+                if (item.CurrentMhz > 0)
+                    frequencies.Add(item.CurrentMhz);
+            }
+
+            return frequencies.Count == 0 ? null : frequencies.Average();
+        }
+        catch (DllNotFoundException)
+        {
+            return null;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return null;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
     }
 
     private static MemorySnapshot ReadMemory()
@@ -550,6 +597,25 @@ public sealed class SystemTelemetryService : IDisposable
 
         _diskCounters.Dispose();
         _shutdown.Dispose();
+    }
+
+    [DllImport("powrprof.dll")]
+    private static extern uint CallNtPowerInformation(
+        int informationLevel,
+        IntPtr inputBuffer,
+        uint inputBufferLength,
+        IntPtr outputBuffer,
+        uint outputBufferLength);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessorPowerInformation
+    {
+        public uint Number;
+        public uint MaxMhz;
+        public uint CurrentMhz;
+        public uint MhzLimit;
+        public uint MaxIdleState;
+        public uint CurrentIdleState;
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

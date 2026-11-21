@@ -1,7 +1,7 @@
 # Monix WPF UI migration
 
-**Status:** WPF desktop shell and live telemetry integrated; pixel-level visual acceptance remains open
-**Target:** .NET 10 LTS, WPF, XAML, Windows x64
+**Status:** WPF desktop shell, live telemetry, detailed hardware sensors and local threshold settings integrated; pixel-level visual acceptance remains open
+**Target:** .NET 10, WPF, XAML, Windows x64
 
 ## Decision
 
@@ -22,16 +22,70 @@ It contains:
 - .NET 10 Windows Desktop project targeting `net10.0-windows`.
 - WPF `App.xaml`, dashboard window, and a separate theme dictionary.
 - Eight-panel dashboard arranged as a four-column, two-row composition.
-- Live data binding for hardware, processes, performance history, logs, Windows events, network and thresholds.
-- A one-second UI refresh cycle and rolling graph histories.
+- Live data binding for system overview, hardware, processes, performance history, logs, Windows events, network and settings.
+- A one-second telemetry refresh cycle and rolling histories of 80 samples per graph.
 - LibreHardwareMonitor helper process, isolated with its older .NET Framework dependencies under the `hardware` subdirectory of the published package.
 - Process selection and live detail fields (PID, CPU, working set, priority and executable description).
 - Log search, filtering, pause/resume, clear and TXT export.
 - Windows Event Log refresh, filtering and TXT export.
-- Editable CPU, GPU, RAM and temperature warning thresholds.
+- Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
+- Four editable warning thresholds, persisted to the local user profile.
 - Window chrome, resize, minimize, maximize and close behaviour.
 
-Values that the operating system or sensor provider cannot supply are rendered as `N/D`. They are not filled with invented readings. On the test machine LibreHardwareMonitor supplied GPU temperature and load, but not a valid CPU temperature/frequency reading. Network latency is also not yet measured.
+Values that the operating system or sensor provider cannot supply are rendered as `N/D`. They are not filled with invented readings. On the test machine LibreHardwareMonitor provides GPU temperature/load and 136 valid detailed sensor readings, but does not provide a valid CPU temperature or CPU frequency. Those remain `N/D`.
+
+## Hardware sensor pipeline
+
+The native helper is `src/windows/hardware/HwMonitor.cs`. It uses the packaged LibreHardwareMonitor library and emits a JSON stream to the WPF process.
+
+Every reading includes:
+
+- Sensor identifier (provider identifier combined with sensor type and sensor name to preserve distinct channels).
+- Hardware group and device name.
+- Sensor name and type.
+- Numeric reading and unit (°C, RPM, %, MHz, W, V, A, MB/s or MB where the provider supplies that category).
+
+The stream is capped at 256 entries per sample and ignores null, negative, NaN and infinite values. The view model keys rows by stable sensor identifier, updates values in place, and retains distinct sensors even where LibreHardwareMonitor happens to reuse a provider identifier for two channels. The Settings > Sensors tab displays the live collection in a scrollable table.
+
+Validation on the development PC:
+
+- Helper JSON parsed successfully.
+- 136 reported readings.
+- 136 unique sensor identifiers after disambiguation.
+- 136 detailed rows in the WPF view model.
+- The provider count and view-model row count matched.
+- CPU total and GPU sensors were present in the UI Automation tree.
+
+## Network telemetry
+
+The network panel now selects the active adapter with the default IPv4 gateway rather than choosing an adapter solely because its lifetime byte counters are largest. Rates and cumulative RX/TX values are sampled from that selected interface, so adapter name, address, DNS and traffic refer to the same network interface.
+
+A background ICMP task probes the default IPv4 gateway every two seconds. The UI labels this measurement **LAN latency** because it measures the local router/gateway, not an arbitrary Internet host. If the gateway cannot be reached, the field displays `N/D`.
+
+Development-PC validation returned:
+
+- Adapter: Realtek Gaming 2.5GbE Family Controller.
+- IPv4: 192.168.1.128.
+- Gateway: 192.168.1.1.
+- LAN latency: below 1 ms during the validation interval.
+
+## Settings and persistence
+
+The Settings panel contains five tabs:
+
+- **General:** active monitoring sources and provider status.
+- **Monitoreo:** enabled feeds and sampling cadence.
+- **Alertas:** CPU, GPU, RAM and temperature thresholds.
+- **Visualización:** active font/rendering and graph-history configuration.
+- **Sensores:** live hardware sensor table.
+
+CPU, GPU and RAM thresholds are clamped to 1–100; temperature is clamped to 1–120 °C. Changes are saved when the field loses focus, using an atomic temporary-file replacement under:
+
+`%LOCALAPPDATA%\North Assembly\Monix\settings.json`
+
+The settings store loads defaults when no file exists or when the file cannot be read. A restart test changed the CPU threshold to 87, closed and relaunched Monix, verified 87 was restored, then restored the default 90. The four initial thresholds on the test profile are CPU 90, GPU 90, RAM 90 and temperature 80.
+
+Startup behaviour toggles (such as start with Windows and background mode) remain disabled because those behaviours have not yet been implemented. The UI does not claim they work.
 
 ## Typeface
 
@@ -92,14 +146,27 @@ The following remain native or have not yet been fully ported to the WPF fronten
 - Existing settings registry and configuration migration.
 - SCRAM diagnostics and risk engine.
 - Native update and startup flows.
-- Several hardware sensors not exposed by the current provider/hardware combination.
-- Network latency measurement.
+- Some hardware sensors not exposed by the current provider/hardware combination.
+- Internet-host latency (the current network latency field measures the local default gateway only).
 
-The WPF Settings panel currently disables checkboxes for features that do not yet have an implementation, rather than presenting them as working settings.
+The WPF Settings panel keeps options disabled when they do not yet have an implementation.
+
+## Validation record — 21 November 2026
+
+- Native build completed: 282 compilation units verified, zero compiler warnings; the hardware helper rebuilt.
+- Hardware JSON: 136 readings, 136 distinct identifiers, all finite and nonnegative.
+- WPF Release publish completed with .NET SDK 10.0.404.
+- UI Automation switched through all five Settings tabs.
+- The four alert threshold editors were present and exposed 90, 90, 90 and 80.
+- Settings persistence across application restart was verified.
+- The sensor table reported 136 rows, matching the helper's 136 readings.
+- LAN gateway latency field displayed below 1 ms during the test.
+
+Native Quick QA run `20261121-145840-473` completed with 968 PASS, 0 FAIL, 74 SKIPPED, 0 BLOCKED and 0 ERROR. This is the native Quick profile; it is not a WPF end-to-end test suite.
 
 ## Visual fidelity rules
 
-The supplied screenshot is a design reference, not evidence that the WPF window is pixel-identical. Measured glyph-region bounds for the window title, first four panel headings and MONIX wordmark have been compared after normalizing screenshots to the same dimensions. Their text bounding boxes are now close to the reference, but the whole window is not certified pixel-perfect.
+The supplied screenshot is a design reference, not evidence that the WPF window is pixel-identical. Measured glyph-region bounds for the window title, first four panel headings and MONIX wordmark have been compared after normalizing screenshots to the same dimensions. Their text bounding boxes are close to the reference, but the whole window is not certified pixel-perfect.
 
 Final visual acceptance still requires a complete same-resolution pixel-difference pass covering:
 

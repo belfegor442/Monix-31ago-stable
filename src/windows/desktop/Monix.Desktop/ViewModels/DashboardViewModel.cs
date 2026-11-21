@@ -64,6 +64,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _eventDetailsLevel = "Nivel: N/D";
     private string _eventDetailsId = "ID: N/D";
     private string _eventDetailsMessage = "Mensaje: selecciona un evento.";
+    private EventRow? _selectedEvent;
     private int _cpuWarningThreshold = 90;
     private int _gpuWarningThreshold = 90;
     private int _ramWarningThreshold = 90;
@@ -774,22 +775,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
             RefreshErrorCounts();
             RefreshSummary();
+            _selectedEvent = _allEvents.FirstOrDefault();
             RefreshEventsView();
-            var newest = _allEvents.FirstOrDefault();
-            if (newest is not null)
-            {
-                EventDetailsChannel = $"Canal: {newest.Channel} · {newest.Provider}";
-                EventDetailsLevel = $"Nivel: {newest.Level}";
-                EventDetailsId = $"ID: {newest.Id}";
-                EventDetailsMessage = $"Mensaje: {newest.Message}";
-            }
-            else
-            {
-                EventDetailsChannel = "Canal: sin eventos accesibles";
-                EventDetailsLevel = "Nivel: N/D";
-                EventDetailsId = "ID: N/D";
-                EventDetailsMessage = "Mensaje: Windows no ha devuelto eventos para esta consulta.";
-            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
@@ -799,15 +786,50 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void SelectEvent(EventRow row)
+    {
+        if (!_allEvents.Contains(row))
+            return;
+
+        _selectedEvent = row;
+        UpdateEventDetails(row);
+    }
+
+    private void UpdateEventDetails(EventRow? row)
+    {
+        foreach (var visibleRow in Events)
+            visibleRow.IsSelected = ReferenceEquals(visibleRow, row);
+
+        if (row is null)
+        {
+            EventDetailsChannel = "Canal: sin eventos accesibles";
+            EventDetailsLevel = "Nivel: N/D";
+            EventDetailsId = "ID: N/D";
+            EventDetailsMessage = "Mensaje: Windows no ha devuelto eventos para esta consulta.";
+            return;
+        }
+
+        EventDetailsChannel = $"Canal: {row.Channel} · {row.Provider}";
+        EventDetailsLevel = $"Nivel: {row.Level}";
+        EventDetailsId = $"ID: {row.Id}";
+        EventDetailsMessage = $"Mensaje: {row.Message}";
+    }
+
     private void RefreshEventsView()
     {
         Events.Clear();
-        var query = _allEvents.AsEnumerable();
+        IEnumerable<EventRow> query = _allEvents;
         if (_showEventErrors)
             query = query.Where(row => row.Level is "Error" or "Critical" or "Warning");
 
-        foreach (var row in query.Take(50))
+        var visibleRows = query.Take(50).ToArray();
+        foreach (var row in visibleRows)
             Events.Add(row);
+
+        if (_selectedEvent is null || !visibleRows.Contains(_selectedEvent))
+            _selectedEvent = visibleRows.FirstOrDefault();
+
+        UpdateEventDetails(_selectedEvent);
     }
 
     private void AddLog(string source, string level, string id, string message)
@@ -1043,12 +1065,42 @@ public sealed record EventRow(
     string Level,
     string Timestamp,
     string Provider,
-    string Message)
+    string Message) : INotifyPropertyChanged
 {
+    private static readonly Brush SelectedRowBrush = CreateSelectedRowBrush();
+    private bool _isSelected;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string AutomationName => $"{Channel} · {Id} · {Timestamp}";
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+                return;
+
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowBackground)));
+        }
+    }
+
+    public Brush RowBackground => IsSelected ? SelectedRowBrush : Brushes.Transparent;
+
     public Brush LevelBrush => Level switch
     {
         "Critical" or "Error" => Brushes.OrangeRed,
         "Warning" => Brushes.Gold,
         _ => Brushes.DeepSkyBlue
     };
+
+    private static Brush CreateSelectedRowBrush()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x00, 0x36, 0x0C));
+        brush.Freeze();
+        return brush;
+    }
 }

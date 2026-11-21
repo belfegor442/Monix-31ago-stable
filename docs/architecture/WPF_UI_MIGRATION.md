@@ -27,7 +27,7 @@ It contains:
 - LibreHardwareMonitor helper process, isolated with its older .NET Framework dependencies under the `hardware` subdirectory of the published package.
 - Process selection and live detail fields (PID, CPU, working set, priority and executable description), with selection falling back to the first displayed process when the current PID exits or leaves the Top 10.
 - Log search, filtering, pause/resume, clear and TXT export.
-- Windows Event Log refresh, filtering and TXT export.
+- Windows Event Log refresh, filtering and TXT export; selectable event rows update both detail areas, and the selected row receives a visible highlight.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
 - The General tab's LIVE TELEMETRY action opens the detailed Sensors tab.
 - General monitoring-source indicators reflect current process, hardware, event-log, network and Monix feed availability.
@@ -168,6 +168,7 @@ The three General startup/background behaviour options are implemented. Other Se
 - General behaviour checkboxes were present and enabled through UI Automation.
 - The five General monitoring-source indicators were checked through UI Automation; all were active on the development PC.
 - The LIVE TELEMETRY shortcut opened the detailed Sensors tab.
+- UI Automation selected an older Windows event row and confirmed that both detail areas displayed its event ID and level.
 - Start-with-Windows registration and removal were checked against the current-user Run key.
 - Minimize-on-start was verified after restart using Win32 window-state checks.
 - Close-to-tray was verified: the window became hidden while the WPF process and hardware helper remained alive.

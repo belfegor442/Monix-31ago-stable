@@ -327,7 +327,7 @@
                             <TextBlock Grid.Column="4" Text="Mensaje" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
                         </Grid>
                         <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl Grid.Row="4" ItemsSource="{Binding Logs}">
-                            <ItemsControl.ItemTemplate>
+                                <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Height="22">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="68" /><ColumnDefinition Width="78" /><ColumnDefinition Width="60" /><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -346,7 +346,7 @@
                             <TextBlock Text="{Binding EventDetailsChannel}" TextTrimming="CharacterEllipsis" />
                             <TextBlock Text="{Binding EventDetailsLevel}" Foreground="{StaticResource CrtRed}" />
                             <TextBlock Text="{Binding EventDetailsId}" Foreground="{StaticResource CrtRed}" />
-                            <TextBlock Text="Mensaje: Temperatura del CPU supera 80 °C." FontSize="13" />
+                            <TextBlock Text="{Binding EventDetailsMessage}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding EventDetailsMessage}" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -374,13 +374,25 @@
                         <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl Grid.Row="4" ItemsSource="{Binding Events}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Height="22">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="0.82*" /><ColumnDefinition Width="44" /><ColumnDefinition Width="84" /><ColumnDefinition Width="1.18*" /></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Channel}" FontSize="10" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Id}" FontSize="10" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" FontSize="10" />
-                                        <TextBlock Grid.Column="3" Text="{Binding Timestamp}" FontSize="10" TextTrimming="CharacterEllipsis" />
-                                    </Grid>
+                                    <Button Height="22" Margin="0,0,0,1" Padding="0" Background="Transparent"
+                                            BorderThickness="0" Click="EventRow_Click" Cursor="Hand" Focusable="False"
+                                            AutomationProperties.Name="{Binding AutomationName}"
+                                            AutomationProperties.HelpText="{Binding Message}"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="{x:Type Button}">
+                                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <Grid Height="22" Background="{Binding RowBackground}">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="0.82*" /><ColumnDefinition Width="44" /><ColumnDefinition Width="84" /><ColumnDefinition Width="1.18*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Channel}" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Id}" FontSize="10" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" FontSize="10" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Timestamp}" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl></ScrollViewer>

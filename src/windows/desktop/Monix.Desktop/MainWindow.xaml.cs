@@ -186,6 +186,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void EventRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: EventRow row })
+            _viewModel.SelectEvent(row);
+    }
+
     private void LogSearchButton_Click(object sender, RoutedEventArgs e)
     {
         LogSearchBox.Visibility = LogSearchBox.Visibility == Visibility.Visible

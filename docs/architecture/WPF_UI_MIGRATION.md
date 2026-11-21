@@ -29,10 +29,12 @@ It contains:
 - Log search, filtering, pause/resume, clear and TXT export.
 - Windows Event Log refresh, filtering and TXT export.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
-- Four editable warning thresholds, persisted to the local user profile.
-- Window chrome, resize, minimize, maximize and close behaviour.
+- Four editable warning thresholds and three General behaviour options persisted to the local user profile.
+- Per-user Windows startup registration through the HKCU Run key.
+- Minimize-on-start behaviour and notification-area mode with Open and Exit commands.
+- Window chrome, resize, minimize, maximize, close-to-tray and explicit-exit behaviour.
 
-Values that the operating system or sensor provider cannot supply are rendered as `N/D`. They are not filled with invented readings. On the test machine LibreHardwareMonitor provides GPU temperature/load and 136 valid detailed sensor readings, but does not provide a valid CPU temperature or CPU frequency. Those remain `N/D`.
+Values that the operating system or sensor provider cannot supply are rendered as `N/D`. They are not filled with invented readings. On the test machine LibreHardwareMonitor provides GPU temperature/load and 135 valid detailed sensor readings, but its CPU temperature sensor returns 0 °C and is treated as unavailable. CPU clock falls back to the Windows Power Information API (`CallNtPowerInformation`), which reported 4.70 GHz during validation. CPU temperature remains `N/D`.
 
 ## Hardware sensor pipeline
 
@@ -50,11 +52,11 @@ The stream is capped at 256 entries per sample and ignores null, negative, NaN a
 Validation on the development PC:
 
 - Helper JSON parsed successfully.
-- 136 reported readings.
-- 136 unique sensor identifiers after disambiguation.
-- 136 detailed rows in the WPF view model.
+- 135 reported valid readings.
+- 135 unique sensor identifiers after disambiguation.
+- 135 detailed rows in the WPF view model.
 - The provider count and view-model row count matched.
-- CPU total and GPU sensors were present in the UI Automation tree.
+- CPU total and GPU sensors were present in the UI Automation tree. The CPU clock fallback reported 4.70 GHz; CPU temperature remains N/D.
 
 ## Network telemetry
 
@@ -85,7 +87,7 @@ CPU, GPU and RAM thresholds are clamped to 1–100; temperature is clamped to 1�
 
 The settings store loads defaults when no file exists or when the file cannot be read. A restart test changed the CPU threshold to 87, closed and relaunched Monix, verified 87 was restored, then restored the default 90. The four initial thresholds on the test profile are CPU 90, GPU 90, RAM 90 and temperature 80.
 
-Startup behaviour toggles (such as start with Windows and background mode) remain disabled because those behaviours have not yet been implemented. The UI does not claim they work.
+The General tab also exposes three working behaviour settings. Start with Windows writes a quoted apphost command to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Monix`; disabling it removes the value. Minimize on start defers minimization until after the first window load. Keep in background creates a Windows notification-area icon, hides the window on close/minimize, and keeps telemetry running until the user selects Exit from the tray menu. These values are persisted alongside the thresholds.
 
 ## Typeface
 
@@ -145,24 +147,29 @@ The following remain native or have not yet been fully ported to the WPF fronten
 - Existing native persistent log manager and history.
 - Existing settings registry and configuration migration.
 - SCRAM diagnostics and risk engine.
-- Native update and startup flows.
+- Native update orchestration and any remaining native startup integration.
 - Some hardware sensors not exposed by the current provider/hardware combination.
 - Internet-host latency (the current network latency field measures the local default gateway only).
 
-The WPF Settings panel keeps options disabled when they do not yet have an implementation.
+The three General startup/background behaviour options are implemented. Other Settings controls remain disabled when their underlying behaviour has not yet been implemented.
 
 ## Validation record — 21 November 2026
 
 - Native build completed: 282 compilation units verified, zero compiler warnings; the hardware helper rebuilt.
-- Hardware JSON: 136 readings, 136 distinct identifiers, all finite and nonnegative.
+- Hardware JSON: 135 valid readings, 135 distinct identifiers; non-finite values and non-positive temperature samples are excluded.
 - WPF Release publish completed with .NET SDK 10.0.404.
 - UI Automation switched through all five Settings tabs.
 - The four alert threshold editors were present and exposed 90, 90, 90 and 80.
 - Settings persistence across application restart was verified.
-- The sensor table reported 136 rows, matching the helper's 136 readings.
+- The sensor table reported 135 rows, matching the helper's 135 valid readings.
 - LAN gateway latency field displayed below 1 ms during the test.
+- General behaviour checkboxes were present and enabled through UI Automation.
+- Start-with-Windows registration and removal were checked against the current-user Run key.
+- Minimize-on-start was verified after restart using Win32 window-state checks.
+- Close-to-tray was verified: the window became hidden while the WPF process and hardware helper remained alive.
+- The three behaviour options and Run registration were reset to disabled after testing.
 
-Native Quick QA run `20261121-145840-473` completed with 968 PASS, 0 FAIL, 74 SKIPPED, 0 BLOCKED and 0 ERROR. This is the native Quick profile; it is not a WPF end-to-end test suite.
+Native Quick QA run `20261121-153047-440` completed with 968 PASS, 0 FAIL, 74 SKIPPED, 0 BLOCKED and 0 ERROR. This is the native Quick profile; it is not a WPF end-to-end test suite. Tray-menu open/exit callbacks are implemented but were not automated end-to-end.
 
 ## Visual fidelity rules
 

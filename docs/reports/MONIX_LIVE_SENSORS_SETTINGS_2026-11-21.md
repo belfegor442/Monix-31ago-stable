@@ -6,9 +6,9 @@
 
 Extended the LibreHardwareMonitor helper's JSON protocol with a `readings` array. Each sensor record includes a provider identifier, device, name, type, current value and unit. The identifier incorporates the sensor type and name to distinguish channels where the upstream provider reuses an identifier.
 
-The helper limits a sample to 256 sensors and ignores null, negative, NaN and infinite values. The WPF data model now maintains one observable row per unique identifier and updates readings in place. Settings > Sensors is a working, scrollable live sensor table.
+The helper limits a sample to 256 sensors and ignores null, negative, NaN and infinite values. Temperature samples at or below 0 °C are also discarded so an invalid zero placeholder is not displayed as a real thermal value. The WPF data model maintains one observable row per unique identifier and updates readings in place. Settings > Sensors is a working, scrollable live sensor table.
 
-Validation on the development PC: 136 sensor readings, 136 unique identifiers and 136 WPF rows. The helper's sensor count and the UI's displayed row count match.
+Validation on the development PC: 135 valid sensor readings, 135 unique identifiers and 135 WPF rows. The helper's sensor count and the UI's displayed row count match.
 
 ### Network interface selection and LAN latency
 
@@ -32,29 +32,33 @@ Restart test:
 4. CPU threshold reloaded as 87.
 5. The test restored CPU to 90; other defaults remained GPU 90, RAM 90 and temperature 80.
 
+The General tab also persists three behaviour settings: start with Windows, minimize on start, and keep in background. Start-with-Windows writes the quoted executable path to the current user's Run key; turning it off removes that value. Minimize-on-start applies after the initial dashboard load. Background mode installs a custom Monix tray icon; closing the window hides it while the telemetry process and hardware helper remain alive. The exact validation record is in `MONIX_STARTUP_TRAY_BEHAVIOUR_2026-11-21.md`.
+
 ## Validation
 
 | Check | Result |
 |---|---|
 | Native build | 282 units verified; 0 compiler warnings |
-| Hardware helper JSON | 136 readings; 136 unique identifiers |
+| Hardware helper JSON | 135 valid readings; 135 unique identifiers |
 | Sensor values | No negative or non-finite values in the tested sample |
 | WPF Release | Published successfully, .NET SDK 10.0.404 |
 | Helper isolation | `Monix.Hw.exe` launched as a child in `hardware/` |
 | Settings tab navigation | All five tabs invoked through UI Automation |
-| Sensor table | 136 rows, matching the helper's 136 readings |
+| Sensor table | 135 rows, matching the helper's 135 valid readings |
 | Threshold controls | Four editors present; 90 / 90 / 90 / 80 |
-| Persistence | Write, restart load (87), and restore default (90) passed |
-| LAN latency | Below 1 ms to local gateway during the test |
+| Persistence | Threshold write, restart load (87), restore default (90), and three behaviour Boolean values passed |
+| Start with Windows | Current-user Run key write and removal passed |
+| Minimize on start | Relaunch opened the dashboard in the minimized state |
+| Keep in background | Closing the window hid it while Monix and Monix.Hw remained alive |
 | Native Quick QA | 968 PASS, 0 FAIL, 74 SKIPPED, 0 BLOCKED, 0 ERROR |
 
-Quick QA evidence is in `runtime/qa/reports/20261121-145840-473/` (summary, JSON and JUnit XML). The Quick profile validates the native lanes it selects; it is not a WPF UI end-to-end suite.
+Quick QA evidence is in `runtime/qa/reports/20261121-153047-440/` (summary, JSON and JUnit XML). The Quick profile validates the native lanes it selects; it is not a WPF UI end-to-end suite. The tray context-menu Open and Exit actions are implemented, but were not automated end-to-end.
 
 ## Remaining limits
 
-- CPU temperature and clock are still N/D on the development PC because LibreHardwareMonitor did not supply a valid reading for those sensors.
+- CPU temperature remains N/D: LibreHardwareMonitor reports 0 °C for the CPU thermal sensor, which Monix discards as invalid. CPU clock falls back to Windows Power Information through `CallNtPowerInformation`; the test machine reported 4.70 GHz.
 - Network latency measures the local IPv4 gateway only. It does not represent a route to an Internet service.
-- Start-with-Windows, minimize-on-start and background-mode options remain disabled until implemented.
+- Tray-menu Open and Exit callbacks are implemented but not automated end-to-end; close-to-tray, persistence, startup registration and minimized startup were verified separately.
 - The dashboard is live, but the complete dynamic WPF layout has not been proven pixel-identical to the reference. Earlier glyph bounding measurements are local measurements only, not a zero-difference whole-screen test.
 - Full native Release, Extended and Hardware QA profiles have not been run as part of this WPF-focused change.
 

@@ -27,6 +27,7 @@ It contains:
 - LibreHardwareMonitor helper process, isolated with its older .NET Framework dependencies under the `hardware` subdirectory of the published package.
 - Process selection and live detail fields (PID, CPU, working set, priority and executable description), with selection falling back to the first displayed process when the current PID exits or leaves the Top 10.
 - Log search, filtering, pause/resume, clear and TXT export.
+- Independently selectable Log rows with visible selection highlighting, per-entry time/source/level/ID/message details, and selection fallback when a search or filter removes the active row.
 - Windows Event Log refresh, filtering and TXT export; selectable event rows update both detail areas, the selected row receives a visible highlight, and selection falls back when a filter hides the active event.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
 - The General tab's LIVE TELEMETRY action opens the detailed Sensors tab.
@@ -169,6 +170,9 @@ The three General startup/background behaviour options are implemented. Other Se
 - The five General monitoring-source indicators were checked through UI Automation; all were active on the development PC.
 - The LIVE TELEMETRY shortcut opened the detailed Sensors tab.
 - UI Automation selected an older Windows event row and confirmed that both detail areas displayed its event ID and level.
+- Log-row selection, selected-row highlighting and independent Log detail fields were verified through UI Automation.
+- Error filtering removed INFO logs and selected a visible WARNING fallback; the details matched that fallback.
+- Searching for `SENSORS` returned one selected row with matching details; clearing search restored the full log view.
 - Start-with-Windows registration and removal were checked against the current-user Run key.
 - Minimize-on-start was verified after restart using Win32 window-state checks.
 - Close-to-tray was verified: the window became hidden while the WPF process and hardware helper remained alive.

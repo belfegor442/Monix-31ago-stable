@@ -25,7 +25,7 @@ It contains:
 - Live data binding for system overview, hardware, processes, performance history, logs, Windows events, network and settings.
 - A one-second telemetry refresh cycle and rolling histories of 80 samples per graph.
 - LibreHardwareMonitor helper process, isolated with its older .NET Framework dependencies under the `hardware` subdirectory of the published package.
-- Process selection and live detail fields (PID, CPU, working set, priority and executable description).
+- Process selection and live detail fields (PID, CPU, working set, priority and executable description), with selection falling back to the first displayed process when the current PID exits or leaves the Top 10.
 - Log search, filtering, pause/resume, clear and TXT export.
 - Windows Event Log refresh, filtering and TXT export.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.

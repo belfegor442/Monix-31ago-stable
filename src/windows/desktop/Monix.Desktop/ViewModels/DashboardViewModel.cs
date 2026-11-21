@@ -544,7 +544,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     {
         _latestProcessMetrics = metrics;
         if (!metrics.Any(metric => metric.Pid == _selectedProcessId))
-            _selectedProcessId = Environment.ProcessId;
+            _selectedProcessId = metrics.Count > 0 ? metrics[0].Pid : 0;
 
         var currentIds = metrics.Select(metric => metric.Pid.ToString()).ToHashSet(StringComparer.Ordinal);
         for (var index = Processes.Count - 1; index >= 0; index--)

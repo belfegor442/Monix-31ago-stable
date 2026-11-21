@@ -27,7 +27,7 @@ It contains:
 - LibreHardwareMonitor helper process, isolated with its older .NET Framework dependencies under the `hardware` subdirectory of the published package.
 - Process selection and live detail fields (PID, CPU, working set, priority and executable description), with selection falling back to the first displayed process when the current PID exits or leaves the Top 10.
 - Log search, filtering, pause/resume, clear and TXT export.
-- Windows Event Log refresh, filtering and TXT export; selectable event rows update both detail areas, and the selected row receives a visible highlight.
+- Windows Event Log refresh, filtering and TXT export; selectable event rows update both detail areas, the selected row receives a visible highlight, and selection falls back when a filter hides the active event.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
 - The General tab's LIVE TELEMETRY action opens the detailed Sensors tab.
 - General monitoring-source indicators reflect current process, hardware, event-log, network and Monix feed availability.

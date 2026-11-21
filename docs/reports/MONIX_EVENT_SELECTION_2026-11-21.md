@@ -22,6 +22,8 @@ Target: WPF .NET 10, Windows x64.
 - The selected event's message was exposed through the row help text.
 - An older event row (Application, ID 16394) was invoked first; both detail areas changed to ID: 16394 / Nivel: Information.
 - A second run selected the visible top row (System, ID 10029); both detail areas changed to ID: 10029 / Nivel: Error.
+- Filtering was tested after selecting an informational Application event. The error-only view contained 21 rows and zero Information rows; the detail selection fell back to the first visible System error (ID 10029).
+- The all-events view was restored and returned 50 rows, including 29 Information rows.
 - The selected row received the dark-green selection background.
 - The selected-row screenshot was captured at runtime/build/event-selected-row-highlight.png.
 - XAML parsed successfully.

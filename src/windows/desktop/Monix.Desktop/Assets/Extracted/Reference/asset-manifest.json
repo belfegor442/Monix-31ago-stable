@@ -1,0 +1,229 @@
+﻿{
+    "source":  "Monix-CRT-Reference.png",
+    "sourceWidth":  1536,
+    "sourceHeight":  1024,
+    "sourceSha256":  "E0BB8037AA461D160035062A915BACC375724FC2F841E25EEF456A20E82A97E9",
+    "colorHandling":  "Source RGB/RGBA pixels are preserved; crops are PNG.",
+    "assets":  [
+                   {
+                       "asset":  "00-title-strip.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  28,
+                       "y":  24,
+                       "width":  1480,
+                       "height":  52,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "06E1E8903C5A676D5BB40EADCA25FB722CE898718C383608819342C782675E0A"
+                   },
+                   {
+                       "asset":  "01-left-navigation.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  31,
+                       "y":  82,
+                       "width":  246,
+                       "height":  298,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "55C0D5D187CE66A731E43E561B8AAD45788F7832D81C4B7B3B5A56EA33977002"
+                   },
+                   {
+                       "asset":  "02-left-core-status.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  31,
+                       "y":  390,
+                       "width":  207,
+                       "height":  181,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "7C15DB0180B0729AB3687337B9169279F31B83A7E5D41EDABA7DAB8A1A55D808"
+                   },
+                   {
+                       "asset":  "03-left-system-info.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  31,
+                       "y":  578,
+                       "width":  207,
+                       "height":  183,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "A1338DBFA0D132174165DC9505B572E185FB2BFAC6066519B1B5F1250B2A5C10"
+                   },
+                   {
+                       "asset":  "04-overview-metric-cards.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  277,
+                       "y":  82,
+                       "width":  789,
+                       "height":  225,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "D924C004364FE832B86D9791C5356D50EAEB862BB6F08E88D978DAF1D1E5EF11"
+                   },
+                   {
+                       "asset":  "05-performance-graph.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  277,
+                       "y":  309,
+                       "width":  789,
+                       "height":  229,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "8C9A15DD4DAF90B52281EB0C8D5067C0AEF8187155E63268935CCF6CE58B40E8"
+                   },
+                   {
+                       "asset":  "06-top-processes.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  277,
+                       "y":  540,
+                       "width":  531,
+                       "height":  216,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "5BA9119FA519202C4D5F207EF57CCBF2484C145543875867F064C81C7406469F"
+                   },
+                   {
+                       "asset":  "07-gpu-frame-time.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  810,
+                       "y":  540,
+                       "width":  257,
+                       "height":  131,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "4A9AB02078E4256E2EEBC828280937A83B6A9CB5EF289B09CCA6D284E213E8FE"
+                   },
+                   {
+                       "asset":  "08-memory-usage.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  810,
+                       "y":  672,
+                       "width":  257,
+                       "height":  84,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "9E18D62AD03082CC6EABDB6485463A16163800DD1787C8F5C44D3722738287BC"
+                   },
+                   {
+                       "asset":  "09-event-stream.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  1069,
+                       "y":  81,
+                       "width":  429,
+                       "height":  343,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "93A4907FCF5971DE082DD56482F8459F9AC3A2D576AB0C5EE910E657945F9C72"
+                   },
+                   {
+                       "asset":  "10-system-status.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  1069,
+                       "y":  426,
+                       "width":  429,
+                       "height":  176,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "D39191881B522F9DC9A6EA5A123BA72E173CF1C99BA48C72E6D877554E7E10D3"
+                   },
+                   {
+                       "asset":  "11-disk-usage.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  1069,
+                       "y":  604,
+                       "width":  429,
+                       "height":  153,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "402392D8D9B8382E3A917AF0E1F3A223F7F7738B5F3C5FEF67D2D2A101B82158"
+                   },
+                   {
+                       "asset":  "12-log-console.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  277,
+                       "y":  759,
+                       "width":  1221,
+                       "height":  178,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "620DB5D313F1CB7B6E30459DA87F9E81170639D91D0B938067C2EA31478C05D5"
+                   },
+                   {
+                       "asset":  "13-status-footer.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  30,
+                       "y":  941,
+                       "width":  1476,
+                       "height":  63,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "2177FC605112803228E47806FD431722EE61AE01308A260C245422A2F206482A"
+                   },
+                   {
+                       "asset":  "14-monix-pixel-mark.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  72,
+                       "y":  814,
+                       "width":  140,
+                       "height":  111,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "863B38027C054C2EEB7FF96ADB815CE419323C59B441D8A854E30E647EC86094"
+                   },
+                   {
+                       "asset":  "15-selected-navigation-row.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  58,
+                       "y":  134,
+                       "width":  205,
+                       "height":  31,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "9D26C9AB91E4124169FEDAAF12B8F163998D63D75C0EE1BD50BBC44E597EEF2A"
+                   },
+                   {
+                       "asset":  "16-cpu-metric-card.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  294,
+                       "y":  130,
+                       "width":  175,
+                       "height":  163,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "A336C010C6A0D7EC234FB44FE302EB51B45E31FBD4B5A5261B2BE848DAA625BD"
+                   },
+                   {
+                       "asset":  "17-memory-metric-card.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  478,
+                       "y":  130,
+                       "width":  199,
+                       "height":  163,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "0D761BC0300C3F5ABBE518FE8CBF73985F2BB547A902483B4E70AF23617784A5"
+                   },
+                   {
+                       "asset":  "18-gpu-metric-card.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  678,
+                       "y":  130,
+                       "width":  181,
+                       "height":  163,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "13CE0690FC878688FC435EF65AD4946845B5BD3F324F96C0B6B50B65C289B8DD"
+                   },
+                   {
+                       "asset":  "19-network-metric-card.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  863,
+                       "y":  130,
+                       "width":  181,
+                       "height":  163,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "275DF5D1F9B39E4B87CE08E5217E2614E942C9CFBDE859B371A366A896370928"
+                   },
+                   {
+                       "asset":  "20-performance-plot-area.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  337,
+                       "y":  355,
+                       "width":  535,
+                       "height":  149,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "224F3C52183407D40BAD8E2B130318922D269E251C99C9042261A512D3DACADF"
+                   },
+                   {
+                       "asset":  "21-gpu-frame-time-plot.png",
+                       "source":  "Monix-CRT-Reference.png",
+                       "x":  848,
+                       "y":  613,
+                       "width":  204,
+                       "height":  47,
+                       "extraction":  "Lossless rectangular pixel crop; no redraw, recolor, resampling, or transparency key.",
+                       "sha256":  "F645538693382E34E5D9D483EF176E68BA15C3E0C8A6E11AB7AD86367EB66C99"
+                   }
+               ]
+}

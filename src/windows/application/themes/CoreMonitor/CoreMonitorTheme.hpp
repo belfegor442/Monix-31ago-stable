@@ -688,10 +688,10 @@ inline bool CoreMonitorTheme::SaveVisualReference(const std::filesystem::path& r
   ULONG_PTR gdiplusToken = 0;
   if (Gdiplus::GdiplusStartup(&gdiplusToken, &startupInput, nullptr) != Gdiplus::Ok) return false;
 
-  const std::filesystem::path fontPath = rootDir / L"fonts" / L"Perfect DOS VGA 437 Win.ttf";
+  const std::filesystem::path fontPath = rootDir / L"fonts" / L"Ac437_SperryPC_8x16.ttf";
   const bool privateFontLoaded = std::filesystem::exists(fontPath) &&
     AddFontResourceExW(fontPath.c_str(), FR_PRIVATE, nullptr) > 0;
-  const wchar_t* fontFace = privateFontLoaded ? L"Perfect DOS VGA 437 Win" : L"Terminal";
+  const wchar_t* fontFace = privateFontLoaded ? L"Ac437 SperryPC 8x16" : L"Terminal";
   const auto createFont = [fontFace](int height, int weight = FW_NORMAL) {
     return CreateFontW(-height, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
       OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, FIXED_PITCH | FF_MODERN,

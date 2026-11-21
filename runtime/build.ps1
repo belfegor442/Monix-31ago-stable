@@ -799,8 +799,16 @@ $fontsSrcDir = Join-Path $root "fonts"
 $fontsDstDir = Join-Path $outputDir "fonts"
 if (Test-Path $fontsSrcDir) {
   New-Item -ItemType Directory -Force $fontsDstDir | Out-Null
+  $sourceFontFiles = @(Get-ChildItem -Path $fontsSrcDir -Filter "*.ttf" -File)
+  $sourceFontNames = @($sourceFontFiles | ForEach-Object { $_.Name })
+  foreach ($staleFont in (Get-ChildItem -Path $fontsDstDir -Filter "*.ttf" -File -ErrorAction SilentlyContinue)) {
+    if ($staleFont.Name -notin $sourceFontNames) {
+      Remove-Item -LiteralPath $staleFont.FullName -Force
+      Write-Host "Removed obsolete build font: $($staleFont.Name)"
+    }
+  }
   $fontsCopied = $false
-  foreach ($fontFile in (Get-ChildItem -Path $fontsSrcDir -Filter "*.ttf" -File)) {
+  foreach ($fontFile in $sourceFontFiles) {
     $fontDst = Join-Path $fontsDstDir $fontFile.Name
     if ((-not (Test-Path $fontDst)) -or ($fontFile.LastWriteTimeUtc -gt (Get-Item $fontDst).LastWriteTimeUtc)) {
       Copy-Item $fontFile.FullName $fontDst -Force

@@ -4,7 +4,7 @@
     fonts.Destroy();
 
     static std::wstring uiFace = L"MS Sans Serif";
-    static std::wstring logFace = L"Perfect DOS VGA 437 Win";
+    static std::wstring logFace = L"Ac437 SperryPC 8x16";
 
     if (!fonts.fontsLoaded) {
       const ThemeManifest manifest = LoadThemeManifest(rootDir, L"Windows 98", L"kernel98.theme");
@@ -12,7 +12,7 @@
         ? std::filesystem::path(L"themes") / L"Windows 98" / L"MS Sans Serif Bold.ttf"
         : manifest.uiFont);
       const auto logTtf = rootDir / (manifest.logFont.empty()
-        ? std::filesystem::path(L"fonts") / L"Perfect DOS VGA 437 Win.ttf"
+        ? std::filesystem::path(L"fonts") / L"Ac437_SperryPC_8x16.ttf"
         : manifest.logFont);
       if (std::filesystem::exists(uiTtf)) {
         AddFontResourceExW(uiTtf.c_str(), FR_PRIVATE, nullptr);

@@ -27,8 +27,8 @@ TEST_CASE("ThemeManifest parses a Windows-style .theme file") {
       "ThemeMode=4\r\n"
       "AssetDir=themes\\Windows 98\\Assets\r\n"
       "UIFont=themes\\Windows 98\\MS Sans Serif Bold.ttf\r\n"
-      "LogFont=fonts\\Perfect DOS VGA 437 Win.ttf\r\n"
-      "FontMarkers=VGA;437;DOS\r\n");
+      "LogFont=fonts\\Ac437_SperryPC_8x16.ttf\r\n"
+      "FontMarkers=SPERRY;PC;MONO\r\n");
 
   const monix::ui::ThemeManifest manifest = monix::ui::LoadThemeManifest(file);
 
@@ -37,10 +37,10 @@ TEST_CASE("ThemeManifest parses a Windows-style .theme file") {
   CHECK(manifest.themeMode == 4);
   CHECK(manifest.assetDir == std::filesystem::path(L"themes") / L"Windows 98" / L"Assets");
   CHECK(manifest.uiFont == std::filesystem::path(L"themes") / L"Windows 98" / L"MS Sans Serif Bold.ttf");
-  CHECK(manifest.logFont == std::filesystem::path(L"fonts") / L"Perfect DOS VGA 437 Win.ttf");
+  CHECK(manifest.logFont == std::filesystem::path(L"fonts") / L"Ac437_SperryPC_8x16.ttf");
   REQUIRE(manifest.fontMarkers.size() == 3);
-  CHECK(manifest.fontMarkers[0] == L"VGA");
-  CHECK(manifest.fontMarkers[2] == L"DOS");
+  CHECK(manifest.fontMarkers[0] == L"SPERRY");
+  CHECK(manifest.fontMarkers[2] == L"MONO");
 
   std::filesystem::remove_all(file.parent_path());
 }

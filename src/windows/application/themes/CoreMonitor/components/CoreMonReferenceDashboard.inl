@@ -209,7 +209,7 @@
     ctx.visualReferenceMode = true;
     ctx.rendererName = L"VULKAN 1.3";
     ctx.shaderName = L"crt-lottes-with-bezel";
-    ctx.fontName = L"Perfect DOS VGA 437 Win";
+    ctx.fontName = L"Ac437 SperryPC 8x16";
     ctx.menuIndex = 0;
     ctx.activeFilter = 0;
     return ctx;

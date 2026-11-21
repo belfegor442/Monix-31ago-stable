@@ -39,7 +39,7 @@ static HFONT LoadBootFont(HDC dc, int dpiScale, int* outHeight) {
   GetModuleFileNameW(nullptr, fontPath, MAX_PATH);
   wchar_t* lastSlash = wcsrchr(fontPath, L'\\');
   if (lastSlash) {
-    wcscpy_s(lastSlash + 1, MAX_PATH - (lastSlash - fontPath + 1), L"PhoenixEGA 8x8-2y.ttf");
+    wcscpy_s(lastSlash + 1, MAX_PATH - (lastSlash - fontPath + 1), L"fonts\\Ac437_SperryPC_8x16.ttf");
     if (GetFileAttributesW(fontPath) != INVALID_FILE_ATTRIBUTES) {
       AddFontResourceExW(fontPath, FR_PRIVATE, 0);
       wcscpy_s(s_prevFontPath, fontPath);
@@ -47,7 +47,7 @@ static HFONT LoadBootFont(HDC dc, int dpiScale, int* outHeight) {
       HFONT font = CreateFontW(
         fontSize, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
         DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Perfect DOS VGA 437 Win");
+        CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Ac437 SperryPC 8x16");
       if (font) {
         TEXTMETRICW tm{};
         HFONT old = (HFONT)SelectObject(dc, font);

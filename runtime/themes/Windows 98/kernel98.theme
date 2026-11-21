@@ -16,7 +16,7 @@ Size=1
 ThemeMode=4
 AssetDir=themes\Windows 98\Assets
 UIFont=themes\Windows 98\MS Sans Serif Bold.ttf
-LogFont=fonts\Perfect DOS VGA 437 Win.ttf
+LogFont=fonts\Ac437_SperryPC_8x16.ttf
 
 [Control Panel\Colors]
 ActiveTitle=0 0 128

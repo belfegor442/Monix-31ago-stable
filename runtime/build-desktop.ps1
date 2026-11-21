@@ -41,11 +41,60 @@ if ($NoPublish) {
     & $dotnet build $project -c $Configuration
 } else {
     New-Item -ItemType Directory -Force $output | Out-Null
+    $staleHelperNames = @(
+        "Monix.Hw.exe",
+        "Monix.Hw.exe.config",
+        "LibreHardwareMonitorLib.dll",
+        "HidSharp.dll",
+        "DiskInfoToolkit.dll",
+        "RAMSPDToolkit-NDD.dll",
+        "BlackSharp.Core.dll",
+        "System.Memory.dll",
+        "System.Buffers.dll",
+        "System.Numerics.Vectors.dll",
+        "System.Runtime.CompilerServices.Unsafe.dll"
+    )
+    foreach ($name in $staleHelperNames) {
+        $stalePath = Join-Path $output $name
+        if (Test-Path $stalePath) {
+            Remove-Item -LiteralPath $stalePath -Force
+        }
+    }
     & $dotnet publish $project -c $Configuration -r win-x64 --self-contained true -o $output
 }
 
 if ($LASTEXITCODE -ne 0) {
     throw "Monix WPF build failed with exit code $LASTEXITCODE"
+}
+
+if (-not $NoPublish) {
+    $helperSource = Join-Path $runtimeRoot "build"
+    $helperOutput = Join-Path $output "hardware"
+    New-Item -ItemType Directory -Force $helperOutput | Out-Null
+    $helperAssets = @(
+        "Monix.Hw.exe",
+        "Monix.Hw.exe.config",
+        "LibreHardwareMonitorLib.dll",
+        "HidSharp.dll",
+        "DiskInfoToolkit.dll",
+        "RAMSPDToolkit-NDD.dll",
+        "BlackSharp.Core.dll",
+        "System.Memory.dll",
+        "System.Buffers.dll",
+        "System.Numerics.Vectors.dll",
+        "System.Runtime.CompilerServices.Unsafe.dll"
+    )
+
+    foreach ($asset in $helperAssets) {
+        $sourcePath = Join-Path $helperSource $asset
+        if (Test-Path $sourcePath) {
+            Copy-Item -LiteralPath $sourcePath -Destination (Join-Path $helperOutput $asset) -Force
+            Write-Host "  Hardware runtime: hardware\\$asset"
+        } else {
+            Write-Warning "Hardware runtime asset unavailable: $asset"
+        }
+
+    }
 }
 
 if (-not $NoPublish) {

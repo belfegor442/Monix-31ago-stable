@@ -1,78 +1,239 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using Monix.Desktop.Services;
 
 namespace Monix.Desktop.ViewModels;
 
-public sealed class DashboardViewModel : INotifyPropertyChanged
+public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 {
-    private readonly List<LogRow> _allLogs;
-    private readonly List<EventRow> _allEvents;
+    private const int HistoryLength = 80;
+    private readonly SystemTelemetryService _telemetry = new();
+    private readonly List<LogRow> _allLogs = new();
+    private readonly List<EventRow> _allEvents = new();
+    private readonly Dictionary<string, bool> _activeAlerts = new(StringComparer.Ordinal);
     private bool _showLogErrors;
     private bool _showEventErrors;
     private bool _isPaused;
     private string _logSearch = string.Empty;
     private string _currentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
+    private int _cpuPercent;
+    private int _ramPercent;
+    private int _gpuPercent;
+    private int _diskPercent;
+    private string _uptime = "Leyendo...";
+    private string _processorName = "Detectando procesador...";
+    private string _processorThreadsText = string.Empty;
+    private string _graphicsAdapterName = "Detectando GPU...";
+    private string _cpuTemperatureText = "N/D";
+    private string _gpuTemperatureText = "N/D";
+    private string _boardTemperatureText = "N/D";
+    private string _vrmTemperatureText = "N/D";
+    private string _cpuClockText = "N/D";
+    private string _gpuClockText = "N/D";
+    private string _gpuMemoryText = "N/D";
+    private string _cpuPowerText = "N/D";
+    private string _memoryCapacityText = "Leyendo...";
+    private string _memoryUsageText = "Leyendo...";
+    private string _diskCText = "Leyendo...";
+    private string _diskIoText = "N/D";
+    private string _networkAdapter = "Buscando adaptador...";
+    private string _networkIpv4 = "N/D";
+    private string _networkDns = "N/D";
+    private string _networkDownloadText = "N/D";
+    private string _networkUploadText = "N/D";
+    private string _networkTotalsText = "RX/TX: N/D";
+    private string _hardwareProviderStatusText = "INICIANDO";
+    private string _hardwareSensorSummary = "Esperando lecturas del hardware...";
+    private string _systemStatusText = "INICIANDO MONITORIZACIÓN";
+    private string _alertCountText = "Alertas: 0";
+    private string _errorCountText = "Errores: 0";
+    private string _criticalCountText = "Críticos: 0";
+    private string _selectedProcessName = "Monix";
+    private string _selectedProcessPidText = "PID: N/D";
+    private string _selectedProcessPriorityText = "Prioridad: N/D";
+    private string _selectedProcessMemoryText = "Memoria: N/D";
+    private string _selectedProcessCpuText = "CPU: N/D";
+    private string _selectedProcessDescription = "Monix System Monitor";
+    private string _eventDetailsChannel = "Canal: sin selección";
+    private string _eventDetailsLevel = "Nivel: N/D";
+    private string _eventDetailsId = "ID: N/D";
+    private string _eventDetailsMessage = "Mensaje: selecciona un evento.";
+    private int _cpuWarningThreshold = 90;
+    private int _gpuWarningThreshold = 90;
+    private int _ramWarningThreshold = 90;
+    private int _temperatureWarningThreshold = 80;
+    private int _alertCount;
+    private int _errorCount;
+    private int _criticalCount;
+    private bool _hardwareProviderLogged;
+    private int _sensorCountLogged = -1;
+    private int _selectedProcessId = Environment.ProcessId;
+    private IReadOnlyList<ProcessMetric> _latestProcessMetrics = Array.Empty<ProcessMetric>();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public DashboardViewModel()
     {
-        Processes = new ObservableCollection<ProcessRow>
-        {
-            new("2480", "Monix.exe", "3.2%", "145 MB", "En ejec.", true),
-            new("1764", "explorer.exe", "1.8%", "132 MB", "En ejec."),
-            new("3220", "chrome.exe", "6.4%", "412 MB", "En ejec."),
-            new("3896", "discord.exe", "2.1%", "275 MB", "En ejec."),
-            new("4104", "steam.exe", "1.5%", "198 MB", "En ejec."),
-            new("4520", "svchost.exe", "0.7%", "87 MB", "En ejec."),
-            new("4788", "dwm.exe", "0.9%", "120 MB", "En ejec."),
-            new("5024", "NVIDIA Share.exe", "0.6%", "64 MB", "En ejec.")
-        };
+        Processes = new ObservableCollection<ProcessRow>();
+        Logs = new ObservableCollection<LogRow>();
+        Events = new ObservableCollection<EventRow>();
+        _telemetry.Start();
 
-        _allLogs = new List<LogRow>
-        {
-            new("14:36:12", "Monix.Core", "INFO", "-", "Inicio OK."),
-            new("14:36:13", "System", "DEBUG", "-", "Carga módulos."),
-            new("14:36:15", "GPU", "INFO", "-", "GPU OK."),
-            new("14:36:17", "Windows", "NOTICE", "-", "Servicio activo."),
-            new("14:36:19", "Network", "WARNING", "1001", "Latencia alta."),
-            new("14:36:22", "Disk", "ERROR", "2003", "Error de lectura."),
-            new("14:36:24", "System", "CRITICAL", "0xA1", "Temperatura alta."),
-            new("14:36:26", "Monix.Core", "FATAL", "-", "Fallo crítico.")
-        };
-        Logs = new ObservableCollection<LogRow>(_allLogs);
-
-        _allEvents = new List<EventRow>
-        {
-            new("Application", "1000", "Error", "18/11/2026 14:32:18"),
-            new("System", "7040", "Warning", "18/11/2026 14:31:47"),
-            new("Security", "4624", "Info", "18/11/2026 14:31:12"),
-            new("Setup", "1042", "Info", "18/11/2026 14:30:55"),
-            new("Application", "1002", "Error", "18/11/2026 14:30:21"),
-            new("System", "7036", "Info", "18/11/2026 14:29:50"),
-            new("Security", "4672", "Info", "18/11/2026 14:28:33"),
-            new("Application", "16384", "Info", "18/11/2026 14:27:19")
-        };
-        Events = new ObservableCollection<EventRow>(_allEvents);
+        AddLog("Monix.Desktop", "INFO", "BOOT", "Monitor de sistema iniciado.");
+        AddLog(
+            "Hardware",
+            _telemetry.HardwareProviderStarted ? "INFO" : "WARNING",
+            "LHM",
+            _telemetry.HardwareProviderStarted
+                ? "LibreHardwareMonitor iniciado."
+                : "No se ha encontrado Monix.Hw.exe; se usarán los sensores disponibles de Windows.");
     }
 
     public ObservableCollection<ProcessRow> Processes { get; }
     public ObservableCollection<LogRow> Logs { get; }
     public ObservableCollection<EventRow> Events { get; }
-
-    public int CpuPercent => 12;
-    public int RamPercent => 43;
-    public int GpuPercent => 27;
-    public int DiskPercent => 31;
-    public string Uptime => "00:12:37";
+    public IReadOnlyList<LogRow> ExportableLogs => _allLogs.ToArray();
+    public IReadOnlyList<EventRow> ExportableEvents => _allEvents.ToArray();
+    public ObservableCollection<double> CpuHistory { get; } = new();
+    public ObservableCollection<double> RamHistory { get; } = new();
+    public ObservableCollection<double> GpuHistory { get; } = new();
+    public ObservableCollection<double> DiskIoHistory { get; } = new();
+    public ObservableCollection<double> NetworkDownHistory { get; } = new();
+    public ObservableCollection<double> NetworkUpHistory { get; } = new();
 
     public string CurrentClock
     {
         get => _currentClock;
-        set => SetField(ref _currentClock, value);
+        private set => SetField(ref _currentClock, value);
     }
+
+    public int CpuPercent
+    {
+        get => _cpuPercent;
+        private set
+        {
+            if (SetField(ref _cpuPercent, value))
+                OnPropertyChanged(nameof(CpuPercentText));
+        }
+    }
+
+    public int RamPercent
+    {
+        get => _ramPercent;
+        private set
+        {
+            if (SetField(ref _ramPercent, value))
+                OnPropertyChanged(nameof(RamPercentText));
+        }
+    }
+
+    public int GpuPercent
+    {
+        get => _gpuPercent;
+        private set
+        {
+            if (SetField(ref _gpuPercent, value))
+                OnPropertyChanged(nameof(GpuPercentText));
+        }
+    }
+
+    public int DiskPercent
+    {
+        get => _diskPercent;
+        private set
+        {
+            if (SetField(ref _diskPercent, value))
+                OnPropertyChanged(nameof(DiskPercentText));
+        }
+    }
+
+    public string CpuPercentText => $"{CpuPercent}%";
+    public string RamPercentText => $"{RamPercent}%";
+    public string GpuPercentText => _gpuAvailable ? $"{GpuPercent}%" : "N/D";
+    public string DiskPercentText => $"{DiskPercent}%";
+    public string Uptime { get => _uptime; private set => SetField(ref _uptime, value); }
+    public string ProcessorName { get => _processorName; private set => SetField(ref _processorName, value); }
+    public string ProcessorThreadsText { get => _processorThreadsText; private set => SetField(ref _processorThreadsText, value); }
+    public string GraphicsAdapterName { get => _graphicsAdapterName; private set => SetField(ref _graphicsAdapterName, value); }
+    public string CpuTemperatureText { get => _cpuTemperatureText; private set => SetField(ref _cpuTemperatureText, value); }
+    public string GpuTemperatureText { get => _gpuTemperatureText; private set => SetField(ref _gpuTemperatureText, value); }
+    public string BoardTemperatureText { get => _boardTemperatureText; private set => SetField(ref _boardTemperatureText, value); }
+    public string VrmTemperatureText { get => _vrmTemperatureText; private set => SetField(ref _vrmTemperatureText, value); }
+    public string CpuClockText { get => _cpuClockText; private set => SetField(ref _cpuClockText, value); }
+    public string GpuClockText { get => _gpuClockText; private set => SetField(ref _gpuClockText, value); }
+    public string GpuMemoryText { get => _gpuMemoryText; private set => SetField(ref _gpuMemoryText, value); }
+    public string CpuPowerText { get => _cpuPowerText; private set => SetField(ref _cpuPowerText, value); }
+    public string MemoryCapacityText { get => _memoryCapacityText; private set => SetField(ref _memoryCapacityText, value); }
+    public string MemoryUsageText { get => _memoryUsageText; private set => SetField(ref _memoryUsageText, value); }
+    public string DiskCText { get => _diskCText; private set => SetField(ref _diskCText, value); }
+    public string DiskIoText { get => _diskIoText; private set => SetField(ref _diskIoText, value); }
+    public string NetworkAdapter { get => _networkAdapter; private set => SetField(ref _networkAdapter, value); }
+    public string NetworkIpv4 { get => _networkIpv4; private set => SetField(ref _networkIpv4, value); }
+    public string NetworkDns { get => _networkDns; private set => SetField(ref _networkDns, value); }
+    public string NetworkDownloadText { get => _networkDownloadText; private set => SetField(ref _networkDownloadText, value); }
+    public string NetworkUploadText { get => _networkUploadText; private set => SetField(ref _networkUploadText, value); }
+    public string NetworkTotalsText { get => _networkTotalsText; private set => SetField(ref _networkTotalsText, value); }
+    public string HardwareProviderStatusText { get => _hardwareProviderStatusText; private set => SetField(ref _hardwareProviderStatusText, value); }
+    public string HardwareSensorSummary { get => _hardwareSensorSummary; private set => SetField(ref _hardwareSensorSummary, value); }
+    public string SystemStatusText { get => _systemStatusText; private set => SetField(ref _systemStatusText, value); }
+    public string AlertCountText { get => _alertCountText; private set => SetField(ref _alertCountText, value); }
+    public string ErrorCountText { get => _errorCountText; private set => SetField(ref _errorCountText, value); }
+    public string CriticalCountText { get => _criticalCountText; private set => SetField(ref _criticalCountText, value); }
+    public string SelectedProcessName { get => _selectedProcessName; private set => SetField(ref _selectedProcessName, value); }
+    public string SelectedProcessPidText { get => _selectedProcessPidText; private set => SetField(ref _selectedProcessPidText, value); }
+    public string SelectedProcessPriorityText { get => _selectedProcessPriorityText; private set => SetField(ref _selectedProcessPriorityText, value); }
+    public string SelectedProcessMemoryText { get => _selectedProcessMemoryText; private set => SetField(ref _selectedProcessMemoryText, value); }
+    public string SelectedProcessCpuText { get => _selectedProcessCpuText; private set => SetField(ref _selectedProcessCpuText, value); }
+    public string SelectedProcessDescription { get => _selectedProcessDescription; private set => SetField(ref _selectedProcessDescription, value); }
+    public string EventDetailsChannel { get => _eventDetailsChannel; private set => SetField(ref _eventDetailsChannel, value); }
+    public string EventDetailsLevel
+    {
+        get => _eventDetailsLevel;
+        private set
+        {
+            if (SetField(ref _eventDetailsLevel, value))
+                OnPropertyChanged(nameof(EventDetailsIdLevel));
+        }
+    }
+    public string EventDetailsId
+    {
+        get => _eventDetailsId;
+        private set
+        {
+            if (SetField(ref _eventDetailsId, value))
+                OnPropertyChanged(nameof(EventDetailsIdLevel));
+        }
+    }
+    public string EventDetailsIdLevel => $"{EventDetailsId}   {EventDetailsLevel}";
+    public string EventDetailsMessage { get => _eventDetailsMessage; private set => SetField(ref _eventDetailsMessage, value); }
+
+    private double _maximumNetworkDownload = -1;
+    private double _maximumNetworkUpload = -1;
+    public string GpuSensorSummary => $"Temp: {GpuTemperatureText}   Uso: {GpuPercentText}";
+    public string ThermalSummaryPrimary => $"CPU: {CpuTemperatureText}   GPU: {GpuTemperatureText}";
+    public string ThermalSummarySecondary => $"Placa: {BoardTemperatureText}   VRM: {VrmTemperatureText}";
+    public string DiskIoHardwareText => $"I/O: {DiskIoText}";
+    public string CpuCurrentText => $"Actual: {CpuPercentText}";
+    public string MemoryCurrentText => $"Actual: {MemoryUsageText}";
+    public string NetworkTrafficText => $"↓ {NetworkDownloadText}   ↑ {NetworkUploadText}";
+    public string NetworkAdapterDisplay => $"Adaptador: {NetworkAdapter}";
+    public string NetworkDownloadDisplay => $"Descarga: {NetworkDownloadText}";
+    public string NetworkLatencyText => "Latencia: N/D";
+    public string NetworkUploadDisplay => $"Subida: {NetworkUploadText}";
+    public string NetworkDownloadMaxText => _maximumNetworkDownload >= 0
+        ? $"Máx: {_maximumNetworkDownload:0.00} Mbps"
+        : "Máx: N/D";
+    public string NetworkUploadMaxText => _maximumNetworkUpload >= 0
+        ? $"Máx: {_maximumNetworkUpload:0.00} Mbps"
+        : "Máx: N/D";
+    public string NetworkIpv4Display => $"IP: {NetworkIpv4}";
+    public string NetworkDnsDisplay => $"DNS: {NetworkDns}";
+
+    private bool _gpuAvailable;
 
     public bool IsPaused
     {
@@ -85,6 +246,266 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     }
 
     public string PauseButtonText => IsPaused ? "[Reanudar]" : "[Pausar]";
+    public int CpuWarningThreshold { get => _cpuWarningThreshold; set => SetField(ref _cpuWarningThreshold, Math.Clamp(value, 1, 100)); }
+    public int GpuWarningThreshold { get => _gpuWarningThreshold; set => SetField(ref _gpuWarningThreshold, Math.Clamp(value, 1, 100)); }
+    public int RamWarningThreshold { get => _ramWarningThreshold; set => SetField(ref _ramWarningThreshold, Math.Clamp(value, 1, 100)); }
+    public int TemperatureWarningThreshold { get => _temperatureWarningThreshold; set => SetField(ref _temperatureWarningThreshold, Math.Clamp(value, 1, 120)); }
+
+    public void Refresh()
+    {
+        var snapshot = _telemetry.Capture();
+        CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
+        CpuPercent = (int)Math.Round(snapshot.CpuPercent);
+        RamPercent = (int)Math.Round(snapshot.RamPercent);
+        _gpuAvailable = snapshot.GpuPercent.HasValue;
+        GpuPercent = (int)Math.Round(snapshot.GpuPercent ?? 0);
+        OnPropertyChanged(nameof(GpuPercentText));
+        DiskPercent = (int)Math.Round(snapshot.DiskPercent);
+        Uptime = snapshot.Uptime;
+
+        ProcessorName = snapshot.ProcessorName;
+        ProcessorThreadsText = $"{snapshot.ProcessorThreads} procesadores lógicos";
+        GraphicsAdapterName = snapshot.GraphicsAdapterName;
+
+        CpuTemperatureText = FormatTemperature(snapshot.CpuTemperature);
+        GpuTemperatureText = FormatTemperature(snapshot.GpuTemperature);
+        BoardTemperatureText = FormatTemperature(snapshot.BoardTemperature);
+        VrmTemperatureText = FormatTemperature(snapshot.VrmTemperature);
+        CpuClockText = FormatFrequency(snapshot.CpuClockMHz);
+        GpuClockText = FormatFrequency(snapshot.GpuClockMHz);
+        GpuMemoryText = FormatVram(snapshot.GpuMemoryUsedMb, snapshot.GpuMemoryTotalMb);
+        CpuPowerText = snapshot.CpuPowerWatts.HasValue
+            ? $"{snapshot.CpuPowerWatts.Value:0.0} W"
+            : "N/D";
+
+        MemoryCapacityText = FormatBytes(snapshot.MemoryTotalBytes);
+        MemoryUsageText = $"{FormatBytes(snapshot.MemoryUsedBytes)} / {FormatBytes(snapshot.MemoryTotalBytes)} ({RamPercent}%)";
+        DiskCText = $"{snapshot.DriveName}  {FormatBytes((ulong)Math.Max(0, snapshot.DriveUsedBytes))} / {FormatBytes((ulong)Math.Max(0, snapshot.DriveTotalBytes))}  ({DiskPercent}%)";
+        DiskIoText = snapshot.DiskReadMbPerSecond.HasValue || snapshot.DiskWriteMbPerSecond.HasValue
+            ? $"R: {FormatRate(snapshot.DiskReadMbPerSecond)}  W: {FormatRate(snapshot.DiskWriteMbPerSecond)}"
+            : "R/W: N/D";
+        NetworkAdapter = snapshot.NetworkAdapter;
+        NetworkIpv4 = snapshot.NetworkIpv4;
+        NetworkDns = snapshot.NetworkDns;
+        NetworkDownloadText = FormatNetworkRate(snapshot.NetworkDownloadMbps);
+        NetworkUploadText = FormatNetworkRate(snapshot.NetworkUploadMbps);
+        if (snapshot.NetworkDownloadMbps >= 0)
+            _maximumNetworkDownload = Math.Max(_maximumNetworkDownload, snapshot.NetworkDownloadMbps);
+        if (snapshot.NetworkUploadMbps >= 0)
+            _maximumNetworkUpload = Math.Max(_maximumNetworkUpload, snapshot.NetworkUploadMbps);
+        NetworkTotalsText = $"RX/TX: {FormatBytes((ulong)Math.Max(0, snapshot.NetworkReceivedBytes))} / {FormatBytes((ulong)Math.Max(0, snapshot.NetworkSentBytes))}";
+        HardwareProviderStatusText = snapshot.HardwareProviderAvailable ? "LIBREHARDWAREMONITOR ONLINE" : "SENSORES EXTERNOS NO DISPONIBLES";
+        HardwareSensorSummary = snapshot.HardwareProviderAvailable
+            ? $"{snapshot.HardwareSensorCount} sensores con lectura activa."
+            : "Usando APIs de Windows; las temperaturas requieren el proveedor de hardware.";
+
+        UpdateProcesses(snapshot.Processes);
+        AddHistory(CpuHistory, snapshot.CpuPercent);
+        AddHistory(RamHistory, snapshot.MemoryTotalBytes == 0 ? 0 : snapshot.MemoryUsedBytes / 1073741824.0);
+        if (snapshot.GpuPercent.HasValue)
+            AddHistory(GpuHistory, snapshot.GpuPercent.Value);
+        if (snapshot.DiskReadMbPerSecond.HasValue || snapshot.DiskWriteMbPerSecond.HasValue)
+            AddHistory(DiskIoHistory, (snapshot.DiskReadMbPerSecond ?? 0) + (snapshot.DiskWriteMbPerSecond ?? 0));
+        if (snapshot.NetworkDownloadMbps >= 0)
+            AddHistory(NetworkDownHistory, snapshot.NetworkDownloadMbps);
+        if (snapshot.NetworkUploadMbps >= 0)
+            AddHistory(NetworkUpHistory, snapshot.NetworkUploadMbps);
+
+        CheckAlert("CPU", snapshot.CpuPercent >= CpuWarningThreshold, "CPU", $"{CpuPercent}% de uso.");
+        CheckAlert("RAM", snapshot.RamPercent >= RamWarningThreshold, "RAM", $"{RamPercent}% de uso.");
+        CheckAlert("GPU", snapshot.GpuPercent.HasValue && snapshot.GpuPercent.Value >= GpuWarningThreshold,
+            "GPU", snapshot.GpuPercent.HasValue ? $"{snapshot.GpuPercent.Value:0}% de uso." : "Sensor de carga no disponible.");
+        var maxTemperature = new[] { snapshot.CpuTemperature, snapshot.GpuTemperature, snapshot.BoardTemperature, snapshot.VrmTemperature }
+            .Where(value => value.HasValue)
+            .Select(value => value!.Value)
+            .DefaultIfEmpty(double.NaN)
+            .Max();
+        CheckAlert("TEMP", !double.IsNaN(maxTemperature) && maxTemperature >= TemperatureWarningThreshold,
+            "Thermal", double.IsNaN(maxTemperature) ? "Sin sensores de temperatura válidos." : $"{maxTemperature:0.0} °C.");
+
+        if (!_hardwareProviderLogged && snapshot.HardwareProviderAvailable)
+        {
+            AddLog("Hardware", "INFO", "LHM", "El proveedor de sensores está transmitiendo lecturas.");
+            _hardwareProviderLogged = true;
+        }
+
+        if (snapshot.HardwareSensorCount != _sensorCountLogged && snapshot.HardwareSensorCount > 0)
+        {
+            AddLog("Hardware", "INFO", "SENSORS", $"{snapshot.HardwareSensorCount} sensores devueltos por el proveedor.");
+            _sensorCountLogged = snapshot.HardwareSensorCount;
+        }
+
+        RefreshSummary();
+        OnPropertyChanged(nameof(CpuPercentText));
+        OnPropertyChanged(nameof(RamPercentText));
+        OnPropertyChanged(nameof(GpuPercentText));
+        OnPropertyChanged(nameof(DiskPercentText));
+        OnPropertyChanged(nameof(GpuSensorSummary));
+        OnPropertyChanged(nameof(ThermalSummaryPrimary));
+        OnPropertyChanged(nameof(ThermalSummarySecondary));
+        OnPropertyChanged(nameof(DiskIoHardwareText));
+        OnPropertyChanged(nameof(CpuCurrentText));
+        OnPropertyChanged(nameof(MemoryCurrentText));
+        OnPropertyChanged(nameof(NetworkTrafficText));
+        OnPropertyChanged(nameof(NetworkAdapterDisplay));
+        OnPropertyChanged(nameof(NetworkDownloadDisplay));
+        OnPropertyChanged(nameof(NetworkUploadDisplay));
+        OnPropertyChanged(nameof(NetworkDownloadMaxText));
+        OnPropertyChanged(nameof(NetworkUploadMaxText));
+        OnPropertyChanged(nameof(NetworkIpv4Display));
+        OnPropertyChanged(nameof(NetworkDnsDisplay));
+    }
+
+    private void UpdateProcesses(IReadOnlyList<ProcessMetric> metrics)
+    {
+        _latestProcessMetrics = metrics;
+        if (!metrics.Any(metric => metric.Pid == _selectedProcessId))
+            _selectedProcessId = Environment.ProcessId;
+
+        var currentIds = metrics.Select(metric => metric.Pid.ToString()).ToHashSet(StringComparer.Ordinal);
+        for (var index = Processes.Count - 1; index >= 0; index--)
+        {
+            if (!currentIds.Contains(Processes[index].Pid))
+                Processes.RemoveAt(index);
+        }
+
+        for (var targetIndex = 0; targetIndex < metrics.Count; targetIndex++)
+        {
+            var metric = metrics[targetIndex];
+            var pid = metric.Pid.ToString();
+            var existingIndex = -1;
+            for (var index = 0; index < Processes.Count; index++)
+            {
+                if (Processes[index].Pid == pid)
+                {
+                    existingIndex = index;
+                    break;
+                }
+            }
+
+            var highlighted = metric.Pid == _selectedProcessId;
+            if (existingIndex < 0)
+            {
+                Processes.Insert(targetIndex, new ProcessRow(
+                    pid,
+                    metric.Name,
+                    $"{metric.CpuPercent:0.0}%",
+                    FormatBytes((ulong)Math.Max(0, metric.MemoryBytes)),
+                    metric.State,
+                    highlighted));
+                continue;
+            }
+
+            var row = Processes[existingIndex];
+            row.Name = metric.Name;
+            row.Cpu = $"{metric.CpuPercent:0.0}%";
+            row.Memory = FormatBytes((ulong)Math.Max(0, metric.MemoryBytes));
+            row.State = metric.State;
+            row.Highlighted = highlighted;
+
+            if (existingIndex != targetIndex)
+                Processes.Move(existingIndex, targetIndex);
+        }
+
+        UpdateSelectedProcessDetails();
+    }
+
+    public void SelectProcess(int processId)
+    {
+        if (!_latestProcessMetrics.Any(metric => metric.Pid == processId))
+            return;
+
+        _selectedProcessId = processId;
+        for (var index = 0; index < Processes.Count; index++)
+        {
+            var row = Processes[index];
+            row.Highlighted = row.Pid == processId.ToString();
+        }
+
+        UpdateSelectedProcessDetails();
+    }
+
+    private void UpdateSelectedProcessDetails()
+    {
+        var metric = _latestProcessMetrics.FirstOrDefault(item => item.Pid == _selectedProcessId);
+        if (metric is null)
+        {
+            SelectedProcessName = "Proceso no disponible";
+            SelectedProcessPidText = "PID: N/D";
+            SelectedProcessPriorityText = "Prioridad: N/D";
+            SelectedProcessMemoryText = "Memoria: N/D";
+            SelectedProcessCpuText = "CPU: N/D";
+            SelectedProcessDescription = "Descripción: el proceso terminó o no se pudo consultar.";
+            return;
+        }
+
+        SelectedProcessName = metric.Name;
+        SelectedProcessPidText = $"PID: {metric.Pid}";
+        SelectedProcessMemoryText = $"Memoria: {FormatBytes((ulong)Math.Max(0, metric.MemoryBytes))}";
+        SelectedProcessCpuText = $"CPU: {metric.CpuPercent:0.0}%";
+
+        try
+        {
+            using var process = Process.GetProcessById(metric.Pid);
+            SelectedProcessPriorityText = $"Prioridad: {process.PriorityClass}";
+            var fileName = process.MainModule?.FileName;
+            var description = string.IsNullOrWhiteSpace(fileName)
+                ? null
+                : FileVersionInfo.GetVersionInfo(fileName).FileDescription;
+            SelectedProcessDescription = string.IsNullOrWhiteSpace(description)
+                ? "Descripción: no publicada por el ejecutable."
+                : $"Descripción: {description}";
+        }
+        catch (InvalidOperationException)
+        {
+            SelectedProcessPriorityText = "Prioridad: N/D";
+            SelectedProcessDescription = "Descripción: proceso no disponible.";
+        }
+        catch (ArgumentException)
+        {
+            SelectedProcessPriorityText = "Prioridad: proceso finalizado";
+            SelectedProcessDescription = "Descripción: proceso finalizado.";
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            SelectedProcessPriorityText = "Prioridad: acceso restringido";
+            SelectedProcessDescription = "Descripción: acceso restringido.";
+        }
+        catch (NotSupportedException)
+        {
+            SelectedProcessPriorityText = "Prioridad: N/D";
+            SelectedProcessDescription = "Descripción: N/D";
+        }
+    }
+
+    private void CheckAlert(string key, bool active, string source, string message)
+    {
+        var wasActive = _activeAlerts.TryGetValue(key, out var previous) && previous;
+        if (wasActive == active)
+            return;
+
+        _activeAlerts[key] = active;
+        if (active)
+        {
+            _alertCount++;
+            AddLog(source, "WARNING", key, $"Umbral superado: {message}");
+        }
+        else if (wasActive)
+        {
+            AddLog(source, "INFO", key, "El valor ha vuelto al rango configurado.");
+        }
+    }
+
+    private void RefreshSummary()
+    {
+        _alertCount = _activeAlerts.Count(pair => pair.Value);
+        AlertCountText = $"Alertas: {_alertCount}";
+        ErrorCountText = $"Errores: {_errorCount}";
+        CriticalCountText = $"Críticos: {_criticalCount}";
+        SystemStatusText = _alertCount > 0
+            ? "ATENCIÓN: UMBRAL DE MONITORIZACIÓN SUPERADO"
+            : "MONITORIZACIÓN ACTIVA · SIN UMBRALES SUPERADOS";
+    }
 
     public void TogglePause() => IsPaused = !IsPaused;
 
@@ -104,19 +525,85 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     {
         _allLogs.Clear();
         Logs.Clear();
+        AddLog("Monix.Desktop", "NOTICE", "LOG", "Registro de sesión vaciado manualmente.");
     }
 
     public void ToggleEventFilter()
     {
         _showEventErrors = !_showEventErrors;
-        RefreshEvents();
+        RefreshEventsView();
     }
 
-    public void RefreshEvents()
+    public async Task RefreshEventsAsync()
+    {
+        try
+        {
+            var entries = await WindowsEventLogReader.ReadLatestAsync(50);
+            _allEvents.Clear();
+            _allEvents.AddRange(entries.Select(entry => new EventRow(
+                entry.Channel,
+                entry.Id,
+                NormalizeEventLevel(entry.Level),
+                entry.Timestamp,
+                entry.Provider,
+                entry.Message)));
+
+            RefreshErrorCounts();
+            RefreshSummary();
+            RefreshEventsView();
+            var newest = _allEvents.FirstOrDefault();
+            if (newest is not null)
+            {
+                EventDetailsChannel = $"Canal: {newest.Channel} · {newest.Provider}";
+                EventDetailsLevel = $"Nivel: {newest.Level}";
+                EventDetailsId = $"ID: {newest.Id}";
+                EventDetailsMessage = $"Mensaje: {newest.Message}";
+            }
+            else
+            {
+                EventDetailsChannel = "Canal: sin eventos accesibles";
+                EventDetailsLevel = "Nivel: N/D";
+                EventDetailsId = "ID: N/D";
+                EventDetailsMessage = "Mensaje: Windows no ha devuelto eventos para esta consulta.";
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+            AddLog("Windows Event Log", "ERROR", "EVENTLOG", ex.Message);
+        }
+    }
+
+    private void RefreshEventsView()
     {
         Events.Clear();
-        foreach (var row in _allEvents.Where(row => !_showEventErrors || row.Level.Equals("Error", StringComparison.OrdinalIgnoreCase)))
+        var query = _allEvents.AsEnumerable();
+        if (_showEventErrors)
+            query = query.Where(row => row.Level is "Error" or "Critical" or "Warning");
+
+        foreach (var row in query.Take(50))
             Events.Add(row);
+    }
+
+    private void AddLog(string source, string level, string id, string message)
+    {
+        if (IsPaused && level is not "ERROR" and not "CRITICAL" and not "FATAL")
+            return;
+
+        var row = new LogRow(DateTime.Now.ToString("HH:mm:ss"), source, level, id, message);
+        _allLogs.Insert(0, row);
+        if (_allLogs.Count > 300)
+            _allLogs.RemoveAt(_allLogs.Count - 1);
+        RefreshErrorCounts();
+        RefreshSummary();
+        RefreshLogs();
+    }
+
+    private void RefreshErrorCounts()
+    {
+        _errorCount = _allLogs.Count(item => item.Level == "ERROR") +
+                      _allEvents.Count(item => item.Level == "Error");
+        _criticalCount = _allLogs.Count(item => item.Level is "CRITICAL" or "FATAL") +
+                         _allEvents.Count(item => item.Level == "Critical");
     }
 
     private void RefreshLogs()
@@ -126,12 +613,63 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         if (_showLogErrors)
             query = query.Where(row => row.Level is "WARNING" or "ERROR" or "CRITICAL" or "FATAL");
         if (!string.IsNullOrWhiteSpace(_logSearch))
+        {
             query = query.Where(row =>
                 row.Source.Contains(_logSearch, StringComparison.OrdinalIgnoreCase) ||
                 row.Level.Contains(_logSearch, StringComparison.OrdinalIgnoreCase) ||
                 row.Message.Contains(_logSearch, StringComparison.OrdinalIgnoreCase));
-        foreach (var row in query)
+        }
+
+        foreach (var row in query.Take(80))
             Logs.Add(row);
+    }
+
+    private static string NormalizeEventLevel(string level) =>
+        level.ToLowerInvariant() switch
+        {
+            "critical" => "Critical",
+            "error" => "Error",
+            "warning" => "Warning",
+            "verbose" => "Verbose",
+            _ => "Information"
+        };
+
+    private static void AddHistory(ObservableCollection<double> history, double value)
+    {
+        history.Add(double.IsFinite(value) ? Math.Max(0, value) : 0);
+        while (history.Count > HistoryLength)
+            history.RemoveAt(0);
+    }
+
+    private static string FormatTemperature(double? value) =>
+        value.HasValue ? $"{value.Value:0.0} °C" : "N/D";
+
+    private static string FormatFrequency(double? value) =>
+        value.HasValue ? $"{value.Value / 1000.0:0.00} GHz" : "N/D";
+
+    private static string FormatVram(double? used, double? total) =>
+        used.HasValue && total.HasValue
+            ? $"{used.Value / 1024.0:0.0} / {total.Value / 1024.0:0.0} GB VRAM"
+            : "N/D";
+
+    private static string FormatRate(double? value) =>
+        value.HasValue ? $"{value.Value:0.00} MB/s" : "N/D";
+
+    private static string FormatNetworkRate(double value) =>
+        value >= 0 ? $"{value:0.00} Mbps" : "N/D";
+
+    private static string FormatBytes(ulong bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        var size = (double)bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+
+        return $"{size:0.0} {units[unit]}";
     }
 
     private bool SetField<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -145,13 +683,79 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    public void Dispose() => _telemetry.Dispose();
 }
 
-public sealed record ProcessRow(string Pid, string Name, string Cpu, string Memory, string State, bool Highlighted = false)
+public sealed class ProcessRow : INotifyPropertyChanged
 {
+    private string _name;
+    private string _cpu;
+    private string _memory;
+    private string _state;
+    private bool _highlighted;
+
+    public ProcessRow(string pid, string name, string cpu, string memory, string state, bool highlighted = false)
+    {
+        Pid = pid;
+        _name = name;
+        _cpu = cpu;
+        _memory = memory;
+        _state = state;
+        _highlighted = highlighted;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Pid { get; }
+
+    public string Name
+    {
+        get => _name;
+        set => SetField(ref _name, value);
+    }
+
+    public string Cpu
+    {
+        get => _cpu;
+        set => SetField(ref _cpu, value);
+    }
+
+    public string Memory
+    {
+        get => _memory;
+        set => SetField(ref _memory, value);
+    }
+
+    public string State
+    {
+        get => _state;
+        set => SetField(ref _state, value);
+    }
+
+    public bool Highlighted
+    {
+        get => _highlighted;
+        set
+        {
+            if (SetField(ref _highlighted, value))
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowBackground)));
+        }
+    }
+
     public Brush RowBackground => Highlighted
         ? new SolidColorBrush(Color.FromRgb(0, 54, 12))
         : Brushes.Transparent;
+
+    private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
+
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        return true;
+    }
 }
 
 public sealed record LogRow(string Time, string Source, string Level, string Id, string Message)
@@ -167,11 +771,17 @@ public sealed record LogRow(string Time, string Source, string Level, string Id,
     };
 }
 
-public sealed record EventRow(string Channel, string Id, string Level, string Timestamp)
+public sealed record EventRow(
+    string Channel,
+    string Id,
+    string Level,
+    string Timestamp,
+    string Provider,
+    string Message)
 {
     public Brush LevelBrush => Level switch
     {
-        "Error" => Brushes.OrangeRed,
+        "Critical" or "Error" => Brushes.OrangeRed,
         "Warning" => Brushes.Gold,
         _ => Brushes.DeepSkyBlue
     };

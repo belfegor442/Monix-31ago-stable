@@ -186,6 +186,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void LogRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: LogRow row })
+            _viewModel.SelectLog(row);
+    }
+
     private void EventRow_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: EventRow row })

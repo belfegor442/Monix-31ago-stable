@@ -54,6 +54,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _alertCountText = "Alertas: 0";
     private string _errorCountText = "Errores: 0";
     private string _criticalCountText = "Críticos: 0";
+    private string _logDetailsTimeText = "Hora: N/D";
+    private string _logDetailsSourceText = "Origen: sin selección";
+    private string _logDetailsLevelText = "Nivel: N/D";
+    private string _logDetailsIdText = "ID: N/D";
+    private string _logDetailsMessageText = "Mensaje: selecciona una entrada.";
+    private LogRow? _selectedLog;
     private string _selectedProcessName = "Monix";
     private string _selectedProcessPidText = "PID: N/D";
     private string _selectedProcessPriorityText = "Prioridad: N/D";
@@ -256,6 +262,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string AlertCountText { get => _alertCountText; private set => SetField(ref _alertCountText, value); }
     public string ErrorCountText { get => _errorCountText; private set => SetField(ref _errorCountText, value); }
     public string CriticalCountText { get => _criticalCountText; private set => SetField(ref _criticalCountText, value); }
+    public string LogDetailsTimeText { get => _logDetailsTimeText; private set => SetField(ref _logDetailsTimeText, value); }
+    public string LogDetailsSourceText { get => _logDetailsSourceText; private set => SetField(ref _logDetailsSourceText, value); }
+    public string LogDetailsLevelText { get => _logDetailsLevelText; private set => SetField(ref _logDetailsLevelText, value); }
+    public string LogDetailsIdText { get => _logDetailsIdText; private set => SetField(ref _logDetailsIdText, value); }
+    public string LogDetailsMessageText { get => _logDetailsMessageText; private set => SetField(ref _logDetailsMessageText, value); }
     public string SelectedProcessName { get => _selectedProcessName; private set => SetField(ref _selectedProcessName, value); }
     public string SelectedProcessPidText { get => _selectedProcessPidText; private set => SetField(ref _selectedProcessPidText, value); }
     public string SelectedProcessPriorityText { get => _selectedProcessPriorityText; private set => SetField(ref _selectedProcessPriorityText, value); }
@@ -832,6 +843,39 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         UpdateEventDetails(_selectedEvent);
     }
 
+    public void SelectLog(LogRow row)
+    {
+        var currentRow = _allLogs.FirstOrDefault(item => ReferenceEquals(item, row))
+                         ?? _allLogs.FirstOrDefault(item => item == row);
+        if (currentRow is null)
+            return;
+
+        _selectedLog = currentRow;
+        UpdateLogDetails(currentRow);
+    }
+
+    private void UpdateLogDetails(LogRow? row)
+    {
+        foreach (var entry in _allLogs)
+            entry.IsSelected = ReferenceEquals(entry, row);
+
+        if (row is null)
+        {
+            LogDetailsTimeText = "Hora: N/D";
+            LogDetailsSourceText = "Origen: sin selección";
+            LogDetailsLevelText = "Nivel: N/D";
+            LogDetailsIdText = "ID: N/D";
+            LogDetailsMessageText = "Mensaje: no hay entradas visibles.";
+            return;
+        }
+
+        LogDetailsTimeText = $"Hora: {row.Time}";
+        LogDetailsSourceText = $"Origen: {row.Source}";
+        LogDetailsLevelText = $"Nivel: {row.Level}";
+        LogDetailsIdText = $"ID: {row.Id}";
+        LogDetailsMessageText = $"Mensaje: {row.Message}";
+    }
+
     private void AddLog(string source, string level, string id, string message)
     {
         if (IsPaused && level is not "ERROR" and not "CRITICAL" and not "FATAL")
@@ -869,8 +913,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
                 row.Message.Contains(_logSearch, StringComparison.OrdinalIgnoreCase));
         }
 
-        foreach (var row in query.Take(80))
+        var visibleRows = query.Take(80).ToArray();
+        foreach (var row in visibleRows)
             Logs.Add(row);
+
+        if (_selectedLog is null || !visibleRows.Any(row => ReferenceEquals(row, _selectedLog)))
+            _selectedLog = visibleRows.FirstOrDefault();
+
+        UpdateLogDetails(_selectedLog);
     }
 
     private static string NormalizeEventLevel(string level) =>
@@ -1046,8 +1096,31 @@ public sealed class HardwareSensorRow : INotifyPropertyChanged
     public static string CreateKey(string identifier) => identifier;
 }
 
-public sealed record LogRow(string Time, string Source, string Level, string Id, string Message)
+public sealed record LogRow(string Time, string Source, string Level, string Id, string Message) : INotifyPropertyChanged
 {
+    private static readonly Brush SelectedRowBrush = CreateSelectedRowBrush();
+    private bool _isSelected;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string AutomationName => $"{Time} {Source} {Level} {Id}";
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+                return;
+
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowBackground)));
+        }
+    }
+
+    public Brush RowBackground => IsSelected ? SelectedRowBrush : Brushes.Transparent;
+
     public Brush LevelBrush => Level switch
     {
         "DEBUG" => Brushes.DeepSkyBlue,
@@ -1057,6 +1130,13 @@ public sealed record LogRow(string Time, string Source, string Level, string Id,
         "ERROR" or "CRITICAL" or "FATAL" => Brushes.OrangeRed,
         _ => Brushes.LightGreen
     };
+
+    private static Brush CreateSelectedRowBrush()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x00, 0x36, 0x0C));
+        brush.Freeze();
+        return brush;
+    }
 }
 
 public sealed record EventRow(

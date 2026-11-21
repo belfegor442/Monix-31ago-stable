@@ -1,0 +1,97 @@
+using System.IO;
+using System.Text.Json;
+
+namespace Monix.Desktop.Services;
+
+public sealed record MonixSettings(
+    int CpuWarningThreshold = 90,
+    int GpuWarningThreshold = 90,
+    int RamWarningThreshold = 90,
+    int TemperatureWarningThreshold = 80);
+
+public static class MonixSettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
+    public static string SettingsPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "North Assembly",
+        "Monix",
+        "settings.json");
+
+    public static MonixSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(SettingsPath))
+                return new MonixSettings();
+
+            var json = File.ReadAllText(SettingsPath);
+            var loaded = JsonSerializer.Deserialize<MonixSettings>(json);
+            return Normalize(loaded ?? new MonixSettings());
+        }
+        catch (IOException)
+        {
+            return new MonixSettings();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new MonixSettings();
+        }
+        catch (JsonException)
+        {
+            return new MonixSettings();
+        }
+    }
+
+    public static bool Save(MonixSettings settings)
+    {
+        var directory = Path.GetDirectoryName(SettingsPath);
+        if (string.IsNullOrWhiteSpace(directory))
+            return false;
+
+        var temporaryPath = SettingsPath + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var json = JsonSerializer.Serialize(Normalize(settings), JsonOptions);
+            File.WriteAllText(temporaryPath, json);
+            File.Move(temporaryPath, SettingsPath, overwrite: true);
+            return true;
+        }
+        catch (IOException)
+        {
+            TryDeleteTemporaryFile(temporaryPath);
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            TryDeleteTemporaryFile(temporaryPath);
+            return false;
+        }
+    }
+
+    private static MonixSettings Normalize(MonixSettings settings) => new(
+        Math.Clamp(settings.CpuWarningThreshold, 1, 100),
+        Math.Clamp(settings.GpuWarningThreshold, 1, 100),
+        Math.Clamp(settings.RamWarningThreshold, 1, 100),
+        Math.Clamp(settings.TemperatureWarningThreshold, 1, 120));
+
+    private static void TryDeleteTemporaryFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+}

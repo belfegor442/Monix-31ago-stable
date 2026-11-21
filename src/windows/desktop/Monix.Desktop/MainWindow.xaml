@@ -443,13 +443,23 @@
                         <TextBlock Text="08. SETTINGS" Style="{StaticResource PanelTitle}" />
                         <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                         <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="General" Style="{StaticResource TinyButton}" Foreground="{StaticResource CrtRed}" BorderBrush="{StaticResource CrtRed}" Margin="0,0,4,0" />
-                            <Button Content="Monitoreo" Style="{StaticResource TinyButton}" Margin="0,0,4,0" />
-                            <Button Content="Alertas" Style="{StaticResource TinyButton}" Margin="0,0,4,0" />
-                            <Button Content="Visualización" Style="{StaticResource TinyButton}" Margin="0,0,4,0" />
-                            <Button Content="SENSORES" IsEnabled="False" Style="{StaticResource TinyButton}" />
+                            <Button Content="General" Tag="General" Click="SettingsTab_Click" Style="{StaticResource SettingsTabGeneralButton}" Margin="0,0,4,0" />
+                            <Button Content="Monitoreo" Tag="Monitoreo" Click="SettingsTab_Click" Style="{StaticResource SettingsTabMonitorButton}" Margin="0,0,4,0" />
+                            <Button Content="Alertas" Tag="Alertas" Click="SettingsTab_Click" Style="{StaticResource SettingsTabAlertsButton}" Margin="0,0,4,0" />
+                            <Button Content="Visualización" Tag="Visualización" Click="SettingsTab_Click" Style="{StaticResource SettingsTabDisplayButton}" Margin="0,0,4,0" />
+                            <Button Content="SENSORES" Tag="Sensores" Click="SettingsTab_Click" Style="{StaticResource SettingsTabSensorsButton}" />
                         </StackPanel>
                         <Grid Grid.Row="3" Margin="2,4">
+                            <Grid.Style>
+                                <Style TargetType="{x:Type Grid}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="General">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Fuentes de monitoreo:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
@@ -460,15 +470,116 @@
                                 <CheckBox Content="Componentes de Monix" IsChecked="True" IsEnabled="False" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="9,0,0,0">
-                                <TextBlock Text="Umbrales activos:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
-                                <Grid Margin="0,1"><Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="CPU (%)" /><TextBox Text="{Binding CpuWarningThreshold, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ThresholdBox}" /></Grid>
-                                <Grid Margin="0,1"><Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="GPU (%)" /><TextBox Text="{Binding GpuWarningThreshold, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ThresholdBox}" /></Grid>
-                                <Grid Margin="0,1"><Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="RAM (%)" /><TextBox Text="{Binding RamWarningThreshold, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ThresholdBox}" /></Grid>
-                                <Grid Margin="0,1"><Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Temp. (°C)" /><TextBox Text="{Binding TemperatureWarningThreshold, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ThresholdBox}" /></Grid>
+                                <TextBlock Text="Estado de monitorización:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" />
+                                <TextBlock Text="{Binding HardwareSensorSummary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding HardwareSensorSummary}" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding HardwareSensorRowsText}" Foreground="{StaticResource CrtGreen}" Margin="0,4,0,0" />
                             </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Row="3" Margin="3,4">
+                            <StackPanel.Style>
+                                <Style TargetType="{x:Type StackPanel}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Monitoreo">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="FUENTES ACTIVAS" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
+                            <TextBlock Text="Procesos: muestreo por segundo · Top 10 por CPU y memoria" Margin="0,5,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="Hardware: LibreHardwareMonitor · sondeo por segundo" TextWrapping="Wrap" />
+                            <TextBlock Text="Windows Events: canales System y Application · últimos 50" TextWrapping="Wrap" />
+                            <TextBlock Text="Red: adaptador con puerta de enlace IPv4 predeterminada" TextWrapping="Wrap" />
+                            <TextBlock Text="Latencia: ICMP al router local · cada 2 segundos" TextWrapping="Wrap" />
+                            <TextBlock Text="Historial: 80 muestras por gráfica" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Margin="3,4">
+                            <StackPanel.Style>
+                                <Style TargetType="{x:Type StackPanel}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Alertas">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="UMBRALES DE ALERTA" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
+                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="CPU (%)" /><TextBox Grid.Column="1" Text="{Binding CpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Carga global del procesador" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
+                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="GPU (%)" /><TextBox Grid.Column="1" Text="{Binding GpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Carga del adaptador gráfico" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
+                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="RAM (%)" /><TextBox Grid.Column="1" Text="{Binding RamWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Memoria física utilizada" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
+                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Temp. (°C)" /><TextBox Grid.Column="1" Text="{Binding TemperatureWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Máximo entre sensores térmicos disponibles" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
+                            <TextBlock Text="Los cambios se guardan al salir de cada campo." Foreground="{StaticResource CrtText}" Margin="0,8,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Margin="3,4">
+                            <StackPanel.Style>
+                                <Style TargetType="{x:Type StackPanel}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Visualización">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="PRESENTACIÓN DEL PANEL" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
+                            <TextBlock Text="Tipografía: Ac437 SperryPC 8x16" Margin="0,5,0,0" />
+                            <TextBlock Text="Renderizado: glifos aliased · sin suavizado de fuente" />
+                            <TextBlock Text="Frecuencia de actualización: 1 segundo" />
+                            <TextBlock Text="Ventana de historial: 80 muestras por gráfica" />
+                            <TextBlock Text="Gráficas de red y disco: escala automática" />
+                            <TextBlock Text="Gráficas CPU y memoria: escala de referencia" />
+                            <TextBlock Text="Perfil visual: CRT verde/negro con acento rojo" />
+                        </StackPanel>
+                        <Grid Grid.Row="3" Margin="2,4">
+                            <Grid.Style>
+                                <Style TargetType="{x:Type Grid}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Sensores">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+                            <Grid.RowDefinitions><RowDefinition Height="23" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="HARDWARE" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="2" Text="TIPO" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="3" Text="LECTURA" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
+                            </Grid>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding HardwareSensors}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="23">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Hardware}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Hardware}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Type}" FontSize="10" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="10" Foreground="{StaticResource CrtBright}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
                         </Grid>
                         <Border Grid.Row="4" Background="{StaticResource CrtGreen}" />
                         <Grid Grid.Row="5" Margin="2,5">
+                            <Grid.Style>
+                                <Style TargetType="{x:Type Grid}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="General">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Comportamiento:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />
@@ -478,7 +589,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="9,0,0,0">
                                 <TextBlock Text="Estado de hardware:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />
-                                <TextBlock Text="{Binding HardwareProviderStatusText}" Foreground="{StaticResource CrtBright}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" />
                                 <Button Content="LIVE TELEMETRY" IsEnabled="False" Style="{StaticResource TinyButton}" Margin="0,6,0,0" />
                             </StackPanel>
                         </Grid>

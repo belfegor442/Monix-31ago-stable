@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Win32;
 using System.Diagnostics;
+using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -24,6 +26,9 @@ public sealed class SystemTelemetryService : IDisposable
     private long _previousTx;
     private DateTime _previousNetworkTime;
     private bool _hasNetworkBaseline;
+    private bool _previousNetworkHasGateway;
+    private string? _previousNetworkInterfaceId;
+    private double _networkLatencyMilliseconds = -1;
     private DateTime _lastSnapshotTime;
 
     public bool HardwareProviderStarted => _hardwareProcess is { HasExited: false };
@@ -33,6 +38,7 @@ public sealed class SystemTelemetryService : IDisposable
         StartHardwareProvider();
         _diskCounters.Start();
         _lastSnapshotTime = DateTime.UtcNow;
+        _ = MonitorNetworkLatencyAsync(_shutdown.Token);
     }
 
     public SystemTelemetrySnapshot Capture()
@@ -83,10 +89,18 @@ public sealed class SystemTelemetryService : IDisposable
             NetworkDns: network.Dns,
             NetworkDownloadMbps: network.DownloadMbps,
             NetworkUploadMbps: network.UploadMbps,
+            NetworkLatencyMilliseconds: Available(Volatile.Read(ref _networkLatencyMilliseconds)),
             NetworkReceivedBytes: network.ReceivedBytes,
             NetworkSentBytes: network.SentBytes,
             HardwareSensorCount: hardware?.Sensors ?? 0,
             HardwareProviderAvailable: HardwareProviderStarted,
+            HardwareSensors: hardware?.Readings.Select(reading => new HardwareSensorMetric(
+                reading.Identifier,
+                reading.Hardware,
+                reading.Name,
+                reading.Type,
+                reading.Value,
+                reading.Unit)).ToArray() ?? Array.Empty<HardwareSensorMetric>(),
             Processes: processes);
     }
 
@@ -241,10 +255,11 @@ public sealed class SystemTelemetryService : IDisposable
 
     private NetworkSnapshot ReadNetwork(DateTime now)
     {
-        long received = 0;
-        long sent = 0;
         NetworkInterface? preferred = null;
         long preferredTraffic = -1;
+        long received = 0;
+        long sent = 0;
+        var preferredHasGateway = false;
 
         foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
         {
@@ -254,14 +269,21 @@ public sealed class SystemTelemetryService : IDisposable
 
             try
             {
+                var properties = adapter.GetIPProperties();
                 var statistics = adapter.GetIPStatistics();
-                received += statistics.BytesReceived;
-                sent += statistics.BytesSent;
+                var hasDefaultGateway = properties.GatewayAddresses.Any(gateway =>
+                    gateway.Address.AddressFamily == AddressFamily.InterNetwork &&
+                    !IPAddress.Any.Equals(gateway.Address));
                 var traffic = statistics.BytesReceived + statistics.BytesSent;
-                if (traffic > preferredTraffic)
+
+                if (hasDefaultGateway && !preferredHasGateway ||
+                    hasDefaultGateway == preferredHasGateway && traffic > preferredTraffic)
                 {
-                    preferredTraffic = traffic;
                     preferred = adapter;
+                    preferredTraffic = traffic;
+                    preferredHasGateway = hasDefaultGateway;
+                    received = statistics.BytesReceived;
+                    sent = statistics.BytesSent;
                 }
             }
             catch (NetworkInformationException)
@@ -271,7 +293,10 @@ public sealed class SystemTelemetryService : IDisposable
 
         double downloadMbps = -1;
         double uploadMbps = -1;
-        if (_hasNetworkBaseline)
+        if (preferred is not null &&
+            _hasNetworkBaseline &&
+            preferredHasGateway == _previousNetworkHasGateway &&
+            string.Equals(preferred.Id, _previousNetworkInterfaceId, StringComparison.Ordinal))
         {
             var seconds = Math.Max((now - _previousNetworkTime).TotalSeconds, 0.001);
             downloadMbps = Math.Max(0, received - _previousRx) * 8.0 / seconds / 1000000.0;
@@ -281,7 +306,9 @@ public sealed class SystemTelemetryService : IDisposable
         _previousRx = received;
         _previousTx = sent;
         _previousNetworkTime = now;
-        _hasNetworkBaseline = true;
+        _previousNetworkHasGateway = preferredHasGateway;
+        _previousNetworkInterfaceId = preferred?.Id;
+        _hasNetworkBaseline = preferred is not null;
 
         var ipv4 = "N/D";
         var dns = "N/D";
@@ -318,6 +345,76 @@ public sealed class SystemTelemetryService : IDisposable
             uploadMbps,
             received,
             sent);
+    }
+
+    private async Task MonitorNetworkLatencyAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var gateway = GetDefaultGatewayAddress();
+                if (gateway is null)
+                {
+                    Volatile.Write(ref _networkLatencyMilliseconds, -1);
+                }
+                else
+                {
+                    using var ping = new Ping();
+                    var reply = await ping.SendPingAsync(gateway, 1200).WaitAsync(cancellationToken);
+                    Volatile.Write(
+                        ref _networkLatencyMilliseconds,
+                        reply.Status == IPStatus.Success ? reply.RoundtripTime : -1);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (PingException)
+            {
+                Volatile.Write(ref _networkLatencyMilliseconds, -1);
+            }
+            catch (NetworkInformationException)
+            {
+                Volatile.Write(ref _networkLatencyMilliseconds, -1);
+            }
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    private static IPAddress? GetDefaultGatewayAddress()
+    {
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (adapter.OperationalStatus != OperationalStatus.Up ||
+                adapter.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+                continue;
+
+            try
+            {
+                var gateway = adapter.GetIPProperties().GatewayAddresses
+                    .Select(item => item.Address)
+                    .FirstOrDefault(address =>
+                        address.AddressFamily == AddressFamily.InterNetwork &&
+                        !IPAddress.Any.Equals(address));
+                if (gateway is not null)
+                    return gateway;
+            }
+            catch (NetworkInformationException)
+            {
+            }
+        }
+
+        return null;
     }
 
     private IReadOnlyList<ProcessMetric> ReadProcesses(TimeSpan elapsed)
@@ -522,6 +619,17 @@ public sealed class SystemTelemetryService : IDisposable
         [JsonPropertyName("vramTotalMB")] public double GpuMemoryTotalMb { get; set; } = -1;
         [JsonPropertyName("powerW")] public double PowerWatts { get; set; } = -1;
         [JsonPropertyName("sensors")] public int Sensors { get; set; }
+        [JsonPropertyName("readings")] public List<HardwareSensorReading> Readings { get; set; } = new();
+    }
+
+    private sealed class HardwareSensorReading
+    {
+        [JsonPropertyName("identifier")] public string Identifier { get; set; } = string.Empty;
+        [JsonPropertyName("hardware")] public string Hardware { get; set; } = string.Empty;
+        [JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
+        [JsonPropertyName("type")] public string Type { get; set; } = string.Empty;
+        [JsonPropertyName("value")] public double Value { get; set; } = -1;
+        [JsonPropertyName("unit")] public string Unit { get; set; } = string.Empty;
     }
 
     private sealed record ProcessCpuSample(TimeSpan CpuTime);
@@ -538,6 +646,8 @@ public sealed class SystemTelemetryService : IDisposable
 }
 
 public sealed record ProcessMetric(int Pid, string Name, double CpuPercent, long MemoryBytes, string State);
+
+public sealed record HardwareSensorMetric(string Identifier, string Hardware, string Name, string Type, double Value, string Unit);
 
 public sealed record SystemTelemetrySnapshot(
     double CpuPercent,
@@ -570,10 +680,12 @@ public sealed record SystemTelemetrySnapshot(
     string NetworkDns,
     double NetworkDownloadMbps,
     double NetworkUploadMbps,
+    double? NetworkLatencyMilliseconds,
     long NetworkReceivedBytes,
     long NetworkSentBytes,
     int HardwareSensorCount,
     bool HardwareProviderAvailable,
+    IReadOnlyList<HardwareSensorMetric> HardwareSensors,
     IReadOnlyList<ProcessMetric> Processes);
 
 internal sealed class PdhCounterSet : IDisposable

@@ -42,6 +42,12 @@ public partial class MainWindow : Window
         _ = _viewModel.RefreshEventsAsync();
     }
 
+    private void SettingsTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tab })
+            _viewModel.SelectSettingsTab(tab);
+    }
+
     private void WindowMinimize_Click(object sender, RoutedEventArgs e) =>
         WindowState = WindowState.Minimized;
 

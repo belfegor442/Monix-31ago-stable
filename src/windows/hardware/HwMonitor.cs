@@ -26,6 +26,7 @@ namespace MonixHw {
       public double Board = -1;
       public double Vrm = -1;
       public readonly List<double> Fans = new List<double>();
+      public readonly List<SensorReading> Readings = new List<SensorReading>();
       public double CpuLoad = -1;
       public double GpuLoad = -1;
       public int GpuLoadPriority = -1;
@@ -143,7 +144,18 @@ namespace MonixHw {
       sb.Append(",\"networkRxMBps\":").Append(Fmt(col.NetworkRxMBps));
       sb.Append(",\"networkTxMBps\":").Append(Fmt(col.NetworkTxMBps));
       sb.Append(",\"networkLoad\":").Append(Fmt(col.NetworkLoad));
-      sb.Append(",\"fans\":[");
+      sb.Append(",\"readings\":[");
+      for (int i = 0; i < col.Readings.Count; i++) {
+        if (i > 0) sb.Append(',');
+        SensorReading reading = col.Readings[i];
+        sb.Append("{\"identifier\":\"").Append(EscapeJson(reading.Identifier));
+        sb.Append("\",\"hardware\":\"").Append(EscapeJson(reading.Hardware));
+        sb.Append("\",\"name\":\"").Append(EscapeJson(reading.Name));
+        sb.Append("\",\"type\":\"").Append(EscapeJson(reading.Type));
+        sb.Append("\",\"unit\":\"").Append(EscapeJson(reading.Unit));
+        sb.Append("\",\"value\":").Append(Fmt(reading.Value)).Append('}');
+      }
+      sb.Append("],\"fans\":[");
       for (int i = 0; i < col.Fans.Count; i++) {
         if (i > 0) sb.Append(',');
         sb.Append(((int)Math.Round(col.Fans[i])).ToString(Inv));
@@ -152,8 +164,37 @@ namespace MonixHw {
       return sb.ToString();
     }
 
+    private sealed class SensorReading {
+      public string Identifier;
+      public string Hardware;
+      public string Name;
+      public string Type;
+      public string Unit;
+      public double Value;
+    }
+
     private static string Fmt(double v) {
       return double.IsNaN(v) || double.IsInfinity(v) || v < 0.0 ? "-1" : v.ToString("0.###", Inv);
+    }
+
+    private static string EscapeJson(string value) {
+      if (value == null) return "";
+      return value.Replace("\\", "\\\\").Replace("\"", "\\\"")
+        .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+    }
+
+    private static string UnitFor(SensorType type) {
+      string name = type.ToString();
+      if (name == "Temperature") return "°C";
+      if (name == "Fan") return "RPM";
+      if (name == "Load") return "%";
+      if (name == "Clock") return "MHz";
+      if (name == "Power") return "W";
+      if (name == "Voltage") return "V";
+      if (name == "Current") return "A";
+      if (name == "Throughput") return "MB/s";
+      if (name == "Data" || name == "SmallData") return "MB";
+      return "";
     }
 
     private static void Scan(IHardware hw, Collect col) {
@@ -161,6 +202,18 @@ namespace MonixHw {
       foreach (ISensor s in hw.Sensors) {
         if (!s.Value.HasValue) continue;
         float v = s.Value.Value;
+        if (float.IsNaN(v) || float.IsInfinity(v) || v < 0.0f) continue;
+        col.Sensors++;
+        if (col.Readings.Count < 256) {
+          col.Readings.Add(new SensorReading {
+            Identifier = (s.Identifier != null ? s.Identifier.ToString() : hw.Identifier.ToString()) + "|" + s.SensorType.ToString() + "|" + (s.Name ?? "(sin nombre)"),
+            Hardware = (hw.HardwareType.ToString() + " · " + hw.Name),
+            Name = s.Name ?? "(sin nombre)",
+            Type = s.SensorType.ToString(),
+            Unit = UnitFor(s.SensorType),
+            Value = v
+          });
+        }
         if (s.SensorType == SensorType.Temperature) {
           AddTemp(hw.HardwareType, s.Name, v, col);
         } else if (s.SensorType == SensorType.Fan) {
@@ -262,11 +315,9 @@ namespace MonixHw {
         n.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0;
 
       if (type == HardwareType.Cpu) {
-        col.Sensors++;
         if (v > col.CpuMax) col.CpuMax = v;
         if (coreLike && v > col.Cpu) col.Cpu = v;
       } else if (type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) {
-        col.Sensors++;
         bool isCore = n.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0;
         if (isCore) {
           // Core wins over hotspot/edge regardless of sensor iteration order.
@@ -276,10 +327,8 @@ namespace MonixHw {
           col.Gpu = v;
         }
       } else if (type == HardwareType.Storage) {
-        col.Sensors++;
         if (v > col.Storage) col.Storage = v;
       } else if (type == HardwareType.Motherboard || type == HardwareType.SuperIO) {
-        col.Sensors++;
         if (n.IndexOf("VRM", StringComparison.OrdinalIgnoreCase) >= 0) {
           if (v > col.Vrm) col.Vrm = v;
         } else if (v > col.Board) {

@@ -19,6 +19,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private bool _showEventErrors;
     private bool _isPaused;
     private string _logSearch = string.Empty;
+    private string _selectedSettingsTab = "General";
     private string _currentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
     private int _cpuPercent;
     private int _ramPercent;
@@ -45,6 +46,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _networkDns = "N/D";
     private string _networkDownloadText = "N/D";
     private string _networkUploadText = "N/D";
+    private double? _networkLatencyMilliseconds;
     private string _networkTotalsText = "RX/TX: N/D";
     private string _hardwareProviderStatusText = "INICIANDO";
     private string _hardwareSensorSummary = "Esperando lecturas del hardware...";
@@ -73,14 +75,22 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private int _sensorCountLogged = -1;
     private int _selectedProcessId = Environment.ProcessId;
     private IReadOnlyList<ProcessMetric> _latestProcessMetrics = Array.Empty<ProcessMetric>();
+    private bool _settingsSaveWarningLogged;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public DashboardViewModel()
     {
+        var settings = MonixSettingsStore.Load();
+        _cpuWarningThreshold = settings.CpuWarningThreshold;
+        _gpuWarningThreshold = settings.GpuWarningThreshold;
+        _ramWarningThreshold = settings.RamWarningThreshold;
+        _temperatureWarningThreshold = settings.TemperatureWarningThreshold;
+
         Processes = new ObservableCollection<ProcessRow>();
         Logs = new ObservableCollection<LogRow>();
         Events = new ObservableCollection<EventRow>();
+        HardwareSensors = new ObservableCollection<HardwareSensorRow>();
         _telemetry.Start();
 
         AddLog("Monix.Desktop", "INFO", "BOOT", "Monitor de sistema iniciado.");
@@ -96,6 +106,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<ProcessRow> Processes { get; }
     public ObservableCollection<LogRow> Logs { get; }
     public ObservableCollection<EventRow> Events { get; }
+    public ObservableCollection<HardwareSensorRow> HardwareSensors { get; }
     public IReadOnlyList<LogRow> ExportableLogs => _allLogs.ToArray();
     public IReadOnlyList<EventRow> ExportableEvents => _allEvents.ToArray();
     public ObservableCollection<double> CpuHistory { get; } = new();
@@ -104,6 +115,18 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<double> DiskIoHistory { get; } = new();
     public ObservableCollection<double> NetworkDownHistory { get; } = new();
     public ObservableCollection<double> NetworkUpHistory { get; } = new();
+
+    public string SelectedSettingsTab
+    {
+        get => _selectedSettingsTab;
+        private set => SetField(ref _selectedSettingsTab, value);
+    }
+
+    public void SelectSettingsTab(string tab)
+    {
+        if (tab is "General" or "Monitoreo" or "Alertas" or "Visualización" or "Sensores")
+            SelectedSettingsTab = tab;
+    }
 
     public string CurrentClock
     {
@@ -178,7 +201,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string NetworkUploadText { get => _networkUploadText; private set => SetField(ref _networkUploadText, value); }
     public string NetworkTotalsText { get => _networkTotalsText; private set => SetField(ref _networkTotalsText, value); }
     public string HardwareProviderStatusText { get => _hardwareProviderStatusText; private set => SetField(ref _hardwareProviderStatusText, value); }
+    public string HardwareProviderCompactStatusText => HardwareProviderStartedDisplay(_hardwareProviderStatusText);
     public string HardwareSensorSummary { get => _hardwareSensorSummary; private set => SetField(ref _hardwareSensorSummary, value); }
+
+    private static string HardwareProviderStartedDisplay(string status) =>
+        status == "LIBREHARDWAREMONITOR ONLINE" ? "LHM ONLINE" : "SENSORES NO DISPONIBLES";
     public string SystemStatusText { get => _systemStatusText; private set => SetField(ref _systemStatusText, value); }
     public string AlertCountText { get => _alertCountText; private set => SetField(ref _alertCountText, value); }
     public string ErrorCountText { get => _errorCountText; private set => SetField(ref _errorCountText, value); }
@@ -222,7 +249,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string NetworkTrafficText => $"↓ {NetworkDownloadText}   ↑ {NetworkUploadText}";
     public string NetworkAdapterDisplay => $"Adaptador: {NetworkAdapter}";
     public string NetworkDownloadDisplay => $"Descarga: {NetworkDownloadText}";
-    public string NetworkLatencyText => "Latencia: N/D";
+    public string NetworkLatencyText => !_networkLatencyMilliseconds.HasValue
+        ? "Latencia LAN: N/D"
+        : _networkLatencyMilliseconds.Value < 1
+            ? "Latencia LAN: <1 ms"
+            : $"Latencia LAN: {_networkLatencyMilliseconds.Value:0} ms";
     public string NetworkUploadDisplay => $"Subida: {NetworkUploadText}";
     public string NetworkDownloadMaxText => _maximumNetworkDownload >= 0
         ? $"Máx: {_maximumNetworkDownload:0.00} Mbps"
@@ -246,10 +277,37 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string PauseButtonText => IsPaused ? "[Reanudar]" : "[Pausar]";
-    public int CpuWarningThreshold { get => _cpuWarningThreshold; set => SetField(ref _cpuWarningThreshold, Math.Clamp(value, 1, 100)); }
-    public int GpuWarningThreshold { get => _gpuWarningThreshold; set => SetField(ref _gpuWarningThreshold, Math.Clamp(value, 1, 100)); }
-    public int RamWarningThreshold { get => _ramWarningThreshold; set => SetField(ref _ramWarningThreshold, Math.Clamp(value, 1, 100)); }
-    public int TemperatureWarningThreshold { get => _temperatureWarningThreshold; set => SetField(ref _temperatureWarningThreshold, Math.Clamp(value, 1, 120)); }
+    public int CpuWarningThreshold { get => _cpuWarningThreshold; set => SetThreshold(ref _cpuWarningThreshold, value, 1, 100); }
+    public int GpuWarningThreshold { get => _gpuWarningThreshold; set => SetThreshold(ref _gpuWarningThreshold, value, 1, 100); }
+    public int RamWarningThreshold { get => _ramWarningThreshold; set => SetThreshold(ref _ramWarningThreshold, value, 1, 100); }
+    public int TemperatureWarningThreshold { get => _temperatureWarningThreshold; set => SetThreshold(ref _temperatureWarningThreshold, value, 1, 120); }
+
+    private void SetThreshold(ref int field, int value, int minimum, int maximum)
+    {
+        if (SetField(ref field, Math.Clamp(value, minimum, maximum)))
+            PersistSettings();
+    }
+
+    private void PersistSettings()
+    {
+        var saved = MonixSettingsStore.Save(new MonixSettings(
+            CpuWarningThreshold,
+            GpuWarningThreshold,
+            RamWarningThreshold,
+            TemperatureWarningThreshold));
+
+        if (saved)
+        {
+            _settingsSaveWarningLogged = false;
+            return;
+        }
+
+        if (_settingsSaveWarningLogged)
+            return;
+
+        _settingsSaveWarningLogged = true;
+        AddLog("Settings", "ERROR", "SAVE", "No se pudieron guardar los umbrales en el perfil local.");
+    }
 
     public void Refresh()
     {
@@ -289,17 +347,21 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         NetworkDns = snapshot.NetworkDns;
         NetworkDownloadText = FormatNetworkRate(snapshot.NetworkDownloadMbps);
         NetworkUploadText = FormatNetworkRate(snapshot.NetworkUploadMbps);
+        _networkLatencyMilliseconds = snapshot.NetworkLatencyMilliseconds;
+        OnPropertyChanged(nameof(NetworkLatencyText));
         if (snapshot.NetworkDownloadMbps >= 0)
             _maximumNetworkDownload = Math.Max(_maximumNetworkDownload, snapshot.NetworkDownloadMbps);
         if (snapshot.NetworkUploadMbps >= 0)
             _maximumNetworkUpload = Math.Max(_maximumNetworkUpload, snapshot.NetworkUploadMbps);
         NetworkTotalsText = $"RX/TX: {FormatBytes((ulong)Math.Max(0, snapshot.NetworkReceivedBytes))} / {FormatBytes((ulong)Math.Max(0, snapshot.NetworkSentBytes))}";
         HardwareProviderStatusText = snapshot.HardwareProviderAvailable ? "LIBREHARDWAREMONITOR ONLINE" : "SENSORES EXTERNOS NO DISPONIBLES";
+        OnPropertyChanged(nameof(HardwareProviderCompactStatusText));
         HardwareSensorSummary = snapshot.HardwareProviderAvailable
-            ? $"{snapshot.HardwareSensorCount} sensores con lectura activa."
-            : "Usando APIs de Windows; las temperaturas requieren el proveedor de hardware.";
+            ? $"Sensores detectados: {snapshot.HardwareSensorCount}."
+            : "Proveedor de hardware no disponible.";
 
         UpdateProcesses(snapshot.Processes);
+        UpdateHardwareSensors(snapshot.HardwareSensors);
         AddHistory(CpuHistory, snapshot.CpuPercent);
         AddHistory(RamHistory, snapshot.MemoryTotalBytes == 0 ? 0 : snapshot.MemoryUsedBytes / 1073741824.0);
         if (snapshot.GpuPercent.HasValue)
@@ -355,6 +417,72 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(NetworkIpv4Display));
         OnPropertyChanged(nameof(NetworkDnsDisplay));
     }
+
+    private void UpdateHardwareSensors(IReadOnlyList<HardwareSensorMetric> metrics)
+    {
+        var valid = metrics
+            .Where(metric => double.IsFinite(metric.Value) && metric.Value >= 0)
+            .OrderBy(metric => metric.Hardware, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(metric => metric.Type, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(metric => metric.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var activeKeys = valid
+            .Select(metric => HardwareSensorRow.CreateKey(metric.Identifier))
+            .ToHashSet(StringComparer.Ordinal);
+
+        for (var index = HardwareSensors.Count - 1; index >= 0; index--)
+        {
+            if (!activeKeys.Contains(HardwareSensors[index].Key))
+                HardwareSensors.RemoveAt(index);
+        }
+
+        for (var targetIndex = 0; targetIndex < valid.Length; targetIndex++)
+        {
+            var metric = valid[targetIndex];
+            var key = HardwareSensorRow.CreateKey(metric.Identifier);
+            var existingIndex = -1;
+            for (var index = 0; index < HardwareSensors.Count; index++)
+            {
+                if (HardwareSensors[index].Key == key)
+                {
+                    existingIndex = index;
+                    break;
+                }
+            }
+
+            if (existingIndex < 0)
+            {
+                var newRow = new HardwareSensorRow(
+                    metric.Identifier,
+                    metric.Hardware,
+                    metric.Name,
+                    metric.Type,
+                    metric.Value,
+                    metric.Unit);
+                if (targetIndex >= HardwareSensors.Count)
+                    HardwareSensors.Add(newRow);
+                else
+                    HardwareSensors.Insert(targetIndex, newRow);
+                continue;
+            }
+
+            var row = HardwareSensors[existingIndex];
+            row.Update(metric.Value);
+            if (existingIndex != targetIndex)
+            {
+                HardwareSensors.RemoveAt(existingIndex);
+                if (targetIndex >= HardwareSensors.Count)
+                    HardwareSensors.Add(row);
+                else
+                    HardwareSensors.Insert(targetIndex, row);
+            }
+        }
+
+        OnPropertyChanged(nameof(HardwareSensorRowsText));
+    }
+
+    public string HardwareSensorRowsText => $"Sensores: {HardwareSensors.Count}";
 
     private void UpdateProcesses(IReadOnlyList<ProcessMetric> metrics)
     {
@@ -757,6 +885,45 @@ public sealed class ProcessRow : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         return true;
     }
+}
+
+public sealed class HardwareSensorRow : INotifyPropertyChanged
+{
+    private double _value;
+
+    public HardwareSensorRow(string identifier, string hardware, string name, string type, double value, string unit)
+    {
+        Identifier = identifier;
+        Hardware = hardware;
+        Name = name;
+        Type = type;
+        Unit = unit;
+        _value = value;
+        Key = CreateKey(identifier);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Key { get; }
+    public string Identifier { get; }
+    public string Hardware { get; }
+    public string Name { get; }
+    public string Type { get; }
+    public string Unit { get; }
+    public string ValueText => string.IsNullOrWhiteSpace(Unit)
+        ? _value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+        : $"{_value:0.##} {Unit}";
+
+    public void Update(double value)
+    {
+        if (Math.Abs(_value - value) < 0.01)
+            return;
+
+        _value = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValueText)));
+    }
+
+    public static string CreateKey(string identifier) => identifier;
 }
 
 public sealed record LogRow(string Time, string Source, string Level, string Id, string Message)

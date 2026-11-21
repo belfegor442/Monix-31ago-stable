@@ -30,6 +30,7 @@ It contains:
 - Windows Event Log refresh, filtering and TXT export.
 - Five working Settings tabs: General, Monitoring, Alerts, Display and Sensors.
 - The General tab's LIVE TELEMETRY action opens the detailed Sensors tab.
+- General monitoring-source indicators reflect current process, hardware, event-log, network and Monix feed availability.
 - Four editable warning thresholds and three General behaviour options persisted to the local user profile.
 - Per-user Windows startup registration through the HKCU Run key.
 - Minimize-on-start behaviour and notification-area mode with Open and Exit commands.
@@ -165,6 +166,8 @@ The three General startup/background behaviour options are implemented. Other Se
 - The sensor table reported 135 rows, matching the helper's 135 valid readings.
 - LAN gateway latency field displayed below 1 ms during the test.
 - General behaviour checkboxes were present and enabled through UI Automation.
+- The five General monitoring-source indicators were checked through UI Automation; all were active on the development PC.
+- The LIVE TELEMETRY shortcut opened the detailed Sensors tab.
 - Start-with-Windows registration and removal were checked against the current-user Run key.
 - Minimize-on-start was verified after restart using Win32 window-state checks.
 - Close-to-tray was verified: the window became hidden while the WPF process and hardware helper remained alive.

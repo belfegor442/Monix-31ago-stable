@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:controls="clr-namespace:Monix.Desktop.Controls"
         Title="Monix"
+        Icon="pack://application:,,,/Assets/Monix.ico"
         Width="1680" Height="900" MinWidth="1680" MinHeight="900"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="CanResizeWithGrip"
@@ -583,9 +584,9 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Comportamiento:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />
-                                <CheckBox Content="Iniciar con Windows" IsChecked="False" IsEnabled="False" />
-                                <CheckBox Content="Minimizar al iniciar" IsChecked="False" IsEnabled="False" />
-                                <CheckBox Content="Mantener en segundo plano" IsEnabled="False" />
+                                <CheckBox Content="Iniciar con Windows" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                                <CheckBox Content="Minimizar al iniciar" IsChecked="{Binding MinimizeOnStart, Mode=TwoWay}" />
+                                <CheckBox Content="Mantener en segundo plano" IsChecked="{Binding KeepInBackground, Mode=TwoWay}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="9,0,0,0">
                                 <TextBlock Text="Estado de hardware:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />

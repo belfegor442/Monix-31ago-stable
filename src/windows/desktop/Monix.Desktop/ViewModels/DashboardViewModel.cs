@@ -76,6 +76,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private int _selectedProcessId = Environment.ProcessId;
     private IReadOnlyList<ProcessMetric> _latestProcessMetrics = Array.Empty<ProcessMetric>();
     private bool _settingsSaveWarningLogged;
+    private bool _startWithWindows;
+    private bool _minimizeOnStart;
+    private bool _keepInBackground;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -86,6 +89,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         _gpuWarningThreshold = settings.GpuWarningThreshold;
         _ramWarningThreshold = settings.RamWarningThreshold;
         _temperatureWarningThreshold = settings.TemperatureWarningThreshold;
+        _startWithWindows = settings.StartWithWindows;
+        _minimizeOnStart = settings.MinimizeOnStart;
+        _keepInBackground = settings.KeepInBackground;
 
         Processes = new ObservableCollection<ProcessRow>();
         Logs = new ObservableCollection<LogRow>();
@@ -101,6 +107,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             _telemetry.HardwareProviderStarted
                 ? "LibreHardwareMonitor iniciado."
                 : "No se ha encontrado Monix.Hw.exe; se usarán los sensores disponibles de Windows.");
+
+        if (!WindowsStartupRegistration.TrySetEnabled(_startWithWindows, out var startupError))
+        {
+            _startWithWindows = WindowsStartupRegistration.IsEnabled();
+            AddLog("Settings", "WARNING", "STARTUP", $"No se pudo sincronizar el inicio de Windows: {startupError}");
+        }
     }
 
     public ObservableCollection<ProcessRow> Processes { get; }
@@ -277,6 +289,47 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string PauseButtonText => IsPaused ? "[Reanudar]" : "[Pausar]";
+
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (_startWithWindows == value)
+                return;
+
+            if (!WindowsStartupRegistration.TrySetEnabled(value, out var error))
+            {
+                OnPropertyChanged();
+                AddLog("Settings", "ERROR", "STARTUP", $"No se pudo cambiar el inicio de Windows: {error}");
+                return;
+            }
+
+            if (SetField(ref _startWithWindows, value))
+                PersistSettings();
+        }
+    }
+
+    public bool MinimizeOnStart
+    {
+        get => _minimizeOnStart;
+        set
+        {
+            if (SetField(ref _minimizeOnStart, value))
+                PersistSettings();
+        }
+    }
+
+    public bool KeepInBackground
+    {
+        get => _keepInBackground;
+        set
+        {
+            if (SetField(ref _keepInBackground, value))
+                PersistSettings();
+        }
+    }
+
     public int CpuWarningThreshold { get => _cpuWarningThreshold; set => SetThreshold(ref _cpuWarningThreshold, value, 1, 100); }
     public int GpuWarningThreshold { get => _gpuWarningThreshold; set => SetThreshold(ref _gpuWarningThreshold, value, 1, 100); }
     public int RamWarningThreshold { get => _ramWarningThreshold; set => SetThreshold(ref _ramWarningThreshold, value, 1, 100); }
@@ -294,7 +347,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             CpuWarningThreshold,
             GpuWarningThreshold,
             RamWarningThreshold,
-            TemperatureWarningThreshold));
+            TemperatureWarningThreshold,
+            StartWithWindows,
+            MinimizeOnStart,
+            KeepInBackground));
 
         if (saved)
         {

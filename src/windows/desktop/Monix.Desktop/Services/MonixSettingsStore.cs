@@ -7,7 +7,10 @@ public sealed record MonixSettings(
     int CpuWarningThreshold = 90,
     int GpuWarningThreshold = 90,
     int RamWarningThreshold = 90,
-    int TemperatureWarningThreshold = 80);
+    int TemperatureWarningThreshold = 80,
+    bool StartWithWindows = false,
+    bool MinimizeOnStart = false,
+    bool KeepInBackground = false);
 
 public static class MonixSettingsStore
 {
@@ -78,7 +81,10 @@ public static class MonixSettingsStore
         Math.Clamp(settings.CpuWarningThreshold, 1, 100),
         Math.Clamp(settings.GpuWarningThreshold, 1, 100),
         Math.Clamp(settings.RamWarningThreshold, 1, 100),
-        Math.Clamp(settings.TemperatureWarningThreshold, 1, 120));
+        Math.Clamp(settings.TemperatureWarningThreshold, 1, 120),
+        settings.StartWithWindows,
+        settings.MinimizeOnStart,
+        settings.KeepInBackground);
 
     private static void TryDeleteTemporaryFile(string path)
     {

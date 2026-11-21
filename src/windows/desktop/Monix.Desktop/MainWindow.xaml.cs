@@ -1,9 +1,12 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Monix.Desktop.ViewModels;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
 
 namespace Monix.Desktop;
 
@@ -11,6 +14,10 @@ public partial class MainWindow : Window
 {
     private readonly DashboardViewModel _viewModel;
     private readonly DispatcherTimer _telemetryTimer;
+    private Forms.NotifyIcon? _trayIcon;
+    private Forms.ContextMenuStrip? _trayMenu;
+    private Drawing.Icon? _trayAppIcon;
+    private bool _allowExit;
 
     public MainWindow()
     {
@@ -18,6 +25,9 @@ public partial class MainWindow : Window
 
         _viewModel = new DashboardViewModel();
         DataContext = _viewModel;
+        _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        InitializeTrayIcon();
+        Closing += Window_OnClosing;
 
         _telemetryTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -28,6 +38,14 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _telemetryTimer.Stop();
+            _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            if (_trayIcon is not null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+            }
+            _trayMenu?.Dispose();
+            _trayAppIcon?.Dispose();
             _viewModel.Dispose();
         };
     }
@@ -40,6 +58,17 @@ public partial class MainWindow : Window
         _viewModel.Refresh();
         _telemetryTimer.Start();
         _ = _viewModel.RefreshEventsAsync();
+
+        if (_viewModel.MinimizeOnStart)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_viewModel.KeepInBackground)
+                    HideToTray();
+                else
+                    WindowState = WindowState.Minimized;
+            }, DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private void SettingsTab_Click(object sender, RoutedEventArgs e)
@@ -48,14 +77,100 @@ public partial class MainWindow : Window
             _viewModel.SelectSettingsTab(tab);
     }
 
-    private void WindowMinimize_Click(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState.Minimized;
+    private void WindowMinimize_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.KeepInBackground)
+            HideToTray();
+        else
+            WindowState = WindowState.Minimized;
+    }
 
     private void WindowMaximize_Click(object sender, RoutedEventArgs e) =>
         ToggleMaximize();
 
     private void WindowClose_Click(object sender, RoutedEventArgs e) =>
         Close();
+
+    private void Window_OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_allowExit || !_viewModel.KeepInBackground)
+            return;
+
+        e.Cancel = true;
+        HideToTray();
+    }
+
+    private void InitializeTrayIcon()
+    {
+        _trayMenu = new Forms.ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            BackColor = Drawing.Color.FromArgb(3, 12, 5),
+            ForeColor = Drawing.Color.FromArgb(131, 255, 140)
+        };
+
+        var openItem = new Forms.ToolStripMenuItem("Abrir Monix");
+        openItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
+        var exitItem = new Forms.ToolStripMenuItem("Salir");
+        exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ExitFromTray));
+        _trayMenu.Items.Add(openItem);
+        _trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        _trayMenu.Items.Add(exitItem);
+
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Monix.ico");
+        if (File.Exists(iconPath))
+            _trayAppIcon = new Drawing.Icon(iconPath);
+
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Text = "Monix · Monitor de sistema",
+            Icon = _trayAppIcon ?? Drawing.SystemIcons.Application,
+            ContextMenuStrip = _trayMenu,
+            Visible = _viewModel.KeepInBackground
+        };
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(DashboardViewModel.KeepInBackground) || _trayIcon is null)
+            return;
+
+        _trayIcon.Visible = _viewModel.KeepInBackground;
+        if (!_viewModel.KeepInBackground && !IsVisible)
+            ShowFromTray();
+    }
+
+    private void HideToTray()
+    {
+        if (!_viewModel.KeepInBackground)
+        {
+            WindowState = WindowState.Minimized;
+            return;
+        }
+
+        if (_trayIcon is not null)
+            _trayIcon.Visible = true;
+        Hide();
+    }
+
+    private void ShowFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
+    }
+
+    private void ExitFromTray()
+    {
+        _allowExit = true;
+        if (_trayIcon is not null)
+            _trayIcon.Visible = false;
+        Close();
+    }
 
     private void ToggleMaximize() =>
         WindowState = WindowState == WindowState.Maximized

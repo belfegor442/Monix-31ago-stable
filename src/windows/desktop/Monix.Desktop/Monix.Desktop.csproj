@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>false</UseWindowsForms>
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Monix.Desktop</RootNamespace>
@@ -17,8 +17,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Assets\Fonts\*.ttf" />
     <Resource Include="Assets\MonixLogo.png" />
+    <Resource Include="Assets\Monix.ico" />
+    <Content Include="Assets\Monix.ico" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets\Reference\Monix-CRT-Reference.png" />
     <Resource Include="Assets\Extracted\Reference\*.png" />
   </ItemGroup>

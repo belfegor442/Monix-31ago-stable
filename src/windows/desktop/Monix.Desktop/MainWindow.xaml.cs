@@ -6,6 +6,7 @@ using System.Xml;
 using System.Xml.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -95,11 +96,43 @@ public partial class MainWindow : Window
 
     private void Window_OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.F9 || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)
+        if (e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)
             return;
 
-        e.Handled = true;
-        SelectFontPreset(_fontPresetIndex + 1);
+        switch (e.Key)
+        {
+            case Key.F1:
+                e.Handled = true;
+                new HelpWindow { Owner = this }.ShowDialog();
+                break;
+
+            case Key.F5:
+                e.Handled = true;
+                LogClearButton_Click(this, new RoutedEventArgs());
+                break;
+
+            case Key.F9:
+                e.Handled = true;
+                SelectFontPreset(_fontPresetIndex + 1);
+                break;
+
+            case Key.Enter:
+                if (Keyboard.FocusedElement is TextBoxBase or ComboBox or PasswordBox)
+                    return;
+
+                if (Keyboard.FocusedElement is ButtonBase focusedButton &&
+                    !string.Equals(
+                        System.Windows.Automation.AutomationProperties.GetName(focusedButton),
+                        "View all events",
+                        StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                e.Handled = true;
+                NavigateToPage("WindowsEvents");
+                break;
+        }
     }
 
     private void FontPreset_Click(object sender, RoutedEventArgs e)
@@ -477,8 +510,8 @@ public partial class MainWindow : Window
     private void LogClearButton_Click(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show(this,
-                "¿Vaciar los registros recopilados durante esta sesión?",
-                "Monix · Limpiar registro",
+                "Clear the logs collected during this session? A new log segment will be started.",
+                "Monix | Clear session log",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question) == MessageBoxResult.Yes)
         {

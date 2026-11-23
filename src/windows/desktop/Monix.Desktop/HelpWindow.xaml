@@ -1,0 +1,85 @@
+<Window x:Class="Monix.Desktop.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Monix Keyboard Help" Width="620" Height="390"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="NoResize"
+        Background="#010301" Foreground="#43F43A"
+        FontFamily="{DynamicResource MonixFont}" FontSize="14" FontWeight="Bold"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        PreviewKeyDown="Window_OnPreviewKeyDown">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="32" ResizeBorderThickness="0"
+                            CornerRadius="0" GlassFrameThickness="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <Border BorderBrush="#43F43A" BorderThickness="1" Background="#010301">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="36" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="42" />
+            </Grid.RowDefinitions>
+            <Grid Background="#020702">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0">
+                    <TextBlock Text="MONIX" Foreground="#91FF78" FontSize="17" />
+                    <TextBlock Text="  /  KEYBOARD REFERENCE" Foreground="#43F43A" Margin="8,1,0,0" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="INPUT SYSTEM  /  ACTIVE COMMANDS"
+                           Foreground="#2B8F27" FontSize="9" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Border VerticalAlignment="Bottom" Height="1" Background="#43F43A" />
+            </Grid>
+            <Grid Grid.Row="1" Margin="18,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="46" />
+                    <RowDefinition Height="46" />
+                    <RowDefinition Height="46" />
+                    <RowDefinition Height="46" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="KEY       COMMAND" Foreground="#91FF78" FontSize="12" />
+                <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="#2B8F27" />
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="112" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="F1" Foreground="#91FF78" VerticalAlignment="Center" FontSize="20" />
+                    <TextBlock Grid.Column="1" Text="OPEN THIS HELP PANEL" VerticalAlignment="Center" />
+                </Grid>
+                <Border Grid.Row="1" VerticalAlignment="Bottom" Height="1" Background="#123A18" />
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="112" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="F5" Foreground="#91FF78" VerticalAlignment="Center" FontSize="20" />
+                    <TextBlock Grid.Column="1" Text="CLEAR THE SESSION LOG  /  CONFIRMATION REQUIRED" VerticalAlignment="Center" />
+                </Grid>
+                <Border Grid.Row="2" VerticalAlignment="Bottom" Height="1" Background="#123A18" />
+                <Grid Grid.Row="3">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="112" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="F9" Foreground="#91FF78" VerticalAlignment="Center" FontSize="20" />
+                    <TextBlock Grid.Column="1" Text="SELECT THE NEXT SYSTEM FONT" VerticalAlignment="Center" />
+                </Grid>
+                <Border Grid.Row="3" VerticalAlignment="Bottom" Height="1" Background="#123A18" />
+                <Grid Grid.Row="4">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="112" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="ENTER" Foreground="#91FF78" VerticalAlignment="Center" FontSize="20" />
+                    <TextBlock Grid.Column="1" Text="OPEN THE FULL WINDOWS EVENTS VIEW" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Grid.Row="5" Text="ENTER is ignored while a text field or another button has focus.&#10;ESC closes this panel."
+                           Foreground="#2B8F27" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="0,8,0,2" />
+            </Grid>
+            <Grid Grid.Row="2" Background="#020702">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="120" /></Grid.ColumnDefinitions>
+                <TextBlock Text="MONIX CORE  /  COMMANDS VERIFIED AGAINST ACTIVE HANDLERS"
+                           Foreground="#2B8F27" FontSize="9" VerticalAlignment="Center" Margin="12,0" />
+                <Button Grid.Column="1" Content="CLOSE  [ESC]" Click="CloseButton_Click"
+                        IsCancel="True" Background="#061006" Foreground="#91FF78"
+                        BorderBrush="#43F43A" BorderThickness="1" Margin="5"
+                        FontFamily="{DynamicResource MonixFont}" FontWeight="Bold" />
+                <Border VerticalAlignment="Top" Height="1" Background="#43F43A" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

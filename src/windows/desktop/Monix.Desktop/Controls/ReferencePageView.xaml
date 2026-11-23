@@ -669,7 +669,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Canvas.Left="1337" Canvas.Top="384" Width="145" Height="30" Click="ViewAllEvents_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="View all events" Canvas.Left="1337" Canvas.Top="384" Width="145" Height="30" Click="ViewAllEvents_Click" Style="{StaticResource SkinHitTarget}" />
 
             <Rectangle Canvas.Left="1080" Canvas.Top="470" Width="409" Height="118" Fill="{StaticResource PageTexture}" />
             <StackPanel Canvas.Left="1084" Canvas.Top="472" Width="398">

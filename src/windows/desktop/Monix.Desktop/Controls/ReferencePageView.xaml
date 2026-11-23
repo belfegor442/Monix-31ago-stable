@@ -29,7 +29,14 @@
                 </DrawingGroup>
             </DrawingBrush.Drawing>
         </DrawingBrush>
+        <DropShadowEffect x:Key="CrtPhosphorGlow"
+                          Color="#69FF65"
+                          BlurRadius="5.2"
+                          ShadowDepth="0"
+                          Opacity="0.58"
+                          RenderingBias="Performance" />
         <Style TargetType="{x:Type TextBlock}">
+            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="Bold" />

@@ -11,14 +11,16 @@ namespace Monix.Desktop.Controls;
 /// </summary>
 public sealed class CrtScreenEffects : FrameworkElement
 {
+    // Three-logical-pixel phosphor pitch matches the embedded terminal glyph raster.
+    // The dark line stays below one display pixel at the normal 1280px window width.
     private static readonly Brush Scanlines = CreatePatternBrush(
-        1, 4, new Rect(0, 3.0, 1, 0.68), Color.FromArgb(0x15, 0x00, 0x00, 0x00));
+        1, 3, new Rect(0, 2.0, 1, 1.0), Color.FromArgb(0x22, 0x00, 0x00, 0x00));
     private static readonly Brush ApertureGrille = CreatePatternBrush(
-        3, 4, new Rect(1.32, 0, 0.34, 4), Color.FromArgb(0x12, 0x00, 0x00, 0x00));
+        3, 3, new Rect(1.24, 0, 0.52, 3), Color.FromArgb(0x10, 0x00, 0x00, 0x00));
     private static readonly Brush Vignette = CreateVignetteBrush();
     private static readonly Brush GlassReflection = CreateGlassReflectionBrush();
     private static readonly Brush BeamTrail = CreateBeamTrailBrush();
-    private static readonly Pen BeamPen = CreatePen(Color.FromArgb(0x0D, 0x91, 0xFF, 0x78), 0.85);
+    private static readonly Pen BeamPen = CreatePen(Color.FromArgb(0x14, 0x91, 0xFF, 0x78), 0.85);
 
     private readonly DispatcherTimer _timer;
     private DateTime _animationStartedUtc;
@@ -104,7 +106,7 @@ public sealed class CrtScreenEffects : FrameworkElement
     {
         const double refreshPeriod = 10.2;
         var y = (elapsed % refreshPeriod) / refreshPeriod * height;
-        var trailHeight = Math.Min(18, height * 0.025);
+        var trailHeight = Math.Min(22, height * 0.03);
         var trailTop = Math.Max(0, y - trailHeight);
         var trailBottom = Math.Min(height, y + 1.5);
 
@@ -117,8 +119,8 @@ public sealed class CrtScreenEffects : FrameworkElement
     private static void DrawPhosphorDrift(DrawingContext context, double width, double height, double elapsed)
     {
         var breathing = 0.5 + 0.5 * Math.Sin(elapsed * 0.46);
-        var alpha = (byte)(1 + Math.Round(breathing));
-        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0xD8, 0xFF, 0xDF));
+        var alpha = (byte)(1 + Math.Round(breathing * 1.5));
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0xB8, 0xFF, 0xB2));
         brush.Freeze();
         context.DrawRectangle(brush, null, new Rect(0, 0, width, height));
     }
@@ -188,8 +190,8 @@ public sealed class CrtScreenEffects : FrameworkElement
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x91, 0xFF, 0x78), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x03, 0x91, 0xFF, 0x78), 0.68));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x09, 0x91, 0xFF, 0x78), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, 0x91, 0xFF, 0x78), 0.58));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0D, 0x91, 0xFF, 0x78), 1));
         brush.Freeze();
         return brush;
     }

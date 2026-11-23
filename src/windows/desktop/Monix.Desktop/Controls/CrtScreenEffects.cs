@@ -12,9 +12,9 @@ namespace Monix.Desktop.Controls;
 public sealed class CrtScreenEffects : FrameworkElement
 {
     private static readonly Brush Scanlines = CreatePatternBrush(
-        1, 3, new Rect(0, 2.05, 1, 0.52), Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+        1, 4, new Rect(0, 3.0, 1, 0.68), Color.FromArgb(0x15, 0x00, 0x00, 0x00));
     private static readonly Brush ApertureGrille = CreatePatternBrush(
-        3, 3, new Rect(1.35, 0, 0.22, 3), Color.FromArgb(0x0A, 0x00, 0x00, 0x00));
+        3, 4, new Rect(1.32, 0, 0.34, 4), Color.FromArgb(0x12, 0x00, 0x00, 0x00));
     private static readonly Brush Vignette = CreateVignetteBrush();
     private static readonly Brush GlassReflection = CreateGlassReflectionBrush();
     private static readonly Brush BeamTrail = CreateBeamTrailBrush();
@@ -102,7 +102,7 @@ public sealed class CrtScreenEffects : FrameworkElement
 
     private static void DrawRefreshPass(DrawingContext context, double width, double height, double elapsed)
     {
-        const double refreshPeriod = 8.4;
+        const double refreshPeriod = 10.2;
         var y = (elapsed % refreshPeriod) / refreshPeriod * height;
         var trailHeight = Math.Min(18, height * 0.025);
         var trailTop = Math.Max(0, y - trailHeight);
@@ -116,7 +116,7 @@ public sealed class CrtScreenEffects : FrameworkElement
 
     private static void DrawPhosphorDrift(DrawingContext context, double width, double height, double elapsed)
     {
-        var breathing = 0.5 + 0.5 * Math.Sin(elapsed * 1.7);
+        var breathing = 0.5 + 0.5 * Math.Sin(elapsed * 0.46);
         var alpha = (byte)(1 + Math.Round(breathing));
         var brush = new SolidColorBrush(Color.FromArgb(alpha, 0xD8, 0xFF, 0xDF));
         brush.Freeze();
@@ -154,10 +154,10 @@ public sealed class CrtScreenEffects : FrameworkElement
             RadiusY = 0.82,
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.46));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, 0, 0, 0), 0.68));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x18, 0, 0, 0), 0.86));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x45, 0, 0, 0), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.48));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x04, 0, 0, 0), 0.70));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x12, 0, 0, 0), 0.88));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x35, 0, 0, 0), 1));
         brush.Freeze();
         return brush;
     }

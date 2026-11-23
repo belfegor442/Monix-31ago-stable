@@ -22,7 +22,7 @@
             <Grid x:Name="LegacyShell" Margin="0,20,0,12">
                 <Grid.Style>
                     <Style TargetType="{x:Type Grid}">
-                        <Setter Property="Visibility" Value="Visible" />
+                        <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding SelectedPage}" Value="Overview">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -1118,6 +1118,7 @@
                 </Grid>
             </Border>        </Grid>
             <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
+            <controls:ReferencePageView x:Name="ReferencePageSkin" />
         </Grid>
     </Border>
 </Window>

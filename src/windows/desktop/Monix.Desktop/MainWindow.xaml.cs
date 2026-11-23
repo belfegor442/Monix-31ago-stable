@@ -615,6 +615,36 @@ public partial class MainWindow : Window
         }
     }
 
+    public void ReferenceProcessOpenLocation() =>
+        ProcessOpenLocation_Click(this, new RoutedEventArgs());
+
+    public void ReferenceProcessEndTask() =>
+        ProcessEndTask_Click(this, new RoutedEventArgs());
+
+    public void ReferenceProcessForceExit() =>
+        ProcessForceExit_Click(this, new RoutedEventArgs());
+
+    public void ReferenceProcessCopyPid() =>
+        ProcessCopyPid_Click(this, new RoutedEventArgs());
+
+    public void ReferenceClearLogs() =>
+        LogClearButton_Click(this, new RoutedEventArgs());
+
+    public void ReferenceExportLogs() =>
+        LogExportButton_Click(this, new RoutedEventArgs());
+
+    public void ReferenceExportEvents() =>
+        EventsExportButton_Click(this, new RoutedEventArgs());
+
+    public void ReferenceOpenFontManager() =>
+        FontManager_Click(this, new RoutedEventArgs());
+
+    public void ReferenceMinimize() =>
+        WindowMinimize_Click(this, new RoutedEventArgs());
+
+    public void ReferenceMaximize() =>
+        ToggleMaximize();
+
     private static string EscapeCsv(string value)
     {
         var escaped = (value ?? string.Empty).Replace("\"", "\"\"");

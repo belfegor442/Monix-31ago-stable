@@ -1,0 +1,325 @@
+<UserControl x:Class="Monix.Desktop.Controls.ReferenceOverview"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Monix.Desktop.Controls"
+             Focusable="False">
+    <UserControl.Resources>
+        <ImageBrush x:Key="CrtMaskTexture"
+                    ImageSource="pack://application:,,,/Assets/Extracted/Reference/CRT-blank-tile.png"
+                    Viewbox="0,0,24,24" ViewboxUnits="Absolute"
+                    Viewport="0,0,24,24" ViewportUnits="Absolute"
+                    TileMode="Tile" Stretch="None" />
+        <DrawingBrush x:Key="CrtTextRaster"
+                      Viewbox="0,0,1,3" ViewboxUnits="Absolute"
+                      Viewport="0,0,1,3" ViewportUnits="Absolute"
+                      TileMode="Tile">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#FFFFFFFF" Geometry="M 0,0 L 1,0 1,1.5 0,1.5 Z" />
+                    <GeometryDrawing Brush="#D9FFFFFF" Geometry="M 0,1.5 L 1,1.5 1,3 0,3 Z" />
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+        <Style TargetType="{x:Type TextBlock}">
+            <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+            <Setter Property="Foreground" Value="#43F43A" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="OpacityMask" Value="{StaticResource CrtTextRaster}" />
+        </Style>
+        <Style x:Key="SkinHitTarget" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style x:Key="SkinWindowButton" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#43F43A" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <UserControl.Style>
+        <Style TargetType="{x:Type UserControl}">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedPage}" Value="Overview">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+    <Viewbox Stretch="Fill" StretchDirection="Both">
+        <Canvas Width="1536" Height="1024" Background="#000200" ClipToBounds="True">
+            <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference.png"
+                   Width="1536" Height="1024" Stretch="Fill" IsHitTestVisible="False" />
+
+            <!-- Replace only live data fields. The original bitmap supplies the complete CRT frame and panel artwork. -->
+            <Rectangle Canvas.Left="1056" Canvas.Top="28" Width="276" Height="38" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="1070" Canvas.Top="36" Width="260" Height="22"
+                       Text="{Binding CurrentClock}" FontFamily="{DynamicResource MonixFont}"
+                       FontSize="15" FontWeight="Bold" Foreground="#43F43A" />
+
+            <!-- Navigation labels are replaced with the pages that actually exist in this build. -->
+            <Rectangle Canvas.Left="57" Canvas.Top="134" Width="207" Height="244" Fill="{StaticResource CrtMaskTexture}" />
+            <Image Canvas.Left="58" Canvas.Top="134" Width="205" Height="31"
+                   Source="pack://application:,,,/Assets/Extracted/Reference/15-selected-navigation-row.png"
+                   IsHitTestVisible="False" />
+            <StackPanel Canvas.Left="65" Canvas.Top="173" Width="190">
+                <TextBlock Text="&gt;  HARDWARE" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  TASKS" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  USAGE" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  LOGS" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  EVENTS" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  NETWORK" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  SETTINGS" Height="31" FontSize="16" Foreground="#43F43A" />
+            </StackPanel>
+            <Button AutomationProperties.Name="Overview" Canvas.Left="58" Canvas.Top="134" Width="205" Height="31" Tag="Overview" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Hardware" Canvas.Left="58" Canvas.Top="165" Width="205" Height="31" Tag="Hardware" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Tasks" Canvas.Left="58" Canvas.Top="196" Width="205" Height="31" Tag="Processes" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Usage" Canvas.Left="58" Canvas.Top="227" Width="205" Height="31" Tag="Performance" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Logs" Canvas.Left="58" Canvas.Top="258" Width="205" Height="31" Tag="Log" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Events" Canvas.Left="58" Canvas.Top="289" Width="205" Height="31" Tag="WindowsEvents" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Network" Canvas.Left="58" Canvas.Top="320" Width="205" Height="31" Tag="Network" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button AutomationProperties.Name="Settings" Canvas.Left="58" Canvas.Top="351" Width="205" Height="27" Tag="Settings" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
+
+            <!-- Live Monix core and real machine inventory. -->
+            <Rectangle Canvas.Left="42" Canvas.Top="431" Width="196" Height="132" Fill="{StaticResource CrtMaskTexture}" />
+            <StackPanel Canvas.Left="44" Canvas.Top="435" Width="184">
+                <TextBlock Text="ENGINE........ RUNNING" Height="19" FontSize="15" />
+                <TextBlock Text="TELEMETRY..... ACTIVE" Height="19" FontSize="15" />
+                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Height="19" FontSize="15" />
+                <TextBlock Text="ARCH.......... x64" Height="19" FontSize="15" />
+                <TextBlock Text="{Binding ProcessorThreadsText}" Height="19" FontSize="15" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Uptime, StringFormat=UPTIME....... {0}}" Height="19" FontSize="15" />
+            </StackPanel>
+
+            <Rectangle Canvas.Left="42" Canvas.Top="615" Width="196" Height="141" Fill="{StaticResource CrtMaskTexture}" />
+            <StackPanel Canvas.Left="44" Canvas.Top="619" Width="184">
+                <TextBlock Text="{Binding ProcessorName}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
+                <TextBlock Text="{Binding GraphicsAdapterName}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
+                <TextBlock Text="{Binding MemoryCapacityText, StringFormat=RAM........... {0}}" Height="22" FontSize="15" />
+                <TextBlock Text="OS............ WINDOWS 11" Height="22" FontSize="15" />
+                <TextBlock Text="{Binding NetworkIpv4, StringFormat=IP............ {0}}" Height="22" FontSize="15" />
+            </StackPanel>
+            <Rectangle Canvas.Left="238" Canvas.Top="638" Width="2" Height="14"
+                       Fill="{StaticResource CrtMaskTexture}" IsHitTestVisible="False" />
+
+            <!-- Four original metric-card frames. -->
+            <Rectangle Canvas.Left="304" Canvas.Top="160" Width="153" Height="131" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="312" Canvas.Top="165" Width="137" Height="46"
+                       Text="{Binding CpuPercentText}" TextAlignment="Center" FontSize="34"
+                       Foreground="#43F43A" FontWeight="Bold" />
+            <controls:ReferenceBarGraph Canvas.Left="311" Canvas.Top="216" Width="145" Height="39"
+                                        Values="{Binding CpuHistory}" />
+            <TextBlock Canvas.Left="300" Canvas.Top="266" Width="160" Height="19"
+                       Text="{Binding CpuClockText}" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="386" Canvas.Top="266" Width="72" Height="19"
+                       Text="{Binding CpuTemperatureText}" TextAlignment="Right" FontSize="15" Foreground="#43F43A" />
+
+            <Rectangle Canvas.Left="489" Canvas.Top="160" Width="174" Height="131" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="495" Canvas.Top="165" Width="162" Height="46"
+                       Text="{Binding MemoryUsedText}" TextAlignment="Center" FontSize="26"
+                       Foreground="#43F43A" FontWeight="Bold" />
+            <controls:ReferenceGauge Canvas.Left="495" Canvas.Top="221" Width="162" Height="18"
+                                     Value="{Binding RamPercent}" />
+            <TextBlock Canvas.Left="493" Canvas.Top="266" Width="163" Height="18"
+                       Text="{Binding MemoryCapacityText}" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="611" Canvas.Top="266" Width="49" Height="18"
+                       Text="{Binding RamPercentText}" TextAlignment="Right" FontSize="15" Foreground="#43F43A" />
+
+            <Rectangle Canvas.Left="688" Canvas.Top="160" Width="165" Height="131" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="693" Canvas.Top="165" Width="155" Height="46"
+                       Text="{Binding GpuPercentText}" TextAlignment="Center" FontSize="34"
+                       Foreground="#43F43A" FontWeight="Bold" />
+            <controls:ReferenceBarGraph Canvas.Left="694" Canvas.Top="216" Width="155" Height="39"
+                                        Values="{Binding GpuHistory}" />
+            <TextBlock Canvas.Left="689" Canvas.Top="266" Width="158" Height="18"
+                       Text="{Binding GpuTemperatureText}" FontSize="15" Foreground="#43F43A" />
+
+            <Rectangle Canvas.Left="872" Canvas.Top="160" Width="166" Height="131" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="876" Canvas.Top="164" Width="157" Height="43"
+                       Text="{Binding NetworkDownloadText}" TextAlignment="Center" FontSize="20"
+                       Foreground="#43F43A" FontWeight="Bold" />
+            <controls:ReferencePlot Canvas.Left="879" Canvas.Top="211" Width="151" Height="43"
+                                    CpuValues="{Binding NetworkDownHistory}" />
+            <TextBlock Canvas.Left="877" Canvas.Top="265" Width="157" Height="19"
+                       Text="{Binding NetworkUploadText}" FontSize="15" Foreground="#43F43A" />
+
+            <!-- The reference performance plot is retained; only its sample traces are replaced by live telemetry. -->
+            <Rectangle Canvas.Left="337" Canvas.Top="355" Width="535" Height="149" Fill="{StaticResource CrtMaskTexture}" />
+            <controls:ReferencePlot Canvas.Left="337" Canvas.Top="355" Width="535" Height="149"
+                                    CpuValues="{Binding CpuHistory}"
+                                    GpuValues="{Binding GpuHistory}"
+                                    RamValues="{Binding RamPercentHistory}"
+                                    VramValues="{Binding VramPercentHistory}" />
+            <Rectangle Canvas.Left="889" Canvas.Top="368" Width="172" Height="137" Fill="{StaticResource CrtMaskTexture}" />
+            <StackPanel Canvas.Left="895" Canvas.Top="379" Width="165">
+                <TextBlock Text="{Binding CpuPercentText, StringFormat=--- CPU   {0}}" Height="37" FontSize="15" />
+                <TextBlock Text="{Binding GpuPercentText, StringFormat=--- GPU   {0}}" Height="37" FontSize="15" />
+                <TextBlock Text="{Binding RamPercentText, StringFormat=--- RAM   {0}}" Height="37" FontSize="15" />
+                <TextBlock Text="{Binding GpuMemoryPercentText, StringFormat=--- VRAM  {0}}" Height="37" FontSize="15" />
+            </StackPanel>
+
+            <!-- Five highest-CPU processes, refreshed from the real process snapshot. -->
+            <Rectangle Canvas.Left="286" Canvas.Top="605" Width="510" Height="133" Fill="{StaticResource CrtMaskTexture}" />
+            <ItemsControl Canvas.Left="294" Canvas.Top="611" Width="503" Height="126"
+                          ItemsSource="{Binding OverviewProcesses}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="25">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="55" />
+                                <ColumnDefinition Width="183" />
+                                <ColumnDefinition Width="69" />
+                                <ColumnDefinition Width="89" />
+                                <ColumnDefinition Width="48" />
+                                <ColumnDefinition Width="59" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Pid}" FontSize="15" />
+                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Cpu}" FontSize="15" />
+                            <TextBlock Grid.Column="3" Text="{Binding Memory}" FontSize="15" />
+                            <TextBlock Grid.Column="4" Text="N/D" FontSize="15" Foreground="#2B8F27" />
+                            <TextBlock Grid.Column="5" Text="{Binding State}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Canvas.Left="292" Canvas.Top="739" Width="335" Height="18"
+                       Text="{Binding OverviewProcessSummaryText}" FontSize="15" Foreground="#2B8F27" />
+            <Button AutomationProperties.Name="View all processes" Canvas.Left="630" Canvas.Top="729" Width="170" Height="31"
+                    Click="ViewAllProcesses_Click" Style="{StaticResource SkinHitTarget}" />
+
+
+            <!-- The small frame is relabelled because Monix does not measure GPU frame-time. -->
+            <Rectangle Canvas.Left="817" Canvas.Top="550" Width="244" Height="111" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="819" Canvas.Top="547" Width="236" Height="22"
+                       Text="GPU / THERMAL" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="819" Canvas.Top="573" Width="235" Height="26"
+                       Text="{Binding GpuTemperatureText}" FontSize="21" Foreground="#43F43A" />
+            <controls:ReferencePlot Canvas.Left="826" Canvas.Top="603" Width="224" Height="48"
+                                    CpuValues="{Binding GpuHistory}" />
+
+            <!-- Memory instrument uses the real installed and used memory values. -->
+            <Rectangle Canvas.Left="817" Canvas.Top="682" Width="244" Height="64" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="819" Canvas.Top="681" Width="235" Height="20"
+                       Text="{Binding MemoryUsageText}" FontSize="15" Foreground="#43F43A" />
+            <controls:ReferenceGauge Canvas.Left="822" Canvas.Top="708" Width="229" Height="17"
+                                     Value="{Binding RamPercent}" />
+            <TextBlock Canvas.Left="821" Canvas.Top="730" Width="228" Height="16"
+                       Text="{Binding MemoryCapacityText}" FontSize="15" Foreground="#2B8F27" />
+
+            <!-- Live Windows Event Log sample; providers are grouped by their actual source category. -->
+            <Rectangle Canvas.Left="1078" Canvas.Top="130" Width="407" Height="246" Fill="{StaticResource CrtMaskTexture}" />
+            <ItemsControl Canvas.Left="1080" Canvas.Top="135" Width="405" Height="240"
+                          ItemsSource="{Binding RecentEvents}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="68" />
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="173" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding TimeText}" FontSize="15" Foreground="#43F43A" />
+                            <TextBlock Grid.Column="1" Text="{Binding LevelTag}" FontSize="15" Foreground="#43F43A" />
+                            <TextBlock Grid.Column="2" Text="{Binding CategoryTag}" FontSize="15" Foreground="#43F43A" />
+                            <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button AutomationProperties.Name="View all events" Canvas.Left="1337" Canvas.Top="384" Width="145" Height="30"
+                    Click="ViewAllEvents_Click" Style="{StaticResource SkinHitTarget}" />
+
+
+            <!-- Threshold-aware status values replace the static OK values in the reference bitmap. -->
+            <Rectangle Canvas.Left="1080" Canvas.Top="470" Width="409" Height="118" Fill="{StaticResource CrtMaskTexture}" />
+            <StackPanel Canvas.Left="1082" Canvas.Top="471" Width="400">
+                <TextBlock Text="{Binding CpuStatusLine}" Height="20" FontSize="15" />
+                <TextBlock Text="{Binding MemoryStatusLine}" Height="20" FontSize="15" />
+                <TextBlock Text="{Binding GpuStatusLine}" Height="20" FontSize="15" />
+                <TextBlock Text="{Binding StorageStatusLine}" Height="20" FontSize="15" />
+                <TextBlock Text="{Binding NetworkStatusLine}" Height="20" FontSize="15" />
+            </StackPanel>
+            <TextBlock Canvas.Left="1082" Canvas.Top="571" Width="400" Height="19"
+                       Text="{Binding ThermalStatusLine}" FontSize="15" />
+
+            <!-- Actual system-drive capacity and transfer-rate state. -->
+            <Rectangle Canvas.Left="1080" Canvas.Top="636" Width="409" Height="110" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="1090" Canvas.Top="657" Width="380" Height="22"
+                       Text="{Binding DiskCText}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+            <controls:ReferenceGauge Canvas.Left="1090" Canvas.Top="687" Width="380" Height="17"
+                                     Value="{Binding DiskPercent}" />
+            <TextBlock Canvas.Left="1090" Canvas.Top="714" Width="380" Height="24"
+                       Text="{Binding DiskIoText}" FontSize="15" Foreground="#43F43A" />
+
+            <!-- Session log, live and selectable through the full Log page. -->
+            <Rectangle Canvas.Left="286" Canvas.Top="800" Width="1195" Height="134" Fill="{StaticResource CrtMaskTexture}" />
+            <ItemsControl Canvas.Left="293" Canvas.Top="813" Width="1180" Height="120"
+                          ItemsSource="{Binding Logs}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="19">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="88" />
+                                <ColumnDefinition Width="148" />
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="65" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Time}" FontSize="15" Foreground="#43F43A" />
+                            <TextBlock Grid.Column="1" Text="{Binding Source}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="15" Foreground="{Binding LevelBrush}" />
+                            <TextBlock Grid.Column="3" Text="{Binding Id}" FontSize="15" Foreground="#43F43A" />
+                            <TextBlock Grid.Column="4" Text="{Binding Message}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Real session counters overwrite the example values in the source footer. -->
+            <Rectangle Canvas.Left="45" Canvas.Top="955" Width="1436" Height="39" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="64" Canvas.Top="965" Width="238" Height="23"
+                       Text="MONIX CORE: RUNNING" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="339" Canvas.Top="965" Width="178" Height="23"
+                       Text="{Binding Events.Count, StringFormat=EVENTS: {0}}" FontSize="15" />
+            <TextBlock Canvas.Left="524" Canvas.Top="965" Width="167" Height="23"
+                       Text="{Binding AlertCountText}" FontSize="15" />
+            <TextBlock Canvas.Left="706" Canvas.Top="965" Width="167" Height="23"
+                       Text="{Binding ErrorCountText}" FontSize="15" />
+            <TextBlock Canvas.Left="897" Canvas.Top="965" Width="248" Height="23"
+                       Text="{Binding Uptime, StringFormat=UPTIME: {0}}" FontSize="15" />
+            <TextBlock Canvas.Left="1242" Canvas.Top="965" Width="220" Height="23"
+                       Text="{Binding HardwareProviderCompactStatusText}" TextAlignment="Right"
+                       FontSize="15" Foreground="#43F43A" />
+
+            <!-- Clickable original title-strip controls. -->
+            <Button Canvas.Left="1370" Canvas.Top="25" Width="48" Height="49"
+                    Click="Minimize_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button Canvas.Left="1416" Canvas.Top="25" Width="42" Height="49"
+                    Click="Maximize_Click" Style="{StaticResource SkinHitTarget}" />
+            <Button Canvas.Left="1455" Canvas.Top="25" Width="46" Height="49"
+                    Click="Close_Click" Style="{StaticResource SkinHitTarget}" />
+        </Canvas>
+    </Viewbox>
+</UserControl>

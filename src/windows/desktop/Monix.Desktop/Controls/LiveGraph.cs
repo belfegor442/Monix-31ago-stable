@@ -8,9 +8,16 @@ namespace Monix.Desktop.Controls;
 public sealed class LiveGraph : FrameworkElement
 {
     private static readonly Brush PlotBackground = CreateBrush(0x02, 0x06, 0x02);
-    private static readonly Pen GridPen = CreatePen(Color.FromRgb(0x17, 0x43, 0x21), 0.7);
+    private static readonly Pen GridPen = CreateGridPen();
     private static readonly Pen BorderPen = CreatePen(Color.FromRgb(0x15, 0x53, 0x22), 1);
+    private static readonly Pen ScanlinePen = CreatePen(Color.FromArgb(0x42, 0x08, 0x1C, 0x0A), 0.5);
     private INotifyCollectionChanged? _observedCollection;
+
+    public LiveGraph()
+    {
+        RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+        SnapsToDevicePixels = true;
+    }
 
     public static readonly DependencyProperty ValuesProperty =
         DependencyProperty.Register(
@@ -113,55 +120,102 @@ public sealed class LiveGraph : FrameworkElement
 
         for (var column = 1; column <= 4; column++)
         {
-            var x = width * column / 5.0;
+            var x = Math.Round(width * column / 5.0) + 0.5;
             drawingContext.DrawLine(GridPen, new Point(x, 1), new Point(x, height - 1));
         }
+
+        for (var y = 2.5; y < height - 1; y += 3)
+            drawingContext.DrawLine(ScanlinePen, new Point(1, y), new Point(width - 1, y));
 
         if (Values is null)
             return;
 
-        var values = Values.Cast<object>()
-            .Select(value => value is IConvertible convertible
-                ? convertible.ToDouble(System.Globalization.CultureInfo.InvariantCulture)
-                : double.NaN)
-            .Where(double.IsFinite)
-            .ToArray();
+        var samples = new List<double>(128);
+        try
+        {
+            foreach (var item in Values)
+            {
+                if (item is not IConvertible convertible)
+                    continue;
 
-        if (values.Length == 0)
+                try
+                {
+                    var sample = convertible.ToDouble(System.Globalization.CultureInfo.InvariantCulture);
+                    if (double.IsFinite(sample))
+                        samples.Add(sample);
+                }
+                catch (FormatException)
+                {
+                }
+                catch (InvalidCastException)
+                {
+                }
+                catch (OverflowException)
+                {
+                }
+            }
+        }
+        catch (InvalidOperationException)
+        {
             return;
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+        catch (NotSupportedException)
+        {
+            return;
+        }
+
+        if (samples.Count == 0)
+            return;
+
+        const int maximumRenderedSamples = 512;
+        if (samples.Count > maximumRenderedSamples)
+            samples.RemoveRange(0, samples.Count - maximumRenderedSamples);
 
         var min = Minimum;
         var max = Maximum;
         if (AutoScale)
         {
-            min = Math.Min(0, values.Min());
-            max = values.Max();
-            if (max - min < 0.01)
-                max = min + 1;
-            else
-                max *= 1.12;
+            var dataMinimum = samples.Min();
+            var dataMaximum = samples.Max();
+            var range = dataMaximum - dataMinimum;
+            var padding = double.IsFinite(range) && range > 0.01
+                ? range * 0.12
+                : Math.Max(Math.Abs(dataMaximum) * 0.05, 0.5);
+            min = dataMinimum - padding;
+            max = dataMaximum + padding;
+            if (dataMinimum >= 0)
+                min = 0;
         }
 
-        if (max <= min)
-            max = min + 1;
+        if (!double.IsFinite(min) || !double.IsFinite(max) || max <= min)
+        {
+            min = 0;
+            max = 100;
+        }
 
+        var lineBrush = LineBrush ?? Brushes.LimeGreen;
         var plotHeight = Math.Max(1, height - 8);
         var plotWidth = Math.Max(1, width - 8);
-        var points = new Point[values.Length];
+        var points = new Point[samples.Count];
 
-        for (var index = 0; index < values.Length; index++)
+        for (var index = 0; index < samples.Count; index++)
         {
-            var x = values.Length == 1
+            var x = samples.Count == 1
                 ? width / 2.0
-                : 4 + plotWidth * index / (values.Length - 1.0);
-            var normalized = Math.Clamp((values[index] - min) / (max - min), 0, 1);
+                : 4 + plotWidth * index / (samples.Count - 1.0);
+            var normalized = Math.Clamp((samples[index] - min) / (max - min), 0, 1);
             var y = height - 4 - normalized * plotHeight;
-            points[index] = new Point(x, y);
+            points[index] = new Point(Math.Round(x) + 0.5, Math.Round(y) + 0.5);
         }
 
         if (points.Length == 1)
         {
-            drawingContext.DrawEllipse(LineBrush, null, points[0], 2, 2);
+            drawingContext.DrawRectangle(lineBrush, null,
+                new Rect(points[0].X, points[0].Y, 1, 1));
             return;
         }
 
@@ -169,14 +223,30 @@ public sealed class LiveGraph : FrameworkElement
         using (var context = geometry.Open())
         {
             context.BeginFigure(points[0], false, false);
-            context.PolyLineTo(points.Skip(1).ToArray(), true, false);
+            for (var index = 1; index < points.Length; index++)
+            {
+                // Oscilloscope-style horizontal sweep followed by a vertical sample transition.
+                context.LineTo(new Point(points[index].X, points[index - 1].Y), true, false);
+                context.LineTo(points[index], true, false);
+            }
         }
         geometry.Freeze();
 
-        var linePen = new Pen(LineBrush, 1.7);
+        var linePen = new Pen(lineBrush, 0.9)
+        {
+            StartLineCap = PenLineCap.Square,
+            EndLineCap = PenLineCap.Square
+        };
         if (linePen.CanFreeze)
             linePen.Freeze();
         drawingContext.DrawGeometry(null, linePen, geometry);
+    }
+
+    private static Brush CreateBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     private static Brush CreateBrush(byte red, byte green, byte blue)
@@ -184,6 +254,16 @@ public sealed class LiveGraph : FrameworkElement
         var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
         brush.Freeze();
         return brush;
+    }
+
+    private static Pen CreateGridPen()
+    {
+        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x17, 0x43, 0x21)), 0.8)
+        {
+            DashStyle = DashStyles.Dot
+        };
+        pen.Freeze();
+        return pen;
     }
 
     private static Pen CreatePen(Color color, double thickness)

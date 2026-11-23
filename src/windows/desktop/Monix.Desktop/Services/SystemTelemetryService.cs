@@ -13,8 +13,11 @@ namespace Monix.Desktop.Services;
 
 public sealed class SystemTelemetryService : IDisposable
 {
+    private static readonly TimeSpan ProcessRefreshInterval = TimeSpan.FromSeconds(2);
     private readonly object _captureSync = new();
     private readonly Dictionary<int, ProcessCpuSample> _processSamples = new();
+    private IReadOnlyList<ProcessMetric> _processMetricsCache = Array.Empty<ProcessMetric>();
+    private long _lastProcessRefreshTimestamp;
     private readonly PdhCounterSet _diskCounters = new();
     private readonly CancellationTokenSource _shutdown = new();
     private Process? _hardwareProcess;
@@ -106,7 +109,21 @@ public sealed class SystemTelemetryService : IDisposable
         var disk = ReadSystemDrive();
         var network = ReadNetwork();
         var diskIo = _diskCounters.Read();
-        var processes = ReadProcesses(elapsed);
+
+        // Process enumeration queries every process for CPU time, memory, start time,
+        // threads and handles. Keep the main telemetry cadence at 1 Hz while sampling
+        // the heavier process inventory at 0.5 Hz.
+        if (_lastProcessRefreshTimestamp == 0 ||
+            Stopwatch.GetElapsedTime(_lastProcessRefreshTimestamp, timestamp) >= ProcessRefreshInterval)
+        {
+            var processElapsed = _lastProcessRefreshTimestamp == 0
+                ? elapsed
+                : Stopwatch.GetElapsedTime(_lastProcessRefreshTimestamp, timestamp);
+            _processMetricsCache = ReadProcesses(processElapsed);
+            _lastProcessRefreshTimestamp = timestamp;
+        }
+
+        var processes = _processMetricsCache;
         var cpu = hardware is { CpuLoad: >= 0 } ? hardware.CpuLoad : ReadCpuLoad();
         var cpuClockMHz = hardware is { CpuClockMHz: > 0 }
             ? hardware.CpuClockMHz

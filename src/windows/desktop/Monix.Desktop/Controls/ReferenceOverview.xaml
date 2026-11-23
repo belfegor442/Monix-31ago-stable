@@ -27,7 +27,6 @@
                           Opacity="0.58"
                           RenderingBias="Performance" />
         <Style TargetType="{x:Type TextBlock}">
-            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
@@ -133,7 +132,7 @@
             <Rectangle Canvas.Left="304" Canvas.Top="160" Width="153" Height="131" Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="312" Canvas.Top="165" Width="137" Height="46"
                        Text="{Binding CpuPercentText}" TextAlignment="Center" FontSize="34"
-                       Foreground="#43F43A" FontWeight="Bold" />
+                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceBarGraph Canvas.Left="311" Canvas.Top="216" Width="145" Height="39"
                                         Values="{Binding CpuHistory}" />
             <TextBlock Canvas.Left="300" Canvas.Top="266" Width="160" Height="19"
@@ -144,7 +143,7 @@
             <Rectangle Canvas.Left="489" Canvas.Top="160" Width="174" Height="131" Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="495" Canvas.Top="165" Width="162" Height="46"
                        Text="{Binding MemoryUsedText}" TextAlignment="Center" FontSize="26"
-                       Foreground="#43F43A" FontWeight="Bold" />
+                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceGauge Canvas.Left="495" Canvas.Top="221" Width="162" Height="18"
                                      Value="{Binding RamPercent}" />
             <TextBlock Canvas.Left="493" Canvas.Top="266" Width="163" Height="18"
@@ -155,7 +154,7 @@
             <Rectangle Canvas.Left="688" Canvas.Top="160" Width="165" Height="131" Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="693" Canvas.Top="165" Width="155" Height="46"
                        Text="{Binding GpuPercentText}" TextAlignment="Center" FontSize="34"
-                       Foreground="#43F43A" FontWeight="Bold" />
+                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceBarGraph Canvas.Left="694" Canvas.Top="216" Width="155" Height="39"
                                         Values="{Binding GpuHistory}" />
             <TextBlock Canvas.Left="689" Canvas.Top="266" Width="158" Height="18"
@@ -164,7 +163,7 @@
             <Rectangle Canvas.Left="872" Canvas.Top="160" Width="166" Height="131" Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="876" Canvas.Top="164" Width="157" Height="43"
                        Text="{Binding NetworkDownloadText}" TextAlignment="Center" FontSize="20"
-                       Foreground="#43F43A" FontWeight="Bold" />
+                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferencePlot Canvas.Left="879" Canvas.Top="211" Width="151" Height="43"
                                     CpuValues="{Binding NetworkDownHistory}" />
             <TextBlock Canvas.Left="877" Canvas.Top="265" Width="157" Height="19"

@@ -7,12 +7,10 @@ namespace Monix.Desktop.Controls;
 
 /// <summary>
 /// Lightweight CRT glass and phosphor treatment shared by the reference-based screens.
-/// The overlay intentionally preserves the bitmap font's sharp edges.
+/// Static brushes are frozen once and the moving refresh beam is redrawn at a low cadence.
 /// </summary>
 public sealed class CrtScreenEffects : FrameworkElement
 {
-    // Three-logical-pixel phosphor pitch matches the embedded terminal glyph raster.
-    // The dark line stays below one display pixel at the normal 1280px window width.
     private static readonly Brush Scanlines = CreatePatternBrush(
         1, 3, new Rect(0, 2.0, 1, 1.0), Color.FromArgb(0x22, 0x00, 0x00, 0x00));
     private static readonly Brush ApertureGrille = CreatePatternBrush(
@@ -33,9 +31,10 @@ public sealed class CrtScreenEffects : FrameworkElement
         SnapsToDevicePixels = true;
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
 
-        _timer = new DispatcherTimer(DispatcherPriority.Render)
+        // The beam completes a slow sweep, so six updates per second are enough.
+        _timer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(80)
+            Interval = TimeSpan.FromMilliseconds(160)
         };
         _timer.Tick += OnAnimationTick;
         Loaded += OnLoaded;
@@ -53,6 +52,7 @@ public sealed class CrtScreenEffects : FrameworkElement
 
         if (IsVisible)
             _timer.Start();
+
         InvalidateVisual();
     }
 
@@ -70,6 +70,7 @@ public sealed class CrtScreenEffects : FrameworkElement
                 _animationStartedUtc = DateTime.UtcNow;
                 _hasStarted = true;
             }
+
             _timer.Start();
             InvalidateVisual();
         }
@@ -79,7 +80,17 @@ public sealed class CrtScreenEffects : FrameworkElement
         }
     }
 
-    private void OnAnimationTick(object? sender, EventArgs e) => InvalidateVisual();
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        InvalidateVisual();
+    }
+
+    private void OnAnimationTick(object? sender, EventArgs e)
+    {
+        if (IsVisible)
+            InvalidateVisual();
+    }
 
     protected override void OnRender(DrawingContext drawingContext)
     {
@@ -90,16 +101,14 @@ public sealed class CrtScreenEffects : FrameworkElement
         if (width < 2 || height < 2)
             return;
 
+        var bounds = new Rect(0, 0, width, height);
+        drawingContext.DrawRectangle(Scanlines, null, bounds);
+        drawingContext.DrawRectangle(ApertureGrille, null, bounds);
+        drawingContext.DrawRectangle(GlassReflection, null, bounds);
+        drawingContext.DrawRectangle(Vignette, null, bounds);
+
         var elapsed = _hasStarted ? (DateTime.UtcNow - _animationStartedUtc).TotalSeconds : 0;
-
-        drawingContext.DrawRectangle(Scanlines, null, new Rect(0, 0, width, height));
-        drawingContext.DrawRectangle(ApertureGrille, null, new Rect(0, 0, width, height));
-        drawingContext.DrawRectangle(GlassReflection, null, new Rect(0, 0, width, height));
-        drawingContext.DrawRectangle(Vignette, null, new Rect(0, 0, width, height));
-
         DrawRefreshPass(drawingContext, width, height, elapsed);
-        DrawPhosphorDrift(drawingContext, width, height, elapsed);
-
     }
 
     private static void DrawRefreshPass(DrawingContext context, double width, double height, double elapsed)
@@ -116,19 +125,9 @@ public sealed class CrtScreenEffects : FrameworkElement
         context.DrawLine(BeamPen, new Point(0, y), new Point(width, y));
     }
 
-    private static void DrawPhosphorDrift(DrawingContext context, double width, double height, double elapsed)
-    {
-        var breathing = 0.5 + 0.5 * Math.Sin(elapsed * 0.46);
-        var alpha = (byte)(1 + Math.Round(breathing * 1.5));
-        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0xB8, 0xFF, 0xB2));
-        brush.Freeze();
-        context.DrawRectangle(brush, null, new Rect(0, 0, width, height));
-    }
-
     private static Brush CreatePatternBrush(double tileWidth, double tileHeight, Rect mark, Color color)
     {
-        var fill = new SolidColorBrush(color);
-        fill.Freeze();
+        var fill = CreateBrush(color);
         var geometry = new RectangleGeometry(mark);
         geometry.Freeze();
         var drawing = new GeometryDrawing(fill, null, geometry);
@@ -196,11 +195,16 @@ public sealed class CrtScreenEffects : FrameworkElement
         return brush;
     }
 
+    private static Brush CreateBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
     private static Pen CreatePen(Color color, double thickness)
     {
-        var fill = new SolidColorBrush(color);
-        fill.Freeze();
-        var pen = new Pen(fill, thickness);
+        var pen = new Pen(CreateBrush(color), thickness);
         pen.Freeze();
         return pen;
     }

@@ -36,7 +36,6 @@
                           Opacity="0.58"
                           RenderingBias="Performance" />
         <Style TargetType="{x:Type TextBlock}">
-            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -263,6 +262,7 @@
             </Setter>
         </Style>
         <Style x:Key="PageHeaderText" TargetType="{x:Type TextBlock}">
+            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="Foreground" Value="#91FF78" />
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -366,7 +366,8 @@
             <!-- The middle screen is always painted over the exact same reference bitmap. -->
             <Rectangle Canvas.Left="287" Canvas.Top="88" Width="779" Height="32" Fill="{StaticResource PageTexture}" />
             <TextBlock x:Name="PageTitleText" Canvas.Left="300" Canvas.Top="94" Width="753" Height="22"
-                       Text="HARDWARE" FontSize="18" Foreground="#91FF78" TextAlignment="Center" />
+                       Text="HARDWARE" FontSize="18" Foreground="#91FF78" TextAlignment="Center"
+                       Effect="{StaticResource CrtPhosphorGlow}" />
             <Rectangle Canvas.Left="286" Canvas.Top="126" Width="790" Height="628" Fill="{StaticResource PageTexture}" />
 
             <!-- HARDWARE: four instrument panels and the complete live sensor matrix. -->
@@ -375,16 +376,16 @@
                 <Grid.RowDefinitions><RowDefinition Height="132" /><RowDefinition Height="10" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <UniformGrid Rows="1" Columns="4">
                     <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7">
-                        <StackPanel><TextBlock Text="CPU / PROCESSOR" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding CpuPercentText}" FontSize="34" Foreground="#91FF78" /><TextBlock Text="{Binding ProcessorName}" FontSize="15" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding CpuClockText}" FontSize="15" /><TextBlock Text="{Binding CpuTemperatureText}" FontSize="15" /></StackPanel>
+                        <StackPanel><TextBlock Text="CPU / PROCESSOR" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding CpuPercentText}" FontSize="34" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding ProcessorName}" FontSize="15" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding CpuClockText}" FontSize="15" /><TextBlock Text="{Binding CpuTemperatureText}" FontSize="15" /></StackPanel>
                     </Border>
                     <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7">
-                        <StackPanel><TextBlock Text="GPU / GRAPHICS" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding GpuPercentText}" FontSize="34" Foreground="#91FF78" /><TextBlock Text="{Binding GraphicsAdapterName}" FontSize="15" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding GpuMemoryText}" FontSize="15" /><TextBlock Text="{Binding GpuTemperatureText}" FontSize="15" /></StackPanel>
+                        <StackPanel><TextBlock Text="GPU / GRAPHICS" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding GpuPercentText}" FontSize="34" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding GraphicsAdapterName}" FontSize="15" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding GpuMemoryText}" FontSize="15" /><TextBlock Text="{Binding GpuTemperatureText}" FontSize="15" /></StackPanel>
                     </Border>
                     <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7">
-                        <StackPanel><TextBlock Text="MEMORY" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding MemoryUsageText}" FontSize="20" Foreground="#91FF78" TextWrapping="Wrap" /><TextBlock Text="{Binding MemoryCapacityText}" FontSize="15" /><controls:ReferenceGauge Value="{Binding RamPercent}" Height="17" Margin="0,5,0,0" /></StackPanel>
+                        <StackPanel><TextBlock Text="MEMORY" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding MemoryUsageText}" FontSize="20" Foreground="#91FF78" TextWrapping="Wrap" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding MemoryCapacityText}" FontSize="15" /><controls:ReferenceGauge Value="{Binding RamPercent}" Height="17" Margin="0,5,0,0" /></StackPanel>
                     </Border>
                     <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7">
-                        <StackPanel><TextBlock Text="STORAGE / I/O" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding DiskPercentText}" FontSize="34" Foreground="#91FF78" /><TextBlock Text="{Binding DiskCText}" FontSize="15" TextWrapping="Wrap" /><TextBlock Text="{Binding DiskIoText}" FontSize="15" TextWrapping="Wrap" /></StackPanel>
+                        <StackPanel><TextBlock Text="STORAGE / I/O" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding DiskPercentText}" FontSize="34" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding DiskCText}" FontSize="15" TextWrapping="Wrap" /><TextBlock Text="{Binding DiskIoText}" FontSize="15" TextWrapping="Wrap" /></StackPanel>
                     </Border>
                 </UniformGrid>
                 <Border Grid.Row="2" Style="{StaticResource PagePanel}" Margin="3,0,3,3" Padding="8">
@@ -483,10 +484,10 @@
                 <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Performance"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                 <Grid.RowDefinitions><RowDefinition Height="90" /><RowDefinition Height="8" /><RowDefinition Height="*" /><RowDefinition Height="8" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <UniformGrid Rows="1" Columns="4">
-                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="CPU LOAD" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding CpuPercentText}" FontSize="26" Foreground="#91FF78" /><TextBlock Text="{Binding CpuTemperatureText}" FontSize="13" /></StackPanel></Border>
-                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="MEMORY" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding RamPercentText}" FontSize="26" Foreground="#91FF78" /><TextBlock Text="{Binding MemoryUsageText}" FontSize="12" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
-                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="GPU LOAD" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding GpuPercentText}" FontSize="26" Foreground="#91FF78" /><TextBlock Text="{Binding GpuTemperatureText}" FontSize="13" /></StackPanel></Border>
-                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="VRAM" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding GpuMemoryPercentText}" FontSize="26" Foreground="#91FF78" /><TextBlock Text="{Binding GpuMemoryText}" FontSize="13" /></StackPanel></Border>
+                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="CPU LOAD" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding CpuPercentText}" FontSize="26" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding CpuTemperatureText}" FontSize="13" /></StackPanel></Border>
+                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="MEMORY" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding RamPercentText}" FontSize="26" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding MemoryUsageText}" FontSize="12" TextTrimming="CharacterEllipsis" /></StackPanel></Border>
+                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="GPU LOAD" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding GpuPercentText}" FontSize="26" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding GpuTemperatureText}" FontSize="13" /></StackPanel></Border>
+                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="7"><StackPanel><TextBlock Text="VRAM" Style="{StaticResource PageHeaderText}" /><TextBlock Text="{Binding GpuMemoryPercentText}" FontSize="26" Foreground="#91FF78" Effect="{StaticResource CrtPhosphorGlow}" /><TextBlock Text="{Binding GpuMemoryText}" FontSize="13" /></StackPanel></Border>
                 </UniformGrid>
                 <Grid Grid.Row="2">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>

@@ -108,6 +108,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
     private string? _lastTelemetryError;
     private DateTime _lastTelemetryErrorUtc = DateTime.MinValue;
+    private DateTime _lastHardwareSensorUiUpdateUtc = DateTime.MinValue;
     private int _selectedProcessDetailsPid = -1;
     private string? _selectedProcessDetailsName;
     private DateTime _selectedProcessDetailsLastReadUtc = DateTime.MinValue;
@@ -633,8 +634,17 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
                 ? $"Sensores detectados: {snapshot.HardwareSensorCount}."
                 : "El proveedor está conectado, pero no devuelve sensores.";
 
-        UpdateProcesses(snapshot.Processes);
-        UpdateHardwareSensors(snapshot.HardwareSensors);
+        if (!ReferenceEquals(_latestProcessMetrics, snapshot.Processes))
+            UpdateProcesses(snapshot.Processes);
+
+        var nowUtc = DateTime.UtcNow;
+        if (snapshot.HardwareSensors.Count != HardwareSensors.Count ||
+            nowUtc - _lastHardwareSensorUiUpdateUtc >= TimeSpan.FromSeconds(2))
+        {
+            UpdateHardwareSensors(snapshot.HardwareSensors);
+            _lastHardwareSensorUiUpdateUtc = nowUtc;
+        }
+
         AddHistory(CpuHistory, snapshot.CpuPercent);
         AddHistory(RamHistory, snapshot.MemoryTotalBytes == 0 ? 0 : snapshot.MemoryUsedBytes / 1073741824.0);
         AddHistory(RamPercentHistory, snapshot.RamPercent);

@@ -715,6 +715,9 @@
             <Button Canvas.Left="1370" Canvas.Top="25" Width="48" Height="49" Click="Minimize_Click" Style="{StaticResource SkinHitTarget}" />
             <Button Canvas.Left="1416" Canvas.Top="25" Width="42" Height="49" Click="Maximize_Click" Style="{StaticResource SkinHitTarget}" />
             <Button Canvas.Left="1455" Canvas.Top="25" Width="46" Height="49" Click="Close_Click" Style="{StaticResource SkinHitTarget}" />
+
+            <!-- Match Overview's phosphor, glass and CRT mask treatment on every page. -->
+            <controls:CrtScreenEffects Canvas.Left="0" Canvas.Top="0" Width="1536" Height="1024" />
         </Canvas>
     </Viewbox>
 </UserControl>

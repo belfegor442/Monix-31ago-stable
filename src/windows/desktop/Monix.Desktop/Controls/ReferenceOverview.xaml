@@ -320,6 +320,9 @@
                     Click="Maximize_Click" Style="{StaticResource SkinHitTarget}" />
             <Button Canvas.Left="1455" Canvas.Top="25" Width="46" Height="49"
                     Click="Close_Click" Style="{StaticResource SkinHitTarget}" />
+
+            <!-- Shared glass, scanline, aperture-grille and phosphor treatment. -->
+            <controls:CrtScreenEffects Canvas.Left="0" Canvas.Top="0" Width="1536" Height="1024" />
         </Canvas>
     </Viewbox>
 </UserControl>

@@ -1,17 +1,24 @@
+using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Monix.Desktop.Controls;
 
+/// <summary>
+/// Lightweight CRT glass and phosphor treatment shared by the reference-based screens.
+/// The overlay intentionally preserves the bitmap font's sharp edges.
+/// </summary>
 public sealed class CrtScreenEffects : FrameworkElement
 {
-    private static readonly Brush BeamTrailBrush = CreateBeamTrailBrush();
-    private static readonly Pen BeamGlowPen = CreatePen(Color.FromArgb(0x16, 0xA0, 0xFF, 0xAE), 2.2);
-    private static readonly Pen BeamCorePen = CreatePen(Color.FromArgb(0x38, 0x83, 0xFF, 0x8C), 0.55);
-    private static readonly Brush PhosphorFlickerBrush = CreateBrush(Color.FromArgb(0x03, 0xD0, 0xFF, 0xD8));
-    private static readonly Pen StartupGlowPen = CreatePen(Color.FromArgb(0xA0, 0xA8, 0xFF, 0xB2), 5);
-    private static readonly Pen StartupCorePen = CreatePen(Color.FromArgb(0xE0, 0xD8, 0xFF, 0xDC), 1.1);
+    private static readonly Brush Scanlines = CreatePatternBrush(
+        1, 3, new Rect(0, 2.05, 1, 0.52), Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+    private static readonly Brush ApertureGrille = CreatePatternBrush(
+        3, 3, new Rect(1.35, 0, 0.22, 3), Color.FromArgb(0x0A, 0x00, 0x00, 0x00));
+    private static readonly Brush Vignette = CreateVignetteBrush();
+    private static readonly Brush GlassReflection = CreateGlassReflectionBrush();
+    private static readonly Brush BeamTrail = CreateBeamTrailBrush();
+    private static readonly Pen BeamPen = CreatePen(Color.FromArgb(0x0D, 0x91, 0xFF, 0x78), 0.85);
 
     private readonly DispatcherTimer _timer;
     private DateTime _animationStartedUtc;
@@ -21,23 +28,17 @@ public sealed class CrtScreenEffects : FrameworkElement
     {
         IsHitTestVisible = false;
         Focusable = false;
-        RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
         SnapsToDevicePixels = true;
+        RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
 
         _timer = new DispatcherTimer(DispatcherPriority.Render)
         {
-            Interval = TimeSpan.FromMilliseconds(33)
+            Interval = TimeSpan.FromMilliseconds(80)
         };
         _timer.Tick += OnAnimationTick;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        IsVisibleChanged += (_, _) =>
-        {
-            if (IsLoaded && IsVisible)
-                _timer.Start();
-            else
-                _timer.Stop();
-        };
+        IsVisibleChanged += OnVisibilityChanged;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -48,11 +49,33 @@ public sealed class CrtScreenEffects : FrameworkElement
             _hasStarted = true;
         }
 
-        _timer.Start();
+        if (IsVisible)
+            _timer.Start();
         InvalidateVisual();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => _timer.Stop();
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        if (IsVisible)
+        {
+            if (!_hasStarted)
+            {
+                _animationStartedUtc = DateTime.UtcNow;
+                _hasStarted = true;
+            }
+            _timer.Start();
+            InvalidateVisual();
+        }
+        else
+        {
+            _timer.Stop();
+        }
+    }
 
     private void OnAnimationTick(object? sender, EventArgs e) => InvalidateVisual();
 
@@ -62,75 +85,98 @@ public sealed class CrtScreenEffects : FrameworkElement
 
         var width = ActualWidth;
         var height = ActualHeight;
-        if (width < 2 || height < 2 || !_hasStarted)
+        if (width < 2 || height < 2)
             return;
 
-        var elapsed = (DateTime.UtcNow - _animationStartedUtc).TotalSeconds;
-        DrawStartupSequence(drawingContext, width, height, elapsed);
-        DrawRollingRefreshBeam(drawingContext, width, height, elapsed);
-        DrawSyncInterference(drawingContext, width, height, elapsed);
-        DrawPhosphorFlutter(drawingContext, width, height, elapsed);
+        var elapsed = _hasStarted ? (DateTime.UtcNow - _animationStartedUtc).TotalSeconds : 0;
+
+        drawingContext.DrawRectangle(Scanlines, null, new Rect(0, 0, width, height));
+        drawingContext.DrawRectangle(ApertureGrille, null, new Rect(0, 0, width, height));
+        drawingContext.DrawRectangle(GlassReflection, null, new Rect(0, 0, width, height));
+        drawingContext.DrawRectangle(Vignette, null, new Rect(0, 0, width, height));
+
+        DrawRefreshPass(drawingContext, width, height, elapsed);
+        DrawPhosphorDrift(drawingContext, width, height, elapsed);
+
     }
 
-    private static void DrawStartupSequence(DrawingContext context, double width, double height, double elapsed)
+    private static void DrawRefreshPass(DrawingContext context, double width, double height, double elapsed)
     {
-        const double startupDuration = 0.95;
-        if (elapsed >= startupDuration)
-            return;
+        const double refreshPeriod = 8.4;
+        var y = (elapsed % refreshPeriod) / refreshPeriod * height;
+        var trailHeight = Math.Min(18, height * 0.025);
+        var trailTop = Math.Max(0, y - trailHeight);
+        var trailBottom = Math.Min(height, y + 1.5);
 
-        var progress = Math.Clamp(elapsed / startupDuration, 0, 1);
-        var eased = 1 - Math.Pow(1 - progress, 3);
-        var apertureHeight = Math.Max(1, height * eased);
-        var top = (height - apertureHeight) / 2;
-        var black = CreateBrush(Color.FromArgb((byte)Math.Round(255 * (1 - eased)), 0, 0, 0));
+        if (trailBottom > trailTop)
+            context.DrawRectangle(BeamTrail, null, new Rect(0, trailTop, width, trailBottom - trailTop));
 
-        context.DrawRectangle(black, null, new Rect(0, 0, width, top));
-        context.DrawRectangle(black, null, new Rect(0, top + apertureHeight, width, height - top - apertureHeight));
-
-        var centre = height / 2;
-        context.DrawLine(StartupGlowPen, new Point(0, centre), new Point(width, centre));
-        context.DrawLine(StartupCorePen, new Point(0, centre), new Point(width, centre));
+        context.DrawLine(BeamPen, new Point(0, y), new Point(width, y));
     }
 
-    private static void DrawRollingRefreshBeam(DrawingContext context, double width, double height, double elapsed)
+    private static void DrawPhosphorDrift(DrawingContext context, double width, double height, double elapsed)
     {
-        const double refreshPeriod = 2.85;
-        var phase = (elapsed % refreshPeriod) / refreshPeriod;
-        var y = phase * height;
-        var trailHeight = 24.0;
-
-        if (y > trailHeight)
-        {
-            context.DrawRectangle(BeamTrailBrush, null,
-                new Rect(0, y - trailHeight, width, trailHeight));
-        }
-
-        context.DrawLine(BeamGlowPen, new Point(0, y), new Point(width, y));
-        context.DrawLine(BeamCorePen, new Point(0, y), new Point(width, y));
-    }
-
-    private static void DrawSyncInterference(DrawingContext context, double width, double height, double elapsed)
-    {
-        const double cycleDuration = 11.7;
-        const double burstDuration = 0.16;
-        var phase = elapsed % cycleDuration;
-        if (phase > burstDuration)
-            return;
-
-        var progress = phase / burstDuration;
-        var y = height * (0.19 + 0.62 * progress);
-        var pen = CreatePen(Color.FromArgb(0x28, 0xA0, 0xFF, 0xAE), 0.7);
-        context.DrawLine(pen, new Point(0, y), new Point(width, y));
-        context.DrawLine(pen, new Point(width * 0.18, y + 1.2), new Point(width * 0.38, y + 1.2));
-        context.DrawLine(pen, new Point(width * 0.63, y - 0.8), new Point(width * 0.86, y - 0.8));
-    }
-
-    private static void DrawPhosphorFlutter(DrawingContext context, double width, double height, double elapsed)
-    {
-        var flutter = 0.5 + 0.5 * Math.Sin(elapsed * 9.1);
-        var alpha = (byte)(1 + Math.Round(flutter * 2));
-        var brush = alpha == 2 ? PhosphorFlickerBrush : CreateBrush(Color.FromArgb(alpha, 0xD0, 0xFF, 0xD8));
+        var breathing = 0.5 + 0.5 * Math.Sin(elapsed * 1.7);
+        var alpha = (byte)(1 + Math.Round(breathing));
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, 0xD8, 0xFF, 0xDF));
+        brush.Freeze();
         context.DrawRectangle(brush, null, new Rect(0, 0, width, height));
+    }
+
+    private static Brush CreatePatternBrush(double tileWidth, double tileHeight, Rect mark, Color color)
+    {
+        var fill = new SolidColorBrush(color);
+        fill.Freeze();
+        var geometry = new RectangleGeometry(mark);
+        geometry.Freeze();
+        var drawing = new GeometryDrawing(fill, null, geometry);
+        drawing.Freeze();
+        var brush = new DrawingBrush(drawing)
+        {
+            Viewbox = new Rect(0, 0, tileWidth, tileHeight),
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Viewport = new Rect(0, 0, tileWidth, tileHeight),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Stretch = Stretch.Fill,
+            TileMode = TileMode.Tile
+        };
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush CreateVignetteBrush()
+    {
+        var brush = new RadialGradientBrush
+        {
+            Center = new Point(0.5, 0.49),
+            GradientOrigin = new Point(0.5, 0.49),
+            RadiusX = 0.76,
+            RadiusY = 0.82,
+            MappingMode = BrushMappingMode.RelativeToBoundingBox
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.46));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, 0, 0, 0), 0.68));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x18, 0, 0, 0), 0.86));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x45, 0, 0, 0), 1));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Brush CreateGlassReflectionBrush()
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0.04, 0),
+            EndPoint = new Point(0.92, 1),
+            MappingMode = BrushMappingMode.RelativeToBoundingBox
+        };
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0A, 0xE8, 0xFF, 0xEB), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x04, 0xB8, 0xFF, 0xD0), 0.15));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.42));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.82));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x06, 0, 0, 0), 1));
+        brush.Freeze();
+        return brush;
     }
 
     private static Brush CreateBeamTrailBrush()
@@ -138,25 +184,21 @@ public sealed class CrtScreenEffects : FrameworkElement
         var brush = new LinearGradientBrush
         {
             StartPoint = new Point(0, 0),
-            EndPoint = new Point(0, 1)
+            EndPoint = new Point(0, 1),
+            MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x80, 0xFF, 0x90), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, 0x80, 0xFF, 0x90), 0.65));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0D, 0x80, 0xFF, 0x90), 1));
-        brush.Freeze();
-        return brush;
-    }
-
-    private static Brush CreateBrush(Color color)
-    {
-        var brush = new SolidColorBrush(color);
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x91, 0xFF, 0x78), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x03, 0x91, 0xFF, 0x78), 0.68));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x09, 0x91, 0xFF, 0x78), 1));
         brush.Freeze();
         return brush;
     }
 
     private static Pen CreatePen(Color color, double thickness)
     {
-        var pen = new Pen(CreateBrush(color), thickness);
+        var fill = new SolidColorBrush(color);
+        fill.Freeze();
+        var pen = new Pen(fill, thickness);
         pen.Freeze();
         return pen;
     }

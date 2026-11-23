@@ -1,633 +1,1123 @@
 <Window x:Class="Monix.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework" xmlns:controls="clr-namespace:Monix.Desktop.Controls"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:Monix.Desktop.Controls"
         Title="Monix"
         Icon="pack://application:,,,/Assets/Monix.ico"
-        Width="1680" Height="900" MinWidth="1680" MinHeight="900"
+        Width="1024" Height="682.67" MinWidth="853.33" MinHeight="568.67"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="None" ResizeMode="CanResizeWithGrip"
-        Background="#020502" Foreground="{StaticResource CrtText}"
-        FontFamily="{StaticResource MonixFont}" FontSize="15" FontWeight="Bold" FontStretch="Normal"
+        WindowStyle="None" ResizeMode="CanResize"
+        FontFamily="{DynamicResource MonixFont}" FontSize="8" FontWeight="Bold"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         Loaded="Window_OnLoaded">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="46" ResizeBorderThickness="6"
+        <shell:WindowChrome CaptionHeight="34.67" ResizeBorderThickness="6"
                             CornerRadius="0" GlassFrameThickness="0"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
-    <Border BorderBrush="{StaticResource CrtGreen}" BorderThickness="1" Background="{StaticResource CrtBlack}">
+
+    <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0" Padding="0" Background="{StaticResource CrtPanelTexture}">
         <Grid>
+            <Grid x:Name="LegacyShell" Margin="0,20,0,12">
+                <Grid.Style>
+                    <Style TargetType="{x:Type Grid}">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedPage}" Value="Overview">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
             <Grid.RowDefinitions>
-                <RowDefinition Height="46" />
+                <RowDefinition Height="30" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="28" />
             </Grid.RowDefinitions>
 
-            <!-- Native-looking title strip; WPF owns the window and hit testing. -->
-            <Grid Grid.Row="0" Background="#020602">
+            <!-- System title strip -->
+            <Grid Grid.Row="0" Background="#010401" Margin="30,0,18.67,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="0" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="38" />
-                    <ColumnDefinition Width="38" />
-                    <ColumnDefinition Width="38" />
+                    <ColumnDefinition Width="25.33" />
+                    <ColumnDefinition Width="25.33" />
+                    <ColumnDefinition Width="25.33" />
                 </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Background="#050A06" BorderBrush="{StaticResource CrtGreen}" BorderThickness="0,0,1,0">
-                    <Image Source="pack://application:,,,/Assets/MonixLogo.png"
-                           Width="42" Height="33" Stretch="Fill"
-                           RenderOptions.BitmapScalingMode="NearestNeighbor"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock Grid.Column="1" Text="MONIX v1.0 - Monitorización y Diagnóstico del Sistema"
-                           Foreground="{StaticResource CrtRed}" FontSize="20" FontWeight="Bold" FontStretch="Normal" LayoutTransform="{StaticResource CrtHeaderTextScale}"
-                           Margin="10,0,0,0" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,16,0">
-                    <TextBlock Text="Windows 11  |  " Foreground="{StaticResource CrtGreen}" />
-                    <TextBlock Text="{Binding CurrentClock}" Foreground="{StaticResource CrtGreen}" />
+                <TextBlock Grid.Column="1" Text="MONIX v1.0" Foreground="{StaticResource CrtBright}"
+                           FontSize="12" Effect="{StaticResource CrtPhosphorGlow}"
+                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9.33,0,0,0" />
+                <StackPanel Grid.ColumnSpan="6" Orientation="Horizontal" HorizontalAlignment="Center"
+                            VerticalAlignment="Center" IsHitTestVisible="False">
+                    <TextBlock Text="*** MONIX CORE SYSTEM MONITOR ***"
+                               Foreground="{StaticResource CrtGreen}" FontSize="9"
+                               Effect="{StaticResource CrtPhosphorGlow}" />
+                    <TextBlock Text="█" Margin="3,0,0,0" Foreground="{StaticResource CrtBright}" FontSize="9">
+                        <TextBlock.Triggers>
+                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.08" To="1" Duration="0:0:0.55" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </TextBlock.Triggers>
+                    </TextBlock>
                 </StackPanel>
-                <Button Grid.Column="3" Content="—" Click="WindowMinimize_Click" Style="{StaticResource WindowButton}" />
-                <Button Grid.Column="4" Content="□" Click="WindowMaximize_Click" Style="{StaticResource WindowButton}" />
-                <Button Grid.Column="5" Content="×" Click="WindowClose_Click" Style="{StaticResource WindowButton}" />
-                <Border VerticalAlignment="Bottom" Height="1" Background="{StaticResource CrtGreen}" />
+                <TextBlock Grid.Column="2" Text="{Binding CurrentClock}" Foreground="{StaticResource CrtGreen}"
+                           FontSize="8" VerticalAlignment="Center" Margin="5.33,0,10.67,0" />
+                <Button Grid.Column="3" Click="WindowMinimize_Click" Style="{StaticResource WindowButton}" AutomationProperties.Name="Minimizar">
+                    <TextBlock Text="[-]" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                </Button>
+                <Button Grid.Column="4" Click="WindowMaximize_Click" Style="{StaticResource WindowButton}" AutomationProperties.Name="Maximizar">
+                    <TextBlock Text="[ ]" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                </Button>
+                <Button Grid.Column="5" Click="WindowClose_Click" Style="{StaticResource WindowButton}" AutomationProperties.Name="Cerrar">
+                    <TextBlock Text="[X]" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                </Button>
+                <Border VerticalAlignment="Bottom" Height="0.67" Background="{StaticResource CrtGreen}" />
             </Grid>
 
-            <Grid Grid.Row="1" Margin="4">
+            <!-- Three-column console: navigation, active workspace, live system rail -->
+            <Grid Grid.Row="1" Margin="30,6,30,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="320" />
+                    <RowDefinition Height="116.67" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MinWidth="0" MaxWidth="420" />
-                    <ColumnDefinition Width="*" MinWidth="0" MaxWidth="420" />
-                    <ColumnDefinition Width="*" MinWidth="0" MaxWidth="420" />
-                    <ColumnDefinition Width="*" MinWidth="0" MaxWidth="420" />
+                    <ColumnDefinition Width="1*" MinWidth="145" />
+                    <ColumnDefinition Width="3.1*" MinWidth="380" />
+                    <ColumnDefinition Width="1.65*" MinWidth="220" />
                 </Grid.ColumnDefinitions>
 
-                <!-- 01 / SYSTEM OVERVIEW -->
-                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" />
-                            <RowDefinition Height="1" />
-                            <RowDefinition Height="112" />
-                            <RowDefinition Height="1" />
-                            <RowDefinition Height="34" />
-                            <RowDefinition Height="34" />
-                            <RowDefinition Height="34" />
-                            <RowDefinition Height="34" />
-                            <RowDefinition Height="1" />
-                            <RowDefinition Height="39" />
-                            <RowDefinition Height="1" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="1" />
-                            <RowDefinition Height="30" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="01. SYSTEM / OVERVIEW" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <Grid Grid.Row="2" Margin="6,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="145" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Image Source="pack://application:,,,/Assets/MonixLogo.png"
-                                   Width="96" Height="76" Stretch="Fill"
-                                   RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,0,0">
-                                <TextBlock Text="MONIX" FontSize="34" FontWeight="Bold" LayoutTransform="{StaticResource CrtBrandTextScale}" Foreground="{StaticResource CrtBright}"><TextBlock.RenderTransform><TranslateTransform Y="1" /></TextBlock.RenderTransform></TextBlock>
-                                <TextBlock Text="Monitorización en tiempo real." FontSize="13" LayoutTransform="{StaticResource CrtTaglineScale}" TextWrapping="NoWrap" Margin="0,5,0,0" Foreground="{StaticResource CrtGreen}"><TextBlock.RenderTransform><TranslateTransform Y="4" /></TextBlock.RenderTransform></TextBlock>
+                <!-- LEFT NAVIGATION -->
+                <Grid Grid.Row="0" Grid.Column="0" Margin="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="1.7*" />
+                        <RowDefinition Height="1*" />
+                        <RowDefinition Height="1*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Margin="0,4,0,0" Padding="16.67,8.67,8,5.33" HorizontalAlignment="Stretch">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="18.67" />
+                                <RowDefinition Height="0.67" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="MAIN MENU" Foreground="{StaticResource CrtBright}" FontSize="9" Margin="4.67,1.33,0,0" />
+                            <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                            <StackPanel x:Name="MainNavigationPanel" Grid.Row="2" Margin="0,5.33,0,0">
+                                <Button x:Name="NavOverview" Content=">  OVERVIEW" Tag="Overview" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavLog" Content=">  LOGS" Tag="Log" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavProcesses" Content=">  TASKS" Tag="Processes" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavPerformance" Content=">  USAGE" Tag="Performance" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavEvents" Content=">  EVENTS" Tag="WindowsEvents" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavHardware" Content=">  HARDWARE" Tag="Hardware" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavNetwork" Content=">  NETWORK" Tag="Network" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
+                                <Button x:Name="NavSettings" Content=">  SETTINGS" Tag="Settings" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
                             </StackPanel>
                         </Grid>
-                        <Border Grid.Row="3" Background="{StaticResource CrtGreen}" />
-                        <Grid Grid.Row="4" Margin="3,3,3,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="48" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="CPU:" Foreground="{StaticResource CrtGreen}" FontSize="19" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="{Binding CpuPercent, StringFormat={}{0}%}" Foreground="{StaticResource CrtBright}" FontSize="18" />
-                            <ProgressBar Grid.Column="2" Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" />
+                    </Border>
+
+                    <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Margin="0,8,4,4" Padding="8,4.67" HorizontalAlignment="Stretch">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="15.33" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="MONIX CORE" Foreground="{StaticResource CrtGreen}" FontSize="8.4" />
+                            <StackPanel Grid.Row="1" Margin="0,2.67,0,0">
+                                <TextBlock Text="ENGINE........ RUNNING" Foreground="{StaticResource CrtBright}" FontSize="8" />
+                                <TextBlock Text="TELEMETRY.... ACTIVE" FontSize="8" />
+                                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" FontSize="8" />
+                                <TextBlock Text="ARCH......... x64" FontSize="8" />
+                                <TextBlock Text="{Binding ProcessorThreadsText}" FontSize="8" />
+                                <TextBlock Text="{Binding Uptime, StringFormat=UPTIME....... {0}}" FontSize="8" />
+                            </StackPanel>
                         </Grid>
-                        <Grid Grid.Row="5" Margin="3,3,3,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="48" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="RAM:" Foreground="{StaticResource CrtGreen}" FontSize="19" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="{Binding RamPercent, StringFormat={}{0}%}" Foreground="{StaticResource CrtBright}" FontSize="18" />
-                            <ProgressBar Grid.Column="2" Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" />
+                    </Border>
+
+                    <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0,8,4,4" Padding="8,4.67" HorizontalAlignment="Stretch">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="15.33" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="SYSTEM INFO" Foreground="{StaticResource CrtGreen}" FontSize="8.4" />
+                            <StackPanel Grid.Row="1" Margin="0,2.67,0,0">
+                                <TextBlock Text="{Binding ProcessorName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" FontSize="8" />
+                                <TextBlock Text="{Binding GraphicsAdapterName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" FontSize="8" />
+                                <TextBlock Text="{Binding MemoryCapacityText, StringFormat=RAM........... {0}}" FontSize="8" />
+                                <TextBlock Text="OS............ WINDOWS 11" FontSize="8" />
+                                <TextBlock Text="{Binding NetworkIpv4, StringFormat=IP............. {0}}" FontSize="8" />
+                            </StackPanel>
                         </Grid>
-                        <Grid Grid.Row="6" Margin="3,3,3,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="48" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="GPU:" Foreground="{StaticResource CrtGreen}" FontSize="19" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="{Binding GpuPercentText}" Foreground="{StaticResource CrtBright}" FontSize="18" />
-                            <ProgressBar Grid.Column="2" Value="{Binding GpuPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" />
-                        </Grid>
-                        <Grid Grid.Row="7" Margin="3,3,3,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="136" /><ColumnDefinition Width="48" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="Disco (C:)" Foreground="{StaticResource CrtGreen}" FontSize="18" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="{Binding DiskPercent, StringFormat={}{0}%}" Foreground="{StaticResource CrtBright}" FontSize="18" />
-                            <ProgressBar Grid.Column="2" Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" />
-                        </Grid>
-                        <Border Grid.Row="8" Background="{StaticResource CrtGreen}" Margin="0,2" />
-                        <Grid Grid.Row="9" Margin="3,2">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="122" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="Uptime:" Foreground="{StaticResource CrtGreen}" FontSize="18" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="{Binding Uptime}" Foreground="{StaticResource CrtBright}" FontSize="19" />
-                        </Grid>
-                        <Border Grid.Row="10" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="11" Margin="3,5">
-                            <TextBlock Text="Estado general:" Foreground="{StaticResource CrtGreen}" FontSize="18" FontWeight="Bold" />
-                            <TextBlock Text="{Binding SystemStatusText}" Foreground="{StaticResource CrtBright}" FontSize="20" Margin="0,4,0,0" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Border Grid.Row="12" Background="{StaticResource CrtGreen}" />
-                        <Grid Grid.Row="13">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding AlertCountText}" Foreground="{StaticResource CrtGreen}" FontSize="15" />
-                            <TextBlock Grid.Column="1" Text="{Binding ErrorCountText}" Foreground="{StaticResource CrtGreen}" FontSize="15" />
-                            <TextBlock Grid.Column="2" Text="{Binding CriticalCountText}" Foreground="{StaticResource CrtGreen}" FontSize="15" />
-                        </Grid>
-                    </Grid>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource PanelFrame}" Margin="0,4,0,0" Padding="2.67,2" HorizontalAlignment="Stretch">
+                    <Image Source="pack://application:,,,/Assets/Extracted/Reference/14-monix-pixel-mark.png"
+                           Width="93.33" Height="74" Stretch="None" Margin="0,0,0,5"
+                           RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           HorizontalAlignment="Center" VerticalAlignment="Bottom" />
                 </Border>
 
-                <!-- 02 / HARDWARE -->
-                <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
+                <!-- CENTER WORKSPACE -->
+                <Grid Grid.Row="0" Grid.Column="1" Margin="0">
+                    <!-- 01 OVERVIEW -->
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="{x:Type Grid}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedPage}" Value="Overview">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="*" />
+                            <RowDefinition Height="148" />
+                            <RowDefinition Height="150" />
+                            <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="02. HARDWARE" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="2" Margin="2,5">
-                            <Grid Margin="0,5,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="17" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding ProcessorName}" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
-                                    <TextBlock Text="{Binding ProcessorThreadsText}" />
-                                    <TextBlock Text="{Binding CpuClockText}" />
-                                </StackPanel>
+                                                <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Margin="0,4,0,0" Padding="4,3">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="22" />
+                                    <RowDefinition Height="0.67" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="SYSTEM OVERVIEW" Foreground="{StaticResource CrtBright}"
+                                           FontSize="12.5" HorizontalAlignment="Center" />
+                                <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                <Grid Grid.Row="2" Margin="4,3.33,4,2.67">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.88*" />
+                                        <ColumnDefinition Width="1*" />
+                                        <ColumnDefinition Width="0.91*" />
+                                        <ColumnDefinition Width="0.91*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Style="{StaticResource PanelFrame}" Margin="2" Padding="4,3">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="14" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="28" />
+                                                <RowDefinition Height="14" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="CPU" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Row="1" Text="{Binding CpuPercentText}" FontSize="25" HorizontalAlignment="Center"
+                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" />
+                                            <controls:TerminalBarGraph Grid.Row="2" Values="{Binding CpuHistory}"
+                                                                       BarBrush="{StaticResource CrtGreen}" Height="28" />
+                                            <Grid Grid.Row="3">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding CpuClockText}" FontSize="8.34" />
+                                                <TextBlock Grid.Column="1" Text="{Binding CpuTemperatureText}" FontSize="8.34"
+                                                           Foreground="{StaticResource CrtBright}" HorizontalAlignment="Right" />
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                    <Border Grid.Column="1" Style="{StaticResource PanelFrame}" Margin="2" Padding="4,3">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="14" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="28" />
+                                                <RowDefinition Height="14" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="MEMORY" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Row="1" Text="{Binding MemoryUsedText}" FontSize="19.5" HorizontalAlignment="Center"
+                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <ProgressBar Grid.Row="2" Value="{Binding RamPercent, Mode=OneWay}"
+                                                         Maximum="100" Style="{StaticResource CrtProgress}"
+                                                         Height="11" VerticalAlignment="Center" />
+                                            <Grid Grid.Row="3">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding MemoryCapacityText}" FontSize="8.34" />
+                                                <TextBlock Grid.Column="1" Text="{Binding RamPercentText}" FontSize="8.34"
+                                                           Foreground="{StaticResource CrtBright}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                    <Border Grid.Column="2" Style="{StaticResource PanelFrame}" Margin="2" Padding="4,3">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="14" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="28" />
+                                                <RowDefinition Height="14" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="GPU" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Row="1" Text="{Binding GpuPercentText}" FontSize="25" HorizontalAlignment="Center"
+                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" />
+                                            <controls:TerminalBarGraph Grid.Row="2" Values="{Binding GpuHistory}"
+                                                                       BarBrush="{StaticResource CrtGreen}" Height="28" />
+                                            <TextBlock Grid.Row="3" Text="{Binding GpuTemperatureText}"
+                                                       FontSize="8.34" Foreground="{StaticResource CrtBright}" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Grid.Column="3" Style="{StaticResource PanelFrame}" Margin="2" Padding="4,3">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="14" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="28" />
+                                                <RowDefinition Height="14" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="NETWORK" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Row="1" Text="{Binding NetworkDownloadText}" FontSize="18.5" HorizontalAlignment="Center"
+                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" />
+                                            <controls:LiveGraph Grid.Row="2" Values="{Binding NetworkDownHistory}"
+                                                                LineBrush="{StaticResource CrtGreen}" Height="28"
+                                                                AutoScale="True" />
+                                            <TextBlock Grid.Row="3" Text="{Binding NetworkUploadText}"
+                                                       FontSize="8.34" Foreground="{StaticResource CrtBright}" />
+                                        </Grid>
+                                    </Border>
+                                </Grid>
                             </Grid>
-                            <Border Height="1" Background="{StaticResource CrtGreen}" />
-                            <Grid Margin="0,7,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="GPU:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="17" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding GraphicsAdapterName}" FontSize="17" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
-                                    <TextBlock Text="{Binding GpuMemoryText}" />
-                                    <TextBlock Text="{Binding GpuSensorSummary}" />
-                                </StackPanel>
+                        </Border>
+<Border Grid.Row="1" Style="{StaticResource PanelFrame}" Margin="0,1.33,0,-1.33" Padding="6.67,5.33">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="18" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="PERFORMANCE GRAPH  (60s)" Foreground="{StaticResource CrtBright}" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="CPU / GPU / RAM / VRAM" Foreground="{StaticResource CrtDim}" FontSize="7.5" />
+                                </Grid>
+                                <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                <Grid Grid.Row="2" Margin="0,2.67,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="12.67" />
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="25.33" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="94.67" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0" Margin="0,0,2,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" /><RowDefinition Height="*" />
+                                                <RowDefinition Height="*" /><RowDefinition Height="*" />
+                                                <RowDefinition Height="*" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="100%" FontSize="7.2" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Row="1" Text="75%" FontSize="7.2" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Row="2" Text="50%" FontSize="7.2" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Row="3" Text="25%" FontSize="7.2" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Row="4" Text="0%" FontSize="7.2" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <controls:TerminalScopeGraph Grid.Column="1"
+                                            CpuValues="{Binding CpuHistory}"
+                                            GpuValues="{Binding GpuHistory}"
+                                            RamValues="{Binding RamPercentHistory}"
+                                            VramValues="{Binding VramPercentHistory}"
+                                            CpuBrush="{StaticResource CrtBright}"
+                                            GpuBrush="{StaticResource CrtGreen}"
+                                            RamBrush="{StaticResource CrtText}"
+                                            VramBrush="{StaticResource CrtDim}" />
+                                        <Grid Grid.Column="2" Margin="5.33,0,0,0">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" /><RowDefinition Height="*" />
+                                                <RowDefinition Height="*" /><RowDefinition Height="*" />
+                                            </Grid.RowDefinitions>
+                                            <Grid Grid.Row="0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="----" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="CPU" Foreground="{StaticResource CrtText}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding CpuPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                            </Grid>
+                                            <Grid Grid.Row="1">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="- - -" Foreground="{StaticResource CrtGreen}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="GPU" Foreground="{StaticResource CrtText}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding GpuPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                            </Grid>
+                                            <Grid Grid.Row="2">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="...." Foreground="{StaticResource CrtText}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="RAM" Foreground="{StaticResource CrtText}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                            </Grid>
+                                            <Grid Grid.Row="3">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="-.-." Foreground="{StaticResource CrtDim}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="VRAM" Foreground="{StaticResource CrtText}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding GpuMemoryPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                            </Grid>
+                                        </Grid>
+                                    </Grid>
+                                    <Grid Grid.Row="1">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="25.33" /><ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="94.67" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="-60s" FontSize="7.2" />
+                                            <TextBlock Grid.Column="1" Text="-45s" FontSize="7.2" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="-30s" FontSize="7.2" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="-15s" FontSize="7.2" HorizontalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="NOW" FontSize="7.2" HorizontalAlignment="Right" />
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
                             </Grid>
-                            <Border Height="1" Background="{StaticResource CrtGreen}" />
-                            <Grid Margin="0,7,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="RAM:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="17" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding MemoryCapacityText}" FontSize="17" />
-                                    <TextBlock Text="{Binding MemoryUsageText}" />
-                                </StackPanel>
-                            </Grid>
-                            <Border Height="1" Background="{StaticResource CrtGreen}" />
-                            <Grid Margin="0,7,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Discos:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="17" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding DiskCText}" />
-                                    <TextBlock Text="{Binding DiskIoHardwareText}" />
-                                </StackPanel>
-                            </Grid>
-                            <Border Height="1" Background="{StaticResource CrtGreen}" />
-                            <Grid Margin="0,7,0,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Sensores:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="14" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding ThermalSummaryPrimary}" />
-                                    <TextBlock Text="{Binding ThermalSummarySecondary}" />
-                                </StackPanel>
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                        </Border>
 
-                <!-- 03 / PROCESSES -->
-                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="30" />
-                            <RowDefinition Height="*" /><RowDefinition Height="1" /><RowDefinition Height="98" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="03. PROCESSES" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <Grid Grid.Row="2" Margin="2,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="84" /><ColumnDefinition Width="62" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="PID" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="Proceso" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="2" Text="CPU%" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="3" Text="RAM" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="4" Text="Estado" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
+                                                <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0,2.67,0,2.67" Padding="5.33,4">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="0.92*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{StaticResource CrtPanel}" BorderBrush="{StaticResource CrtGreen}" BorderThickness="0,0,0.67,0" Padding="2.67,0,5.33,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="16.67" />
+                                            <RowDefinition Height="0.67" />
+                                            <RowDefinition Height="16" />
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="15.33" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="TOP PROCESSES" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                        <Grid Grid.Row="2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="43.33" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="45.33" />
+                                                <ColumnDefinition Width="52" />
+                                                <ColumnDefinition Width="35" />
+                                                <ColumnDefinition Width="48" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="PID" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="1" Text="PROCESS" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="2" Text="CPU %" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="3" Text="RAM" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="4" Text="GPU%" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="5" Text="STATUS" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                        </Grid>
+                                        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl ItemsSource="{Binding OverviewProcesses}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Height="16.67" Padding="0" Background="{Binding RowBackground}" BorderThickness="0"
+                                                                Click="ProcessRow_Click" HorizontalContentAlignment="Stretch" Cursor="Hand"
+                                                                AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Pid}">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                                    <ContentPresenter />
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="43.33" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="45.33" />
+                                                <ColumnDefinition Width="52" />
+                                                <ColumnDefinition Width="35" />
+                                                <ColumnDefinition Width="48" />
+                                            </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Pid}" FontSize="8.34" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Grid.Column="2" Text="{Binding Cpu}" FontSize="8.34" />
+                                                                <TextBlock Grid.Column="3" Text="{Binding Memory}" FontSize="8.34" />
+                                                                <TextBlock Grid.Column="4" Text="N/D" FontSize="8.34" Foreground="{StaticResource CrtDim}" />
+                                                                <TextBlock Grid.Column="5" Text="{Binding State}" FontSize="8.34" Foreground="{StaticResource CrtGreen}" />
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <Grid Grid.Row="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding OverviewProcessSummaryText}" Foreground="{StaticResource CrtDim}" FontSize="7.2" TextTrimming="CharacterEllipsis" />
+                                            <Button Grid.Column="1" Content="VIEW ALL (ENTER)" Click="OverviewViewAllProcesses_Click" Style="{StaticResource TinyButton}" Padding="2,0" FontSize="7.2" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                                <Grid Grid.Column="1" Margin="5.33,0,0,0">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="0.67" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Padding="6,4">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="18" />
+                                                <RowDefinition Height="0.67" />
+                                                <RowDefinition Height="24" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="14" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="GPU TELEMETRY" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                            <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                            <Grid Grid.Row="2">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding GpuTemperatureText}" Foreground="{StaticResource CrtBright}" FontSize="16" />
+                                                <TextBlock Grid.Column="1" Text="{Binding GpuPercentText, StringFormat=LOAD {0}}" Foreground="{StaticResource CrtGreen}" FontSize="8.34" Margin="8,0,0,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding GpuClockText}" Foreground="{StaticResource CrtGreen}" FontSize="8.34" Margin="8,0,0,0" />
+                                            </Grid>
+                                            <controls:LiveGraph Grid.Row="3" Values="{Binding GpuHistory}" LineBrush="{StaticResource CrtGreen}" Margin="0,2" Minimum="0" Maximum="100" />
+                                            <TextBlock Grid.Row="4" Text="GPU LOAD HISTORY / LIVE TELEMETRY" Foreground="{StaticResource CrtDim}" FontSize="7.5" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Grid.Row="1" Background="{StaticResource CrtGrid}" />
+                                    <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Padding="6,4">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="18" />
+                                                <RowDefinition Height="0.67" />
+                                                <RowDefinition Height="22" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="15" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="MEMORY USAGE" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                            <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                            <Grid Grid.Row="2">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding MemoryUsedText}" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                                <TextBlock Grid.Column="1" Text="{Binding MemoryCapacityText, StringFormat=/ {0}}" Foreground="{StaticResource CrtText}" FontSize="9" Margin="5,0,0,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource CrtGreen}" FontSize="9" Margin="5,0,0,0" />
+                                            </Grid>
+                                            <ProgressBar Grid.Row="3" Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" Height="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Row="4" Text="{Binding MemoryCapacityText, StringFormat=INSTALLED {0}}" Foreground="{StaticResource CrtDim}" FontSize="8.34" />
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- 02 HARDWARE -->
+                    <Grid>
+                        <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Hardware"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="88" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource PanelFrame}" Padding="6.67">
+                                <StackPanel><TextBlock Text="PROCESSOR" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding ProcessorName}" FontSize="9" TextWrapping="Wrap" /><TextBlock Text="{Binding CpuClockText}" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding CpuTemperatureText}" /></StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="6.67">
+                                <StackPanel><TextBlock Text="GRAPHICS" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding GraphicsAdapterName}" FontSize="9" TextWrapping="Wrap" /><TextBlock Text="{Binding GpuMemoryText}" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding GpuTemperatureText}" /></StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource PanelFrame}" Padding="6.67">
+                                <StackPanel><TextBlock Text="MEMORY" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding MemoryCapacityText}" FontSize="10.8" /><TextBlock Text="{Binding MemoryUsageText}" Foreground="{StaticResource CrtBright}" TextWrapping="Wrap" /></StackPanel>
+                            </Border>
+                            <Border Grid.Column="3" Style="{StaticResource PanelFrame}" Padding="6.67">
+                                <StackPanel><TextBlock Text="STORAGE" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding DiskCText}" FontSize="7.8" TextWrapping="Wrap" /><TextBlock Text="{Binding DiskIoText}" Foreground="{StaticResource CrtBright}" TextWrapping="Wrap" /></StackPanel>
+                            </Border>
                         </Grid>
-                        <ScrollViewer Grid.Row="3" Height="174" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
-                            <ItemsControl ItemsSource="{Binding Processes}">
+                        <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Padding="6.67">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="20" /><RowDefinition Height="0.67" /><RowDefinition Height="16" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="HARDWARE INVENTORY / LIVE SENSOR MAP" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="3" Text="{Binding HardwareSensorRowsText}" Foreground="{StaticResource CrtDim}" />
+                                </Grid>
+                                <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="HARDWARE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="TYPE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="VALUE" Foreground="{StaticResource CrtGreen}" />
+                                </Grid>
+                                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding HardwareSensors}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Height="16.67"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Hardware}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Hardware}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Type}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{StaticResource CrtBright}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- 03 PROCESSES -->
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="{x:Type Grid}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedPage}" Value="Processes">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="126.67" />
+                        </Grid.RowDefinitions>
+
+                        <Border Style="{StaticResource PanelFrame}" Margin="0" Padding="6.67">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="18" />
+                                    <RowDefinition Height="0.67" />
+                                    <RowDefinition Height="24" />
+                                    <RowDefinition Height="16.67" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="PROCESS EXPLORER / LIVE INVENTORY" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ProcessSummaryText}" Foreground="{StaticResource CrtGreen}" FontSize="7.5" />
+                                </Grid>
+                                <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                                <Grid Grid.Row="2" Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="153.33" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="86.67" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="SEARCH" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" Margin="0,0,5.33,0" />
+                                    <TextBox x:Name="ProcessSearchBox" Grid.Column="1"
+                                             Text="{Binding ProcessSearch, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#020602" Foreground="{StaticResource CrtBright}"
+                                             BorderBrush="{StaticResource CrtGreen}" BorderThickness="0.67"
+                                             Padding="3.33,1.33" FontFamily="{DynamicResource MonixFont}" FontSize="8"
+                                             VerticalContentAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="SORT BY" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" Margin="8,0,5.33,0" />
+                                    <ComboBox x:Name="ProcessSortCombo" Grid.Column="3" SelectedIndex="0"
+                                              SelectionChanged="ProcessSortCombo_SelectionChanged"
+                                              Background="#020602" Foreground="{StaticResource CrtBright}"
+                                              BorderBrush="{StaticResource CrtGreen}" FontFamily="{DynamicResource MonixFont}"
+                                              FontSize="8" Padding="2.67,1.33">
+                                        <ComboBoxItem Content="CPU" Tag="CPU" />
+                                        <ComboBoxItem Content="MEMORY" Tag="Memory" />
+                                        <ComboBoxItem Content="NAME" Tag="Name" />
+                                        <ComboBoxItem Content="PID" Tag="PID" />
+                                    </ComboBox>
+                                    <TextBlock Grid.Column="4" Text="LIVE PROCESS SNAPSHOT · MAX 512"
+                                               Foreground="{StaticResource CrtDim}" FontSize="7.5"
+                                               VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                    <Button Grid.Column="5" Content="REFRESH" Click="ProcessRefresh_Click"
+                                            Style="{StaticResource TinyButton}" Margin="6.67,0,0,0" />
+                                </Grid>
+                                <Grid Grid.Row="3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="46.67" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="50" />
+                                        <ColumnDefinition Width="73.33" />
+                                        <ColumnDefinition Width="43.33" />
+                                        <ColumnDefinition Width="46.67" />
+                                        <ColumnDefinition Width="50" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="PID" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="1" Text="IMAGE NAME" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="2" Text="CPU %" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="3" Text="WORKING SET" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="4" Text="THREADS" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="5" Text="HANDLES" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Grid.Column="6" Text="STATE" Foreground="{StaticResource CrtGreen}" />
+                                </Grid>
+                                <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding Processes}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Height="18" Background="{Binding RowBackground}" BorderThickness="0"
+                                                        Click="ProcessRow_Click" HorizontalContentAlignment="Stretch"
+                                                        AutomationProperties.Name="{Binding Name}"
+                                                        AutomationProperties.HelpText="{Binding Pid}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="{x:Type Button}">
+                                                            <ContentPresenter />
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="46.67" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="50" />
+                                                            <ColumnDefinition Width="73.33" />
+                                                            <ColumnDefinition Width="43.33" />
+                                                            <ColumnDefinition Width="46.67" />
+                                                            <ColumnDefinition Width="50" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Pid}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding Cpu}" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding Memory}" />
+                                                        <TextBlock Grid.Column="4" Text="{Binding Threads}" />
+                                                        <TextBlock Grid.Column="5" Text="{Binding Handles}" />
+                                                        <TextBlock Grid.Column="6" Text="{Binding State}" Foreground="{StaticResource CrtGreen}" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Margin="0" Padding="6,5.33">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="1.1*" />
+                                    <ColumnDefinition Width="2.0*" />
+                                    <ColumnDefinition Width="96.67" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="SELECTED PROCESS" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                                    <TextBlock Text="{Binding SelectedProcessName}" Foreground="{StaticResource CrtYellow}" FontSize="10.8" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedProcessName}" />
+                                    <TextBlock Text="{Binding SelectedProcessPidText}" />
+                                    <TextBlock Text="{Binding SelectedProcessDescription}" TextWrapping="Wrap" FontSize="7.5" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="5.33,0">
+                                    <TextBlock Text="{Binding SelectedProcessCpuText}" />
+                                    <TextBlock Text="{Binding SelectedProcessMemoryText}" />
+                                    <TextBlock Text="{Binding SelectedProcessPriorityText}" />
+                                    <TextBlock Text="{Binding SelectedProcessThreadsText}" />
+                                    <TextBlock Text="{Binding SelectedProcessHandlesText}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding SelectedProcessPathText}"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding SelectedProcessPathText}" FontSize="7.5"
+                                           VerticalAlignment="Center" Margin="5.33,0" />
+                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                    <Button Content="OPEN LOCATION" Click="ProcessOpenLocation_Click"
+                                            Style="{StaticResource TinyButton}" Height="18" Margin="0,0.67" />
+                                    <Button Content="END TASK" Click="ProcessEndTask_Click"
+                                            Style="{StaticResource TinyButton}" Height="18" Margin="0,0.67"
+                                            BorderBrush="{StaticResource CrtYellow}" />
+                                    <Button Content="FORCE EXIT" Click="ProcessForceExit_Click"
+                                            Style="{StaticResource TinyButton}" Height="18" Margin="0,0.67"
+                                            Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtRed}" />
+                                    <Button Content="COPY PID" Click="ProcessCopyPid_Click"
+                                            Style="{StaticResource TinyButton}" Height="18" Margin="0,0.67" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- 04 PERFORMANCE -->
+                    <Grid>
+                        <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Performance"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="25.33" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="PERFORMANCE / LIVE TELEMETRY" Foreground="{StaticResource CrtGreen}"
+                                   FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
+                        <UniformGrid Grid.Row="1" Rows="3" Columns="2">
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding CpuCurrentText}" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding CpuHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding MemoryCurrentText}" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding RamPercentHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding GpuSensorSummary}" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding GpuHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="DISK I/O  /  MB PER SECOND" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding DiskIoHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="NETWORK DOWNLOAD  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="NETWORK UPLOAD  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
+                        </UniformGrid>
+                    </Grid>
+
+                    <!-- 05 LOG -->
+                    <Grid>
+                        <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Log"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="28" /><RowDefinition Height="*" /><RowDefinition Height="74.67" /></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="LOG CONSOLE / SESSION HISTORY" Foreground="{StaticResource CrtGreen}"
+                                   FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="SEARCH" Click="LogSearchButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <TextBox x:Name="LogSearchBox" Width="140" Visibility="Collapsed" TextChanged="LogSearchBox_TextChanged"
+                                     Background="#020602" Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtGreen}"
+                                     FontFamily="{DynamicResource MonixFont}" Margin="0,0,3.33,0" />
+                            <Button Content="{Binding LogFilterText}" Click="LogFilterButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <Button Content="{Binding PauseButtonText}" Click="LogPauseButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <Button Content="CLEAR" Click="LogClearButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <Button Content="EXPORT VIEW" Click="LogExportButton_Click" Style="{StaticResource TinyButton}" />
+                            <TextBlock Text="{Binding LogResultsText}" Foreground="{StaticResource CrtDim}"
+                                       FontSize="7.5" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0" Padding="5.33">
+                            <Grid><Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="113.33" /><ColumnDefinition Width="60" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="TIME" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="SOURCE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="ID" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="4" Text="MESSAGE" Foreground="{StaticResource CrtGreen}" />
+                                </Grid>
+                                <Border Grid.Row="1" Background="{StaticResource CrtDim}" />
+                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Logs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Height="18" Background="{Binding RowBackground}" BorderThickness="0" Click="LogRow_Click" HorizontalContentAlignment="Stretch">
+                                                    <Button.Template><ControlTemplate TargetType="{x:Type Button}"><ContentPresenter /></ControlTemplate></Button.Template>
+                                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="113.33" /><ColumnDefinition Width="60" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Time}" /><TextBlock Grid.Column="1" Text="{Binding Source}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" /><TextBlock Grid.Column="3" Text="{Binding Id}" /><TextBlock Grid.Column="4" Text="{Binding Message}" TextTrimming="CharacterEllipsis" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Margin="0" Padding="6">
+                            <StackPanel><TextBlock Text="LOG ENTRY DETAIL" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding LogDetailsTimeText}" /><TextBlock Text="{Binding LogDetailsSourceText}" /><TextBlock Text="{Binding LogDetailsLevelText}" /><TextBlock Text="{Binding LogDetailsIdText}" /><TextBlock Text="{Binding LogDetailsMessageText}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" /></StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- 06 WINDOWS EVENTS -->
+                    <Grid>
+                        <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="WindowsEvents"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="28" /><RowDefinition Height="*" /><RowDefinition Height="86.67" /></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="WINDOWS EVENT LOG / SYSTEM + APPLICATION" Foreground="{StaticResource CrtGreen}"
+                                   FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="REFRESH" Click="EventsRefreshButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <Button Content="FILTER ERRORS" Click="EventsFilterButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <Button Content="EXPORT" Click="EventsExportButton_Click" Style="{StaticResource TinyButton}" />
+                        </StackPanel>
+                        <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0" Padding="5.33">
+                            <Grid><Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="83.33" /><ColumnDefinition Width="56.67" /><ColumnDefinition Width="73.33" /><ColumnDefinition Width="103.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="CHANNEL" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="ID" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="TIMESTAMP" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="4" Text="PROVIDER" Foreground="{StaticResource CrtGreen}" />
+                                </Grid>
+                                <Border Grid.Row="1" Background="{StaticResource CrtDim}" />
+                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Events}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Height="19.33" Background="{Binding RowBackground}" BorderThickness="0" Click="EventRow_Click" HorizontalContentAlignment="Stretch">
+                                                    <Button.Template><ControlTemplate TargetType="{x:Type Button}"><ContentPresenter /></ControlTemplate></Button.Template>
+                                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="83.33" /><ColumnDefinition Width="56.67" /><ColumnDefinition Width="73.33" /><ColumnDefinition Width="103.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Channel}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="1" Text="{Binding Id}" /><TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" /><TextBlock Grid.Column="3" Text="{Binding Timestamp}" /><TextBlock Grid.Column="4" Text="{Binding Provider}" TextTrimming="CharacterEllipsis" />
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Margin="0" Padding="6">
+                            <StackPanel><TextBlock Text="SELECTED EVENT" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding EventDetailsChannel}" /><TextBlock Text="{Binding EventDetailsIdLevel}" /><TextBlock Text="{Binding EventDetailsMessage}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" /></StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- 07 NETWORK -->
+                    <Grid>
+                        <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Network"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="80" /><RowDefinition Height="*" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="NETWORK / LINK TELEMETRY" Foreground="{StaticResource CrtGreen}"
+                                   FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
+                        <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Padding="8">
+                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel><TextBlock Text="ACTIVE ADAPTER" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding NetworkAdapter}" FontSize="10.2" TextWrapping="Wrap" /><TextBlock Text="{Binding NetworkIpv4Display}" /><TextBlock Text="{Binding NetworkDnsDisplay}" /></StackPanel>
+                                <StackPanel Grid.Column="1"><TextBlock Text="DOWNLOAD" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding NetworkDownloadText}" FontSize="14.4" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding NetworkDownloadMaxText}" /></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock Text="UPLOAD" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding NetworkUploadText}" FontSize="14.4" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding NetworkUploadMaxText}" /></StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /><RowDefinition Height="18" /></Grid.RowDefinitions>
+                                <TextBlock Text="DOWNLOAD TRAFFIC  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
+                                <controls:LiveGraph Grid.Row="1" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" Margin="0,2" />
+                                <TextBlock Grid.Row="2" Text="{Binding NetworkLatencyText}" Foreground="{StaticResource CrtGreen}" FontSize="10" />
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Padding="8">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /><RowDefinition Height="18" /></Grid.RowDefinitions>
+                                <TextBlock Text="UPLOAD TRAFFIC  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
+                                <controls:LiveGraph Grid.Row="1" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" Margin="0,2" />
+                                <TextBlock Grid.Row="2" Text="{Binding NetworkTotalsText}" Foreground="{StaticResource CrtGreen}" FontSize="10" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- 08 SETTINGS -->
+                    <Grid>
+                        <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Settings"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="26.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="GENERAL" Tag="General" Click="SettingsTab_Click" Style="{StaticResource SettingsTabGeneralButton}" Margin="0,0,4,0" />
+                            <Button Content="MONITORING" Tag="Monitoreo" Click="SettingsTab_Click" Style="{StaticResource SettingsTabMonitorButton}" Margin="0,0,4,0" />
+                            <Button Content="ALERTS" Tag="Alertas" Click="SettingsTab_Click" Style="{StaticResource SettingsTabAlertsButton}" Margin="0,0,4,0" />
+                            <Button Content="DISPLAY" Tag="Visualización" Click="SettingsTab_Click" Style="{StaticResource SettingsTabDisplayButton}" Margin="0,0,4,0" />
+                            <Button Content="SENSORS" Tag="Sensores" Click="SettingsTab_Click" Style="{StaticResource SettingsTabSensorsButton}" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="1">
+                            <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="General"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource PanelFrame}" Padding="9.33">
+                                <StackPanel><TextBlock Text="STARTUP &amp; SESSION" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,8,0,0" /><CheckBox Content="Minimize on startup" IsChecked="{Binding MinimizeOnStart}" /><CheckBox Content="Keep running in background" IsChecked="{Binding KeepInBackground}" /></StackPanel>
+                            </Border>
+                            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
+                                <StackPanel><TextBlock Text="ACTIVE SOURCES" Foreground="{StaticResource CrtGreen}" FontSize="12" /><TextBlock Text="{Binding IsProcessSourceActive, StringFormat=PROCESSES: {0}}" Margin="0,6.67,0,0" /><TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" /><TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" /><TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" /></StackPanel>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource PanelFrame}" Padding="9.33">
+                                <StackPanel>
+                                    <TextBlock Text="SYSTEM PROFILE" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                                    <TextBlock Text="{Binding ProcessorName}" Margin="0,6.67,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
+                                    <TextBlock Text="{Binding GraphicsAdapterName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
+                                    <TextBlock Text="{Binding MemoryCapacityText, StringFormat=MEMORY: {0}}" />
+                                    <TextBlock Text="{Binding NetworkIpv4Display}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
+                                <StackPanel>
+                                    <TextBlock Text="TELEMETRY STATUS" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                                    <TextBlock Text="{Binding HardwareSensorRowsText}" Margin="0,6.67,0,0" />
+                                    <TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Margin="5.33">
+                            <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Monitoreo"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                            <TextBlock Text="MONITORING CONFIGURATION" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                            <TextBlock Text="Processes: one-second sampling · Top 10 by CPU and memory" Margin="0,9.33,0,0" />
+                            <TextBlock Text="Hardware: LibreHardwareMonitor · one-second polling" />
+                            <TextBlock Text="Windows Events: System and Application · latest 50 entries" />
+                            <TextBlock Text="Network: active interface selected by default IPv4 gateway" />
+                            <TextBlock Text="Latency: ICMP to local gateway · two-second interval" />
+                            <TextBlock Text="History: 80 samples per graph" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Margin="5.33">
+                            <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Alertas"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                            <TextBlock Text="ALERT THRESHOLDS" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                            <Grid Margin="0,8,0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="CPU (%)" /><TextBox Grid.Column="1" Text="{Binding CpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Global processor load" Margin="8,0,0,0" /></Grid>
+                            <Grid Margin="0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="GPU (%)" /><TextBox Grid.Column="1" Text="{Binding GpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Graphics adapter load" Margin="8,0,0,0" /></Grid>
+                            <Grid Margin="0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="RAM (%)" /><TextBox Grid.Column="1" Text="{Binding RamWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Physical memory used" Margin="8,0,0,0" /></Grid>
+                            <Grid Margin="0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Temperature" /><TextBox Grid.Column="1" Text="{Binding TemperatureWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Highest available thermal sensor" Margin="8,0,0,0" /></Grid>
+                            <TextBlock Text="Values are saved when focus leaves the field." Foreground="{StaticResource CrtDim}" Margin="0,8,0,0" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="1" Margin="5.33">
+                            <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Visualización"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                            <Grid.RowDefinitions><RowDefinition Height="66.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <Border Grid.Row="0" Background="#020602" BorderBrush="{StaticResource CrtDim}" BorderThickness="0.67" Padding="9.33">
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="53.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Aa" FontSize="25.2" Foreground="{StaticResource CrtRed}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+                                        <TextBlock Text="ACTIVE TYPEFACE" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                                        <TextBlock x:Name="FontDisplayLabel" Text="Sperry PC 8x16" FontSize="12" Foreground="{StaticResource CrtBright}" />
+                                        <TextBlock x:Name="FontPreviewSample" Text="Monix 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ" FontSize="7.8" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <Grid Grid.Row="1" Margin="0,9.33,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource PanelFrame}" Padding="9.33">
+                                    <StackPanel><TextBlock Text="FONT CONTROLS" Foreground="{StaticResource CrtGreen}" FontSize="9.6" /><TextBlock x:Name="FontStatusLabel" Text="FONT 07 / 08 · F9 TO CYCLE" Foreground="{StaticResource CrtDim}" Margin="0,5.33,0,8" /><StackPanel Orientation="Horizontal"><Button Content="PREVIOUS" Click="FontPrevious_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="NEXT" Click="FontNext_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="RESET" Click="FontReset_Click" Style="{StaticResource TinyButton}" /></StackPanel><Button Content="OPEN FONT MANAGER" Click="FontManager_Click" Style="{StaticResource TinyButton}" Height="25.33" Margin="0,12,0,0" Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtRed}" /></StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
+                                    <StackPanel><TextBlock Text="RENDERING PROFILE" Foreground="{StaticResource CrtGreen}" FontSize="9.6" /><TextBlock Text="Aliased / pixel-oriented glyph rendering" Margin="0,8,0,0" /><TextBlock Text="8 embedded terminal typefaces" /><TextBlock Text="No global Windows font installation" /><TextBlock Text="F9 cycles to the next installed face" /><TextBlock Text="All changes remain local to Monix" /></StackPanel>
+                                </Border>
+                            </Grid>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="2.67">
+                            <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Sensores"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                            <Grid.RowDefinitions><RowDefinition Height="20" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="HARDWARE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="TYPE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="VALUE" Foreground="{StaticResource CrtGreen}" />
+                            </Grid>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding HardwareSensors}"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="16.67"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Hardware}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding Type}" /><TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{StaticResource CrtBright}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- RIGHT LIVE RAIL -->
+                <Grid Grid.Row="0" Grid.Column="2" Margin="2,0,0,0">
+                    <Grid.RowDefinitions><RowDefinition Height="1.35*" /><RowDefinition Height="0.72*" /><RowDefinition Height="0.65*" /></Grid.RowDefinitions>
+                    <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="18.67" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /><RowDefinition Height="15.33" /></Grid.RowDefinitions>
+                            <TextBlock Text="EVENT STREAM [LIVE]" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                                <ItemsControl ItemsSource="{Binding RecentEvents}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Height="16" Padding="0" Background="{Binding RowBackground}" BorderThickness="0"
+                                                    Click="EventRow_Click" HorizontalContentAlignment="Stretch">
+                                                <Button.Template><ControlTemplate TargetType="{x:Type Button}"><ContentPresenter /></ControlTemplate></Button.Template>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="51" /><ColumnDefinition Width="47" />
+                                                        <ColumnDefinition Width="74" /><ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding TimeText}" FontSize="8.34" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{Binding LevelBrush}" FontSize="8.34" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding CategoryTag}" Foreground="{StaticResource CrtGreen}"
+                                                               FontSize="8.34" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="8.34"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <Button Grid.Row="3" Content="VIEW ALL  (ENTER)" Click="EventStreamViewAll_Click" Style="{StaticResource TinyButton}" HorizontalAlignment="Right" Padding="2,0" FontSize="7.2" />
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="*" /><RowDefinition Height="16.67" /></Grid.RowDefinitions>
+                            <TextBlock Text="SYSTEM STATUS" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <Grid Grid.Row="1" Margin="0,2">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="{Binding CpuStatusLine}" FontSize="8.34" />
+                                <TextBlock Grid.Row="1" Text="{Binding MemoryStatusLine}" FontSize="8.34" />
+                                <TextBlock Grid.Row="2" Text="{Binding GpuStatusLine}" FontSize="8.34" />
+                                <TextBlock Grid.Row="3" Text="{Binding StorageStatusLine}" FontSize="8.34" />
+                                <TextBlock Grid.Row="4" Text="{Binding NetworkStatusLine}" FontSize="8.34" />
+                                <TextBlock Grid.Row="5" Text="{Binding ThermalStatusLine}" FontSize="8.34" />
+                            </Grid>
+                            <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="{Binding AlertCountText}" Foreground="{StaticResource CrtGreen}" FontSize="8" /><TextBlock Grid.Column="1" Text="{Binding CriticalCountText}" Foreground="{StaticResource CrtGreen}" FontSize="8" /></Grid>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="*" /><RowDefinition Height="14.67" /></Grid.RowDefinitions>
+                            <TextBlock Text="DISK USAGE" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DiskCText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DiskCText}" />
+                                <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" Height="11" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <TextBlock Grid.Row="2" Text="{Binding DiskIoText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                        </Grid>
+                    </Border>
+                </Grid>
+                <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource PanelFrame}" Margin="0,0,2.67,0" Padding="6,3.33">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="15.33" />
+                            <RowDefinition Height="0.67" />
+                            <RowDefinition Height="13.33" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="LOGS  [ALL]" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <TextBlock Grid.Column="1" Text="MONIX / SYSTEM LOG" Foreground="{StaticResource CrtDim}" FontSize="8.34"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding LogResultsText}" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                        </Grid>
+                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="50" />
+                                <ColumnDefinition Width="86.67" />
+                                <ColumnDefinition Width="48" />
+                                <ColumnDefinition Width="36.67" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="TIME" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                            <TextBlock Grid.Column="1" Text="SOURCE" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                            <TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                            <TextBlock Grid.Column="3" Text="ID" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                            <TextBlock Grid.Column="4" Text="MESSAGE" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                        </Grid>
+                        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Logs}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Height="29" Margin="0,0,0,1" Padding="0" Background="Transparent" BorderThickness="0" Click="ProcessRow_Click" Cursor="Hand" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Pid}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
+                                        <Button Height="10.67" Padding="0" Background="{Binding RowBackground}" BorderThickness="0"
+                                                Click="LogRow_Click" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="{x:Type Button}">
-                                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                    <ContentPresenter />
                                                 </ControlTemplate>
                                             </Button.Template>
-                                            <Grid Height="29" Background="{Binding RowBackground}">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="60" /><ColumnDefinition Width="84" /><ColumnDefinition Width="62" /></Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Pid}" Margin="3,0" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="2,0" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Cpu}" Margin="2,0" />
-                                            <TextBlock Grid.Column="3" Text="{Binding Memory}" Margin="3,0" />
-                                            <TextBlock Grid.Column="4" Text="{Binding State}" Foreground="{StaticResource CrtGreen}" Margin="4,0" />
-                                        </Grid>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="50" />
+                                                    <ColumnDefinition Width="86.67" />
+                                                    <ColumnDefinition Width="48" />
+                                                    <ColumnDefinition Width="36.67" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Time}" FontSize="8.34" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Source}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="8.34" Foreground="{Binding LevelBrush}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Id}" FontSize="8.34" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Message}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
+                                            </Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
-                        <Border Grid.Row="4" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="5" Margin="2,4">
-                            <TextBlock Text="Detalles del proceso:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="17" />
-                            <TextBlock Text="{Binding SelectedProcessName}" Foreground="{StaticResource CrtYellow}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding SelectedProcessPidText}" />
-                                <TextBlock Grid.Column="1" Text="{Binding SelectedProcessPriorityText}" />
-                            </Grid>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding SelectedProcessMemoryText}" />
-                                <TextBlock Grid.Column="1" Text="{Binding SelectedProcessCpuText}" />
-                            </Grid>
-                            <TextBlock Text="{Binding SelectedProcessDescription}" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- 04 / PERFORMANCE -->
-                <Border Grid.Row="0" Grid.Column="3" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="04. PERFORMANCE" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="2" Margin="2,4">
-                            <Grid Margin="0,0,0,3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="CPU (%)" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding CpuCurrentText}" Foreground="{StaticResource CrtBright}" />
-                            </Grid>
-                            <controls:LiveGraph Height="62" Values="{Binding CpuHistory}" LineBrush="{StaticResource CrtGreen}" Maximum="100" />
-                            <Grid Margin="0,8,0,3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Memoria (GB)" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding MemoryCurrentText}" Foreground="{StaticResource CrtBright}" />
-                            </Grid>
-                            <controls:LiveGraph Height="62" Values="{Binding RamHistory}" LineBrush="{StaticResource CrtCyan}" AutoScale="True" />
-                            <Grid Margin="0,8,0,3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Disco (MB/s)" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding DiskIoText}" Foreground="{StaticResource CrtBright}" />
-                            </Grid>
-                            <controls:LiveGraph Height="42" Values="{Binding DiskIoHistory}" LineBrush="{StaticResource CrtYellow}" AutoScale="True" />
-                            <Grid Margin="0,7,0,3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Red (Mbps)" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding NetworkTrafficText}" Foreground="{StaticResource CrtBright}" />
-                            </Grid>
-                            <controls:LiveGraph Height="42" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtCyan}" AutoScale="True" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- 05 / LOG -->
-                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="35" /><RowDefinition Height="25" /><RowDefinition Height="*" /><RowDefinition Height="1" /><RowDefinition Height="104" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="05. LOG" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="[Buscar]" Style="{StaticResource TinyButton}" Click="LogSearchButton_Click" Margin="0,0,5,0" />
-                            <TextBox x:Name="LogSearchBox" Width="112" Height="25" Visibility="Collapsed"
-                                     Style="{StaticResource ThresholdBox}" Margin="0,0,5,0"
-                                     TextChanged="LogSearchBox_TextChanged" />
-                            <Button Content="[Filtrar]" Style="{StaticResource TinyButton}" Click="LogFilterButton_Click" Margin="0,0,5,0" />
-                            <Button Content="{Binding PauseButtonText}" Style="{StaticResource TinyButton}" Click="LogPauseButton_Click" Margin="0,0,5,0" />
-                            <Button Content="[Limpiar]" Style="{StaticResource TinyButton}" Click="LogClearButton_Click" Margin="0,0,5,0" />
-                            <Button Content="[Exportar]" Style="{StaticResource TinyButton}" Click="LogExportButton_Click" />
-                        </StackPanel>
-                        <Grid Grid.Row="3" Margin="1,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="68" /><ColumnDefinition Width="78" /><ColumnDefinition Width="60" /><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="Hora" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="Origen" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="2" Text="Nivel" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="3" Text="ID" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="4" Text="Mensaje" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                        </Grid>
-                        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl Grid.Row="4" ItemsSource="{Binding Logs}">
-                                <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Height="22" Margin="0,0,0,1" Padding="0" Background="Transparent"
-                                            BorderThickness="0" Click="LogRow_Click" Cursor="Hand" Focusable="False"
-                                            AutomationProperties.Name="{Binding AutomationName}"
-                                            AutomationProperties.HelpText="{Binding Message}"
-                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="{x:Type Button}">
-                                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                        <Grid Height="22" Background="{Binding RowBackground}">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="68" /><ColumnDefinition Width="78" /><ColumnDefinition Width="60" /><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Time}" FontSize="13" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Source}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Source}" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" FontSize="11" FontWeight="Bold" />
-                                            <TextBlock Grid.Column="3" Text="{Binding Id}" FontSize="11" />
-                                            <TextBlock Grid.Column="4" Text="{Binding Message}" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
-                                        </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl></ScrollViewer>
-                        <Border Grid.Row="5" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="6" Margin="2,4">
-                            <TextBlock Text="Detalles de la entrada:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                            <TextBlock Text="{Binding LogDetailsTimeText}" FontSize="11" />
-                            <TextBlock Text="{Binding LogDetailsSourceText}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding LogDetailsSourceText}" />
-                            <TextBlock Text="{Binding LogDetailsLevelText}" FontSize="11" />
-                            <TextBlock Text="{Binding LogDetailsIdText}" FontSize="11" />
-                            <TextBlock Text="{Binding LogDetailsMessageText}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding LogDetailsMessageText}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- 06 / WINDOWS EVENTS -->
-                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="35" /><RowDefinition Height="25" /><RowDefinition Height="*" /><RowDefinition Height="1" /><RowDefinition Height="91" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="06. WINDOWS EVENTS" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="[Actualizar]" Style="{StaticResource TinyButton}" Click="EventsRefreshButton_Click" Margin="0,0,5,0" />
-                            <Button Content="[Filtrar]" Style="{StaticResource TinyButton}" Click="EventsFilterButton_Click" Margin="0,0,5,0" />
-                            <Button Content="[Exportar]" Style="{StaticResource TinyButton}" Click="EventsExportButton_Click" />
-                        </StackPanel>
-                        <Grid Grid.Row="3">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="0.82*" /><ColumnDefinition Width="44" /><ColumnDefinition Width="84" /><ColumnDefinition Width="1.18*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="Canal" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="1" Text="ID" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="2" Text="Nivel" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                            <TextBlock Grid.Column="3" Text="Fecha y hora" Foreground="{StaticResource CrtBright}" FontWeight="Bold" />
-                        </Grid>
-                        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsControl Grid.Row="4" ItemsSource="{Binding Events}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Height="22" Margin="0,0,0,1" Padding="0" Background="Transparent"
-                                            BorderThickness="0" Click="EventRow_Click" Cursor="Hand" Focusable="False"
-                                            AutomationProperties.Name="{Binding AutomationName}"
-                                            AutomationProperties.HelpText="{Binding Message}"
-                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="{x:Type Button}">
-                                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                        <Grid Height="22" Background="{Binding RowBackground}">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="0.82*" /><ColumnDefinition Width="44" /><ColumnDefinition Width="84" /><ColumnDefinition Width="1.18*" /></Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Channel}" FontSize="10" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Id}" FontSize="10" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" FontSize="10" />
-                                            <TextBlock Grid.Column="3" Text="{Binding Timestamp}" FontSize="10" TextTrimming="CharacterEllipsis" />
-                                        </Grid>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl></ScrollViewer>
-                        <Border Grid.Row="5" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="6" Margin="2,3">
-                            <TextBlock Text="Evento seleccionado:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                            <TextBlock Text="{Binding EventDetailsChannel}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding EventDetailsIdLevel}" />
-                            <TextBlock Text="{Binding EventDetailsMessage}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- 07 / NETWORK -->
-                <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="91" /><RowDefinition Height="1" /><RowDefinition Height="*" /><RowDefinition Height="24" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="07. NETWORK" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <Grid Grid.Row="2" Margin="3,6">
-                            <Grid.RowDefinitions><RowDefinition Height="25" /><RowDefinition Height="27" /><RowDefinition Height="27" /></Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="1*" /><ColumnDefinition Width="1.15*" /></Grid.ColumnDefinitions>
-                            <TextBlock Grid.ColumnSpan="2" Text="{Binding NetworkAdapterDisplay}"
-                                       Foreground="{StaticResource CrtGreen}" FontWeight="Bold" FontSize="14" />
-                            <TextBlock Grid.Row="1" Text="{Binding NetworkDownloadDisplay}" FontSize="14" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NetworkLatencyText}" FontSize="15" Margin="5,0,0,0" />
-                            <TextBlock Grid.Row="2" Text="{Binding NetworkUploadDisplay}" FontSize="14" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding NetworkTotalsText}" FontSize="11" Margin="5,0,0,0" />
-                        </Grid>
-                        <Border Grid.Row="3" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="4" Margin="2,6">
-                            <Grid Margin="0,0,0,3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Descarga (Mbps)" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding NetworkDownloadMaxText}" Foreground="{StaticResource CrtBright}" />
-                            </Grid>
-                            <controls:LiveGraph Height="60" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtCyan}" AutoScale="True" />
-                            <Grid Margin="0,7,0,3">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Subida (Mbps)" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="{Binding NetworkUploadMaxText}" Foreground="{StaticResource CrtBright}" />
-                            </Grid>
-                            <controls:LiveGraph Height="60" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" />
-                        </StackPanel>
-                        <Grid Grid.Row="5">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding NetworkIpv4Display}" Foreground="{StaticResource CrtText}" />
-                            <TextBlock Grid.Column="1" Text="{Binding NetworkDnsDisplay}" TextTrimming="CharacterEllipsis" ToolTip="{Binding NetworkDns}" Foreground="{StaticResource CrtText}" />
-                        </Grid>
-                    </Grid>
-                </Border>
-
-                <!-- 08 / SETTINGS -->
-                <Border Grid.Row="1" Grid.Column="3" Style="{StaticResource PanelFrame}" MaxWidth="420" ClipToBounds="True">
-                    <Grid Margin="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="31" /><RowDefinition Height="1" /><RowDefinition Height="38" /><RowDefinition Height="*" /><RowDefinition Height="1" /><RowDefinition Height="78" /><RowDefinition Height="27" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="08. SETTINGS" Style="{StaticResource PanelTitle}" />
-                        <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="General" Tag="General" Click="SettingsTab_Click" Style="{StaticResource SettingsTabGeneralButton}" Margin="0,0,4,0" />
-                            <Button Content="Monitoreo" Tag="Monitoreo" Click="SettingsTab_Click" Style="{StaticResource SettingsTabMonitorButton}" Margin="0,0,4,0" />
-                            <Button Content="Alertas" Tag="Alertas" Click="SettingsTab_Click" Style="{StaticResource SettingsTabAlertsButton}" Margin="0,0,4,0" />
-                            <Button Content="Visualización" Tag="Visualización" Click="SettingsTab_Click" Style="{StaticResource SettingsTabDisplayButton}" Margin="0,0,4,0" />
-                            <Button Content="SENSORES" Tag="Sensores" Click="SettingsTab_Click" Style="{StaticResource SettingsTabSensorsButton}" />
-                        </StackPanel>
-                        <Grid Grid.Row="3" Margin="2,4">
-                            <Grid.Style>
-                                <Style TargetType="{x:Type Grid}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="General">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Grid.Style>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Fuentes de monitoreo:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
-                                <CheckBox Content="Procesos de Windows" IsChecked="{Binding IsProcessSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="Muestreo de procesos del sistema" />
-                                <CheckBox Content="Hardware y sensores" IsChecked="{Binding IsHardwareSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="{Binding HardwareProviderStatusText}" />
-                                <CheckBox Content="Registro de eventos" IsChecked="{Binding IsEventLogSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="{Binding EventSourceStatusText}" />
-                                <CheckBox Content="Red de Windows" IsChecked="{Binding IsNetworkSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="{Binding NetworkAdapterDisplay}" />
-                                <CheckBox Content="Componentes de Monix" IsChecked="{Binding IsMonixSourceActive, Mode=OneWay}" IsEnabled="False" ToolTip="Registro interno de actividad de Monix" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="9,0,0,0">
-                                <TextBlock Text="Estado de monitorización:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
-                                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" />
-                                <TextBlock Text="{Binding HardwareSensorSummary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding HardwareSensorSummary}" Margin="0,4,0,0" />
-                                <TextBlock Text="{Binding HardwareSensorRowsText}" Foreground="{StaticResource CrtGreen}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Grid>
-                        <StackPanel Grid.Row="3" Margin="3,4">
-                            <StackPanel.Style>
-                                <Style TargetType="{x:Type StackPanel}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Monitoreo">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <TextBlock Text="FUENTES ACTIVAS" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                            <TextBlock Text="Procesos: muestreo por segundo · Top 10 por CPU y memoria" Margin="0,5,0,0" TextWrapping="Wrap" />
-                            <TextBlock Text="Hardware: LibreHardwareMonitor · sondeo por segundo" TextWrapping="Wrap" />
-                            <TextBlock Text="Windows Events: canales System y Application · últimos 50" TextWrapping="Wrap" />
-                            <TextBlock Text="Red: adaptador con puerta de enlace IPv4 predeterminada" TextWrapping="Wrap" />
-                            <TextBlock Text="Latencia: ICMP al router local · cada 2 segundos" TextWrapping="Wrap" />
-                            <TextBlock Text="Historial: 80 muestras por gráfica" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <StackPanel Grid.Row="3" Margin="3,4">
-                            <StackPanel.Style>
-                                <Style TargetType="{x:Type StackPanel}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Alertas">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <TextBlock Text="UMBRALES DE ALERTA" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,6" />
-                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="CPU (%)" /><TextBox Grid.Column="1" Text="{Binding CpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Carga global del procesador" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
-                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="GPU (%)" /><TextBox Grid.Column="1" Text="{Binding GpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Carga del adaptador gráfico" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
-                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="RAM (%)" /><TextBox Grid.Column="1" Text="{Binding RamWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Memoria física utilizada" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
-                            <Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Temp. (°C)" /><TextBox Grid.Column="1" Text="{Binding TemperatureWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Máximo entre sensores térmicos disponibles" Margin="8,0,0,0" TextWrapping="Wrap" /></Grid>
-                            <TextBlock Text="Los cambios se guardan al salir de cada campo." Foreground="{StaticResource CrtText}" Margin="0,8,0,0" />
-                        </StackPanel>
-                        <StackPanel Grid.Row="3" Margin="3,4">
-                            <StackPanel.Style>
-                                <Style TargetType="{x:Type StackPanel}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Visualización">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
-                            <TextBlock Text="PRESENTACIÓN DEL PANEL" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                            <TextBlock Text="Tipografía: Ac437 SperryPC 8x16" Margin="0,5,0,0" />
-                            <TextBlock Text="Renderizado: glifos aliased · sin suavizado de fuente" />
-                            <TextBlock Text="Frecuencia de actualización: 1 segundo" />
-                            <TextBlock Text="Ventana de historial: 80 muestras por gráfica" />
-                            <TextBlock Text="Gráficas de red y disco: escala automática" />
-                            <TextBlock Text="Gráficas CPU y memoria: escala de referencia" />
-                            <TextBlock Text="Perfil visual: CRT verde/negro con acento rojo" />
-                        </StackPanel>
-                        <Grid Grid.Row="3" Margin="2,4">
-                            <Grid.Style>
-                                <Style TargetType="{x:Type Grid}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Sensores">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Grid.Style>
-                            <Grid.RowDefinitions><RowDefinition Height="23" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <Grid Grid.Row="0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="HARDWARE" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="2" Text="TIPO" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                                <TextBlock Grid.Column="3" Text="LECTURA" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" />
-                            </Grid>
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <ItemsControl ItemsSource="{Binding HardwareSensors}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Height="23">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Hardware}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Hardware}" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                                <TextBlock Grid.Column="2" Text="{Binding Type}" FontSize="10" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="10" Foreground="{StaticResource CrtBright}" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </Grid>
-                        <Border Grid.Row="4" Background="{StaticResource CrtGreen}" />
-                        <Grid Grid.Row="5" Margin="2,5">
-                            <Grid.Style>
-                                <Style TargetType="{x:Type Grid}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="General">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Grid.Style>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="Comportamiento:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />
-                                <CheckBox Content="Iniciar con Windows" IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
-                                <CheckBox Content="Minimizar al iniciar" IsChecked="{Binding MinimizeOnStart, Mode=TwoWay}" />
-                                <CheckBox Content="Mantener en segundo plano" IsChecked="{Binding KeepInBackground, Mode=TwoWay}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="9,0,0,0">
-                                <TextBlock Text="Estado de hardware:" Foreground="{StaticResource CrtGreen}" FontWeight="Bold" Margin="0,0,0,4" />
-                                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" />
-                                <Button Content="LIVE TELEMETRY" Tag="Sensores" Click="SettingsTab_Click" AutomationProperties.HelpText="Abrir la lista de sensores en tiempo real" Style="{StaticResource TinyButton}" Margin="0,6,0,0" />
-                            </StackPanel>
-                        </Grid>
-                        <Border Grid.Row="6" BorderBrush="{StaticResource CrtRed}" BorderThickness="0,1,0,0">
-                            <TextBlock Text="{Binding HardwareProviderStatusText}" Foreground="{StaticResource CrtRed}" HorizontalAlignment="Center" />
-                        </Border>
                     </Grid>
                 </Border>
             </Grid>
 
-            <Rectangle Grid.RowSpan="2" Fill="{StaticResource CrtScanlines}" Opacity="0.18"
-                       IsHitTestVisible="False" Panel.ZIndex="100" />
+            <!-- Status footer -->
+            <Border Grid.Row="2" Margin="20,0,20,0" Background="#010401" BorderBrush="{StaticResource CrtGreen}" BorderThickness="0,0.67,0,0">
+                <Grid Margin="5.33,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.1*" /><ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="1.1*" /><ColumnDefinition Width="1.4*" />
+                        <ColumnDefinition Width="1.6*" /><ColumnDefinition Width="1.1*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="4" Height="4" Margin="0,0,3,0" Fill="{StaticResource CrtBright}">
+                            <Ellipse.Triggers>
+                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.24" To="1" Duration="0:0:0.7" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Ellipse.Triggers>
+                        </Ellipse>
+                        <TextBlock Text="MONIX CORE: RUNNING" Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" FontSize="8" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding AlertCountText}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="2" Text="{Binding ErrorCountText}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="3" Text="{Binding CriticalCountText}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="4" Text="{Binding Uptime, StringFormat=UPTIME  {0}}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="5" Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="7.5" />
+                </Grid>
+            </Border>        </Grid>
+            <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
         </Grid>
     </Border>
 </Window>

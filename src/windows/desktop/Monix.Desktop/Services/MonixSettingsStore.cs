@@ -1,4 +1,6 @@
 using System.IO;
+using System.Security;
+using System.Text;
 using System.Text.Json;
 
 namespace Monix.Desktop.Services;
@@ -14,6 +16,7 @@ public sealed record MonixSettings(
 
 public static class MonixSettingsStore
 {
+    private static readonly object Sync = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true
@@ -32,7 +35,7 @@ public static class MonixSettingsStore
             if (!File.Exists(SettingsPath))
                 return new MonixSettings();
 
-            var json = File.ReadAllText(SettingsPath);
+            var json = File.ReadAllText(SettingsPath, Encoding.UTF8);
             var loaded = JsonSerializer.Deserialize<MonixSettings>(json);
             return Normalize(loaded ?? new MonixSettings());
         }
@@ -44,6 +47,10 @@ public static class MonixSettingsStore
         {
             return new MonixSettings();
         }
+        catch (SecurityException)
+        {
+            return new MonixSettings();
+        }
         catch (JsonException)
         {
             return new MonixSettings();
@@ -52,28 +59,62 @@ public static class MonixSettingsStore
 
     public static bool Save(MonixSettings settings)
     {
-        var directory = Path.GetDirectoryName(SettingsPath);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var settingsPath = SettingsPath;
+        var directory = Path.GetDirectoryName(settingsPath);
         if (string.IsNullOrWhiteSpace(directory))
             return false;
 
-        var temporaryPath = SettingsPath + ".tmp";
-        try
+        var temporaryPath = settingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        lock (Sync)
         {
-            Directory.CreateDirectory(directory);
-            var json = JsonSerializer.Serialize(Normalize(settings), JsonOptions);
-            File.WriteAllText(temporaryPath, json);
-            File.Move(temporaryPath, SettingsPath, overwrite: true);
-            return true;
-        }
-        catch (IOException)
-        {
-            TryDeleteTemporaryFile(temporaryPath);
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            TryDeleteTemporaryFile(temporaryPath);
-            return false;
+            try
+            {
+                Directory.CreateDirectory(directory);
+                var json = JsonSerializer.Serialize(Normalize(settings), JsonOptions);
+                var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
+
+                using (var stream = new FileStream(
+                           temporaryPath,
+                           FileMode.CreateNew,
+                           FileAccess.Write,
+                           FileShare.None,
+                           bufferSize: 4096,
+                           FileOptions.WriteThrough))
+                {
+                    stream.Write(bytes);
+                    stream.Flush(flushToDisk: true);
+                }
+
+                File.Move(temporaryPath, settingsPath, overwrite: true);
+                return true;
+            }
+            catch (IOException)
+            {
+                TryDeleteTemporaryFile(temporaryPath);
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                TryDeleteTemporaryFile(temporaryPath);
+                return false;
+            }
+            catch (SecurityException)
+            {
+                TryDeleteTemporaryFile(temporaryPath);
+                return false;
+            }
+            catch (JsonException)
+            {
+                TryDeleteTemporaryFile(temporaryPath);
+                return false;
+            }
+            catch (NotSupportedException)
+            {
+                TryDeleteTemporaryFile(temporaryPath);
+                return false;
+            }
         }
     }
 
@@ -97,6 +138,9 @@ public static class MonixSettingsStore
         {
         }
         catch (UnauthorizedAccessException)
+        {
+        }
+        catch (SecurityException)
         {
         }
     }

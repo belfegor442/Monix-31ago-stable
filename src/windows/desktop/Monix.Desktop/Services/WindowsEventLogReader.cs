@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 
 namespace Monix.Desktop.Services;
@@ -10,6 +11,8 @@ public static class WindowsEventLogReader
         int maximumCount = 40,
         CancellationToken cancellationToken = default)
     {
+        maximumCount = Math.Clamp(maximumCount, 1, 2_000);
+
         var powershell = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "System32",
@@ -20,7 +23,8 @@ public static class WindowsEventLogReader
         if (!File.Exists(powershell))
             return Array.Empty<WindowsEventEntry>();
 
-        var script = "$ErrorActionPreference='SilentlyContinue'; " +
+        var script = "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); " +
+                     "$ErrorActionPreference='SilentlyContinue'; " +
                      "$items=@(Get-WinEvent -LogName System,Application -MaxEvents " +
                      maximumCount.ToString(System.Globalization.CultureInfo.InvariantCulture) +
                      " | ForEach-Object { [PSCustomObject]@{ " +
@@ -36,6 +40,8 @@ public static class WindowsEventLogReader
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            StandardErrorEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             WorkingDirectory = AppContext.BaseDirectory
         };
         start.ArgumentList.Add("-NoLogo");
@@ -71,6 +77,17 @@ public static class WindowsEventLogReader
                 catch (InvalidOperationException)
                 {
                 }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                }
+
+                try
+                {
+                    await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(2));
+                }
+                catch (Exception)
+                {
+                }
 
                 if (cancellationToken.IsCancellationRequested)
                     throw;
@@ -79,7 +96,7 @@ public static class WindowsEventLogReader
             }
 
             var output = await outputTask;
-            _ = await errorTask;
+            await errorTask;
             if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(output))
                 return Array.Empty<WindowsEventEntry>();
 

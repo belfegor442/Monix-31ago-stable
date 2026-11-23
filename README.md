@@ -11,7 +11,7 @@ The new WPF dashboard is the visual beta direction. The existing native C++ appl
 | `src/windows/desktop/Monix.Desktop` | C#, WPF, XAML, .NET 10 | New visual beta shell |
 | `src/windows/application` | C++20, Win32, GDI, Vulkan/OpenGL | Legacy frontend and existing native services during migration |
 
-The WPF beta currently presents the eight-panel dashboard, the bundled reference-derived Monix mark, the DOS bitmap-style font, demo graphs and explicitly labelled sample data. It is not yet connected to the live native telemetry and logging pipelines.
+The WPF desktop currently presents eight live sections: Overview, Hardware, Processes, Performance, Log, Windows Events, Network and Settings. Its presentation follows a green-phosphor CRT layout: arrow-led terminal navigation, left and right system rails, live telemetry instruments, dark scanlines, a glass-edge vignette and a persistent session-log console. The managed telemetry service reads Windows system counters and the bundled LibreHardwareMonitor helper. Hardware sensors, CPU/RAM/GPU/storage/network metrics, process inventory, Windows events, threshold alerts and persistent local logs are exposed through the WPF view-models. The Process Explorer supports filtering, sorting, process details and guarded process actions; LOG supports structured search, severity filters and CSV/JSON/XML/TXT export. Native SCRAM, correlation, session history, updater and other services are still in migration and must not be presented as WPF features until their adapters are tested.
 
 ## Build the WPF beta
 

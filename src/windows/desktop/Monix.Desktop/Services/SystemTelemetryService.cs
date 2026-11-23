@@ -13,52 +13,104 @@ namespace Monix.Desktop.Services;
 
 public sealed class SystemTelemetryService : IDisposable
 {
+    private readonly object _captureSync = new();
     private readonly Dictionary<int, ProcessCpuSample> _processSamples = new();
     private readonly PdhCounterSet _diskCounters = new();
     private readonly CancellationTokenSource _shutdown = new();
     private Process? _hardwareProcess;
+    private bool _started;
+    private bool _disposed;
+    private string _processorNameCache = "Procesador no identificado";
+    private string _graphicsAdapterNameCache = "Adaptador gráfico no identificado";
+    private DateTime _staticHardwareInfoUpdatedUtc = DateTime.MinValue;
+    private double? _cpuClockMHzCache;
+    private DateTime _cpuClockUpdatedUtc = DateTime.MinValue;
+    private string? _defaultGatewayAddress;
     private HardwareReading? _hardware;
+    private long _hardwareLastReadingTimestamp;
     private ulong _previousIdle;
     private ulong _previousKernel;
     private ulong _previousUser;
     private bool _hasCpuBaseline;
     private long _previousRx;
     private long _previousTx;
-    private DateTime _previousNetworkTime;
+    private long _previousNetworkTimestamp;
     private bool _hasNetworkBaseline;
     private bool _previousNetworkHasGateway;
     private string? _previousNetworkInterfaceId;
     private double _networkLatencyMilliseconds = -1;
-    private DateTime _lastSnapshotTime;
+    private long _lastSnapshotTimestamp;
 
-    public bool HardwareProviderStarted => _hardwareProcess is { HasExited: false };
+    public bool HardwareProviderStarted
+    {
+        get
+        {
+            lock (_captureSync)
+                return IsHardwareProviderRunning();
+        }
+    }
 
     public void Start()
     {
-        StartHardwareProvider();
-        _diskCounters.Start();
-        _lastSnapshotTime = DateTime.UtcNow;
-        _ = MonitorNetworkLatencyAsync(_shutdown.Token);
+        lock (_captureSync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_started)
+                return;
+
+            _started = true;
+            StartHardwareProvider();
+            _diskCounters.Start();
+            _lastSnapshotTimestamp = Stopwatch.GetTimestamp();
+            _ = MonitorNetworkLatencyAsync(_shutdown.Token);
+        }
     }
 
     public SystemTelemetrySnapshot Capture()
     {
-        var now = DateTime.UtcNow;
-        var elapsed = _lastSnapshotTime == default
-            ? TimeSpan.FromSeconds(1)
-            : now - _lastSnapshotTime;
-        _lastSnapshotTime = now;
+        lock (_captureSync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return CaptureCore();
+        }
+    }
 
-        var hardware = Volatile.Read(ref _hardware);
+    private SystemTelemetrySnapshot CaptureCore()
+    {
+        var now = DateTime.UtcNow;
+        var timestamp = Stopwatch.GetTimestamp();
+        if (now - _staticHardwareInfoUpdatedUtc >= TimeSpan.FromMinutes(1))
+        {
+            _processorNameCache = ReadProcessorName();
+            _graphicsAdapterNameCache = ReadGraphicsAdapterName();
+            _staticHardwareInfoUpdatedUtc = now;
+        }
+
+        if (now - _cpuClockUpdatedUtc >= TimeSpan.FromSeconds(2))
+        {
+            _cpuClockMHzCache = ReadWindowsCpuClockMHz();
+            _cpuClockUpdatedUtc = now;
+        }
+        var elapsed = _lastSnapshotTimestamp == 0
+            ? TimeSpan.FromSeconds(1)
+            : Stopwatch.GetElapsedTime(_lastSnapshotTimestamp, timestamp);
+        _lastSnapshotTimestamp = timestamp;
+
+        var hardwareProcessRunning = IsHardwareProviderRunning();
+        var lastHardwareUpdate = Volatile.Read(ref _hardwareLastReadingTimestamp);
+        var hardwareProviderAvailable = hardwareProcessRunning &&
+                                        lastHardwareUpdate > 0 &&
+                                        Stopwatch.GetElapsedTime(lastHardwareUpdate, timestamp) <= TimeSpan.FromSeconds(5);
+        var hardware = hardwareProviderAvailable ? Volatile.Read(ref _hardware) : null;
         var memory = ReadMemory();
         var disk = ReadSystemDrive();
-        var network = ReadNetwork(now);
+        var network = ReadNetwork();
         var diskIo = _diskCounters.Read();
         var processes = ReadProcesses(elapsed);
         var cpu = hardware is { CpuLoad: >= 0 } ? hardware.CpuLoad : ReadCpuLoad();
         var cpuClockMHz = hardware is { CpuClockMHz: > 0 }
             ? hardware.CpuClockMHz
-            : ReadWindowsCpuClockMHz();
+            : _cpuClockMHzCache;
         double? gpu = hardware is { GpuLoad: >= 0 } ? hardware.GpuLoad : null;
 
         return new SystemTelemetrySnapshot(
@@ -67,9 +119,9 @@ public sealed class SystemTelemetryService : IDisposable
             GpuPercent: gpu is null ? null : ClampPercent(gpu.Value),
             DiskPercent: disk.Percent,
             Uptime: FormatUptime(GetTickCount64()),
-            ProcessorName: ReadProcessorName(),
+            ProcessorName: _processorNameCache,
             ProcessorThreads: Environment.ProcessorCount,
-            GraphicsAdapterName: ReadGraphicsAdapterName(),
+            GraphicsAdapterName: _graphicsAdapterNameCache,
             CpuTemperature: Available(hardware?.CpuTemperature ?? -1),
             GpuTemperature: Available(hardware?.GpuTemperature ?? -1),
             BoardTemperature: Available(hardware?.BoardTemperature ?? -1),
@@ -96,7 +148,7 @@ public sealed class SystemTelemetryService : IDisposable
             NetworkReceivedBytes: network.ReceivedBytes,
             NetworkSentBytes: network.SentBytes,
             HardwareSensorCount: hardware?.Sensors ?? 0,
-            HardwareProviderAvailable: HardwareProviderStarted,
+            HardwareProviderAvailable: hardwareProviderAvailable,
             HardwareSensors: hardware?.Readings.Select(reading => new HardwareSensorMetric(
                 reading.Identifier,
                 reading.Hardware,
@@ -105,6 +157,25 @@ public sealed class SystemTelemetryService : IDisposable
                 reading.Value,
                 reading.Unit)).ToArray() ?? Array.Empty<HardwareSensorMetric>(),
             Processes: processes);
+    }
+
+    private bool IsHardwareProviderRunning()
+    {
+        if (_disposed || _hardwareProcess is null)
+            return false;
+
+        try
+        {
+            return !_hardwareProcess.HasExited;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private void StartHardwareProvider()
@@ -155,7 +226,13 @@ public sealed class SystemTelemetryService : IDisposable
                 {
                     var reading = JsonSerializer.Deserialize<HardwareReading>(line);
                     if (reading is not null)
+                    {
+                        reading.Readings ??= new List<HardwareSensorReading>();
+                        reading.Sensors = Math.Max(0, reading.Sensors);
+                        reading.Readings.RemoveAll(sensor => sensor is null);
                         Volatile.Write(ref _hardware, reading);
+                        Volatile.Write(ref _hardwareLastReadingTimestamp, Stopwatch.GetTimestamp());
+                    }
                 }
                 catch (JsonException)
                 {
@@ -300,8 +377,9 @@ public sealed class SystemTelemetryService : IDisposable
         }
     }
 
-    private NetworkSnapshot ReadNetwork(DateTime now)
+    private NetworkSnapshot ReadNetwork()
     {
+        var nowTimestamp = Stopwatch.GetTimestamp();
         NetworkInterface? preferred = null;
         long preferredTraffic = -1;
         long received = 0;
@@ -318,10 +396,15 @@ public sealed class SystemTelemetryService : IDisposable
             {
                 var properties = adapter.GetIPProperties();
                 var statistics = adapter.GetIPStatistics();
-                var hasDefaultGateway = properties.GatewayAddresses.Any(gateway =>
-                    gateway.Address.AddressFamily == AddressFamily.InterNetwork &&
-                    !IPAddress.Any.Equals(gateway.Address));
-                var traffic = statistics.BytesReceived + statistics.BytesSent;
+                var gatewayAddress = properties.GatewayAddresses
+                    .Select(item => item.Address)
+                    .FirstOrDefault(address =>
+                        address.AddressFamily == AddressFamily.InterNetwork &&
+                        !IPAddress.Any.Equals(address));
+                var hasDefaultGateway = gatewayAddress is not null;
+                var traffic = statistics.BytesReceived > long.MaxValue - statistics.BytesSent
+                    ? long.MaxValue
+                    : statistics.BytesReceived + statistics.BytesSent;
 
                 if (hasDefaultGateway && !preferredHasGateway ||
                     hasDefaultGateway == preferredHasGateway && traffic > preferredTraffic)
@@ -345,14 +428,18 @@ public sealed class SystemTelemetryService : IDisposable
             preferredHasGateway == _previousNetworkHasGateway &&
             string.Equals(preferred.Id, _previousNetworkInterfaceId, StringComparison.Ordinal))
         {
-            var seconds = Math.Max((now - _previousNetworkTime).TotalSeconds, 0.001);
-            downloadMbps = Math.Max(0, received - _previousRx) * 8.0 / seconds / 1000000.0;
-            uploadMbps = Math.Max(0, sent - _previousTx) * 8.0 / seconds / 1000000.0;
+            var seconds = Math.Max(
+                Stopwatch.GetElapsedTime(_previousNetworkTimestamp, nowTimestamp).TotalSeconds,
+                0.001);
+            var receivedDelta = received >= _previousRx ? received - _previousRx : 0;
+            var sentDelta = sent >= _previousTx ? sent - _previousTx : 0;
+            downloadMbps = receivedDelta * 8.0 / seconds / 1000000.0;
+            uploadMbps = sentDelta * 8.0 / seconds / 1000000.0;
         }
 
         _previousRx = received;
         _previousTx = sent;
-        _previousNetworkTime = now;
+        _previousNetworkTimestamp = nowTimestamp;
         _previousNetworkHasGateway = preferredHasGateway;
         _previousNetworkInterfaceId = preferred?.Id;
         _hasNetworkBaseline = preferred is not null;
@@ -360,6 +447,7 @@ public sealed class SystemTelemetryService : IDisposable
         var ipv4 = "N/D";
         var dns = "N/D";
         var adapterName = "Sin adaptador activo";
+        string? gatewayAddressText = null;
         if (preferred is not null)
         {
             adapterName = string.IsNullOrWhiteSpace(preferred.Description)
@@ -369,6 +457,12 @@ public sealed class SystemTelemetryService : IDisposable
             try
             {
                 var properties = preferred.GetIPProperties();
+                gatewayAddressText = properties.GatewayAddresses
+                    .Select(item => item.Address)
+                    .FirstOrDefault(address =>
+                        address.AddressFamily == AddressFamily.InterNetwork &&
+                        !IPAddress.Any.Equals(address))
+                    ?.ToString();
                 ipv4 = properties.UnicastAddresses
                     .FirstOrDefault(address => address.Address.AddressFamily == AddressFamily.InterNetwork)
                     ?.Address.ToString() ?? "N/D";
@@ -381,8 +475,11 @@ public sealed class SystemTelemetryService : IDisposable
             }
             catch (NetworkInformationException)
             {
+                gatewayAddressText = null;
             }
         }
+
+        Volatile.Write(ref _defaultGatewayAddress, gatewayAddressText);
 
         return new NetworkSnapshot(
             adapterName,
@@ -400,8 +497,8 @@ public sealed class SystemTelemetryService : IDisposable
         {
             try
             {
-                var gateway = GetDefaultGatewayAddress();
-                if (gateway is null)
+                var gatewayText = Volatile.Read(ref _defaultGatewayAddress);
+                if (!IPAddress.TryParse(gatewayText, out var gateway))
                 {
                     Volatile.Write(ref _networkLatencyMilliseconds, -1);
                 }
@@ -438,32 +535,6 @@ public sealed class SystemTelemetryService : IDisposable
         }
     }
 
-    private static IPAddress? GetDefaultGatewayAddress()
-    {
-        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (adapter.OperationalStatus != OperationalStatus.Up ||
-                adapter.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
-                continue;
-
-            try
-            {
-                var gateway = adapter.GetIPProperties().GatewayAddresses
-                    .Select(item => item.Address)
-                    .FirstOrDefault(address =>
-                        address.AddressFamily == AddressFamily.InterNetwork &&
-                        !IPAddress.Any.Equals(address));
-                if (gateway is not null)
-                    return gateway;
-            }
-            catch (NetworkInformationException)
-            {
-            }
-        }
-
-        return null;
-    }
-
     private IReadOnlyList<ProcessMetric> ReadProcesses(TimeSpan elapsed)
     {
         var current = new Dictionary<int, ProcessCpuSample>();
@@ -478,21 +549,54 @@ public sealed class SystemTelemetryService : IDisposable
                 var pid = process.Id;
                 var cpuTime = process.TotalProcessorTime;
                 var memory = process.WorkingSet64;
-                var cpuPercent = 0.0;
+                DateTime? startTimeUtc = null;
+                try
+                {
+                    startTimeUtc = process.StartTime.ToUniversalTime();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                }
+                catch (NotSupportedException)
+                {
+                }
 
-                if (_processSamples.TryGetValue(pid, out var previous))
+                var cpuPercent = 0.0;
+                if (startTimeUtc.HasValue &&
+                    _processSamples.TryGetValue(pid, out var previous) &&
+                    previous.StartTimeUtc == startTimeUtc.Value)
                 {
                     var cpuDelta = (cpuTime - previous.CpuTime).TotalSeconds;
                     cpuPercent = Math.Clamp(cpuDelta / wallSeconds / processCount * 100.0, 0, 100);
                 }
 
-                current[pid] = new ProcessCpuSample(cpuTime);
+                current[pid] = new ProcessCpuSample(cpuTime, startTimeUtc);
+                var threadCount = -1;
+                var handleCount = -1;
+                try
+                {
+                    threadCount = process.Threads.Count;
+                    handleCount = process.HandleCount;
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                }
+
                 rows.Add(new ProcessMetric(
                     pid,
                     process.ProcessName + ".exe",
                     cpuPercent,
                     memory,
-                    "Activo"));
+                    "Activo",
+                    threadCount,
+                    handleCount,
+                    startTimeUtc));
             }
             catch (InvalidOperationException)
             {
@@ -515,7 +619,7 @@ public sealed class SystemTelemetryService : IDisposable
         return rows
             .OrderByDescending(row => row.CpuPercent)
             .ThenByDescending(row => row.MemoryBytes)
-            .Take(10)
+            .Take(512)
             .ToArray();
     }
 
@@ -574,29 +678,33 @@ public sealed class SystemTelemetryService : IDisposable
 
     public void Dispose()
     {
-        _shutdown.Cancel();
-        try
+        lock (_captureSync)
         {
-            if (_hardwareProcess is { HasExited: false })
-                _hardwareProcess.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException)
-        {
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-        }
+            if (_disposed)
+                return;
 
-        try
-        {
+            _disposed = true;
+            _shutdown.Cancel();
+            try
+            {
+                if (_hardwareProcess is { HasExited: false })
+                    _hardwareProcess.Kill(entireProcessTree: true);
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+
             _hardwareProcess?.Dispose();
+            _hardwareProcess = null;
+            _diskCounters.Dispose();
+            _shutdown.Dispose();
         }
-        catch (InvalidOperationException)
-        {
-        }
-
-        _diskCounters.Dispose();
-        _shutdown.Dispose();
     }
 
     [DllImport("powrprof.dll")]
@@ -698,7 +806,7 @@ public sealed class SystemTelemetryService : IDisposable
         [JsonPropertyName("unit")] public string Unit { get; set; } = string.Empty;
     }
 
-    private sealed record ProcessCpuSample(TimeSpan CpuTime);
+    private sealed record ProcessCpuSample(TimeSpan CpuTime, DateTime? StartTimeUtc);
     private sealed record MemorySnapshot(ulong Used, ulong Total, double Percent);
     private sealed record DriveSnapshot(string Name, long Used, long Total, double Percent);
     private sealed record NetworkSnapshot(
@@ -711,7 +819,15 @@ public sealed class SystemTelemetryService : IDisposable
         long SentBytes);
 }
 
-public sealed record ProcessMetric(int Pid, string Name, double CpuPercent, long MemoryBytes, string State);
+public sealed record ProcessMetric(
+    int Pid,
+    string Name,
+    double CpuPercent,
+    long MemoryBytes,
+    string State,
+    int ThreadCount = 0,
+    int HandleCount = 0,
+    DateTime? StartTimeUtc = null);
 
 public sealed record HardwareSensorMetric(string Identifier, string Hardware, string Name, string Type, double Value, string Unit);
 
@@ -765,14 +881,26 @@ internal sealed class PdhCounterSet : IDisposable
 
     public void Start()
     {
-        if (PdhOpenQueryW(IntPtr.Zero, IntPtr.Zero, out _query) != 0)
+        if (_started || _query != IntPtr.Zero)
             return;
 
-        _ = PdhAddEnglishCounterW(_query, @"\PhysicalDisk(_Total)\Disk Read Bytes/sec", IntPtr.Zero, out _readCounter);
-        _ = PdhAddEnglishCounterW(_query, @"\PhysicalDisk(_Total)\Disk Write Bytes/sec", IntPtr.Zero, out _writeCounter);
-        _ = PdhAddEnglishCounterW(_query, @"\PhysicalDisk(_Total)\% Disk Time", IntPtr.Zero, out _activityCounter);
-        _ = PdhCollectQueryData(_query);
-        _started = true;
+        if (PdhOpenQueryW(IntPtr.Zero, IntPtr.Zero, out _query) != 0 || _query == IntPtr.Zero)
+        {
+            _query = IntPtr.Zero;
+            return;
+        }
+
+        if (PdhAddEnglishCounterW(_query, @"\PhysicalDisk(_Total)\Disk Read Bytes/sec", IntPtr.Zero, out _readCounter) != 0)
+            _readCounter = IntPtr.Zero;
+        if (PdhAddEnglishCounterW(_query, @"\PhysicalDisk(_Total)\Disk Write Bytes/sec", IntPtr.Zero, out _writeCounter) != 0)
+            _writeCounter = IntPtr.Zero;
+        if (PdhAddEnglishCounterW(_query, @"\PhysicalDisk(_Total)\% Disk Time", IntPtr.Zero, out _activityCounter) != 0)
+            _activityCounter = IntPtr.Zero;
+
+        var hasCounter = _readCounter != IntPtr.Zero ||
+                         _writeCounter != IntPtr.Zero ||
+                         _activityCounter != IntPtr.Zero;
+        _started = hasCounter && PdhCollectQueryData(_query) == 0;
     }
 
     public (double ReadBytesPerSecond, double WriteBytesPerSecond, double ActivityPercent) Read()
@@ -790,7 +918,7 @@ internal sealed class PdhCounterSet : IDisposable
     {
         if (counter == IntPtr.Zero ||
             PdhGetFormattedCounterValue(counter, PdhFmtDouble, out _, out var value) != 0 ||
-            value.Status != 0)
+            value.Status > 1)
             return -1;
 
         return double.IsFinite(value.DoubleValue) ? Math.Max(0, value.DoubleValue) : -1;

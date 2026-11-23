@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\windows\desktop\Monix.Desktop\Monix.Desktop.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\..\runtime\build\Monix.Hw.exe" Link="hardware\Monix.Hw.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\Monix.Hw.exe.config" Link="hardware\Monix.Hw.exe.config" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\LibreHardwareMonitorLib.dll" Link="hardware\LibreHardwareMonitorLib.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\HidSharp.dll" Link="hardware\HidSharp.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\DiskInfoToolkit.dll" Link="hardware\DiskInfoToolkit.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\RAMSPDToolkit-NDD.dll" Link="hardware\RAMSPDToolkit-NDD.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\BlackSharp.Core.dll" Link="hardware\BlackSharp.Core.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\System.Memory.dll" Link="hardware\System.Memory.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\System.Buffers.dll" Link="hardware\System.Buffers.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\System.Numerics.Vectors.dll" Link="hardware\System.Numerics.Vectors.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\runtime\build\System.Runtime.CompilerServices.Unsafe.dll" Link="hardware\System.Runtime.CompilerServices.Unsafe.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

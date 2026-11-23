@@ -1,7 +1,13 @@
 using System.ComponentModel;
 using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Monix.Desktop.ViewModels;
@@ -12,6 +18,19 @@ namespace Monix.Desktop;
 
 public partial class MainWindow : Window
 {
+    private static readonly (string DisplayName, string ResourceUri)[] FontPresets =
+    [
+        ("Acer 710 Mono", "pack://application:,,,/Assets/Fonts/#Ac437 Acer710 Mono"),
+        ("Apricot XenC", "pack://application:,,,/Assets/Fonts/#Ac437 ApricotXenC"),
+        ("HP 150 RE", "pack://application:,,,/Assets/Fonts/#Ac437 HP 150 re."),
+        ("NEC APC3 8x16", "pack://application:,,,/Assets/Fonts/#Ac437 NEC APC3 8x16"),
+        ("NEC APC3 8x16 · 2x", "pack://application:,,,/Assets/Fonts/NEC_APC3_2x/#Ac437 NEC APC3 8x16-2x"),
+        ("Rainbow 100 RE 132", "pack://application:,,,/Assets/Fonts/#Ac437 Rainbow100 re.132"),
+        ("Sperry PC 8x16", "pack://application:,,,/Assets/Fonts/#Ac437 SperryPC 8x16"),
+        ("HP 150 RE · AC Plus", "pack://application:,,,/Assets/Fonts/#AcPlus HP 150 re.")
+    ];
+
+    private int _fontPresetIndex = 6;
     private readonly DashboardViewModel _viewModel;
     private readonly DispatcherTimer _telemetryTimer;
     private Forms.NotifyIcon? _trayIcon;
@@ -22,10 +41,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SelectFontPreset(_fontPresetIndex);
+        AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(Window_OnPreviewKeyDown), handledEventsToo: true);
 
         _viewModel = new DashboardViewModel();
         DataContext = _viewModel;
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        UpdateNavigationSelection();
         InitializeTrayIcon();
         Closing += Window_OnClosing;
 
@@ -33,7 +55,7 @@ public partial class MainWindow : Window
         {
             Interval = TimeSpan.FromSeconds(1)
         };
-        _telemetryTimer.Tick += (_, _) => _viewModel.Refresh();
+        _telemetryTimer.Tick += async (_, _) => await _viewModel.RefreshAsync();
 
         Closed += (_, _) =>
         {
@@ -52,11 +74,11 @@ public partial class MainWindow : Window
 
     private void Window_OnLoaded(object sender, RoutedEventArgs e)
     {
-        Left = Math.Max(0, (SystemParameters.PrimaryScreenWidth - ActualWidth) / 2);
-        Top = Math.Max(0, (SystemParameters.PrimaryScreenHeight - ActualHeight) / 2);
 
-        _viewModel.Refresh();
+
+
         _telemetryTimer.Start();
+        _ = _viewModel.RefreshAsync();
         _ = _viewModel.RefreshEventsAsync();
 
         if (_viewModel.MinimizeOnStart)
@@ -68,6 +90,112 @@ public partial class MainWindow : Window
                 else
                     WindowState = WindowState.Minimized;
             }, DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    private void Window_OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F9 || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)
+            return;
+
+        e.Handled = true;
+        SelectFontPreset(_fontPresetIndex + 1);
+    }
+
+    private void FontPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { Tag: string indexText } &&
+            int.TryParse(indexText, out var index))
+        {
+            SelectFontPreset(index);
+        }
+    }
+
+    private void FontPrevious_Click(object sender, RoutedEventArgs e) =>
+        SelectFontPreset(_fontPresetIndex - 1);
+
+    private void FontNext_Click(object sender, RoutedEventArgs e) =>
+        SelectFontPreset(_fontPresetIndex + 1);
+
+    private void FontReset_Click(object sender, RoutedEventArgs e) =>
+        SelectFontPreset(6);
+
+    private void FontManager_Click(object sender, RoutedEventArgs e)
+    {
+        var presets = FontPresets
+            .Select((preset, index) => new FontPresetOption(index, preset.DisplayName, preset.ResourceUri))
+            .ToArray();
+
+        var manager = new FontManagerWindow(presets, _fontPresetIndex)
+        {
+            Owner = this
+        };
+
+        if (manager.ShowDialog() == true)
+            SelectFontPreset(manager.SelectedPresetIndex);
+    }
+
+    private void SelectFontPreset(int index)
+    {
+        _fontPresetIndex = (index % FontPresets.Length + FontPresets.Length) % FontPresets.Length;
+        var preset = FontPresets[_fontPresetIndex];
+
+        try
+        {
+            var fontFamily = FontPresetOption.LoadTypeface(preset.ResourceUri);
+            Resources["MonixFont"] = fontFamily;
+            Application.Current.Resources["MonixFont"] = fontFamily;
+            FontDisplayLabel.Text = preset.DisplayName;
+            FontPreviewSample.Text = "Monix  0123456789  ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            FontStatusLabel.Text = $"FUENTE {_fontPresetIndex + 1:00} / {FontPresets.Length:00}  ·  F9 PARA RECORRER";
+        }
+        catch (ArgumentException)
+        {
+            FontStatusLabel.Text = $"No se pudo cargar: {preset.DisplayName}";
+        }
+        catch (InvalidOperationException)
+        {
+            FontStatusLabel.Text = $"No se pudo cargar: {preset.DisplayName}";
+        }
+    }
+
+    public void NavigateToPage(string page)
+    {
+        _viewModel.SelectMainPage(page);
+        UpdateNavigationSelection();
+    }
+
+    private void OverviewViewAllProcesses_Click(object sender, RoutedEventArgs e) =>
+        NavigateToPage("Processes");
+
+    private void EventStreamViewAll_Click(object sender, RoutedEventArgs e) =>
+        NavigateToPage("WindowsEvents");
+
+    private void MainMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string page })
+            _viewModel.SelectMainPage(page);
+
+        UpdateNavigationSelection();
+    }
+
+    private void UpdateNavigationSelection()
+    {
+        var green = (Brush)FindResource("CrtGreen");
+        var bright = (Brush)FindResource("CrtBright");
+        var black = (Brush)FindResource("CrtBlack");
+        var transparent = Brushes.Transparent;
+
+        foreach (var button in MainNavigationPanel.Children.OfType<Button>())
+        {
+            var selected = string.Equals(
+                button.Tag as string,
+                _viewModel.SelectedPage,
+                StringComparison.Ordinal);
+
+            button.BorderBrush = selected ? bright : transparent;
+            button.Foreground = selected ? black : green;
+            button.Background = selected ? bright : transparent;
         }
     }
 
@@ -119,7 +247,24 @@ public partial class MainWindow : Window
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Monix.ico");
         if (File.Exists(iconPath))
-            _trayAppIcon = new Drawing.Icon(iconPath);
+        {
+            try
+            {
+                _trayAppIcon = new Drawing.Icon(iconPath);
+            }
+            catch (ArgumentException)
+            {
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+            }
+        }
 
         _trayIcon = new Forms.NotifyIcon
         {
@@ -133,6 +278,12 @@ public partial class MainWindow : Window
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(DashboardViewModel.SelectedPage))
+        {
+            UpdateNavigationSelection();
+            return;
+        }
+
         if (e.PropertyName != nameof(DashboardViewModel.KeepInBackground) || _trayIcon is null)
             return;
 
@@ -176,6 +327,107 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized
             ? WindowState.Normal
             : WindowState.Maximized;
+
+    private async void ProcessRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        await _viewModel.RefreshAsync();
+    }
+
+    private void ProcessSortCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is DashboardViewModel viewModel &&
+            sender is ComboBox { SelectedItem: ComboBoxItem { Tag: string sort } })
+        {
+            viewModel.ProcessSort = sort;
+        }
+    }
+
+    private void ProcessOpenLocation_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.TryGetSelectedProcessPath(out var executablePath, out var message))
+        {
+            MessageBox.Show(this, message, "Monix · Process Explorer",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{executablePath}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            MessageBox.Show(this, $"No se pudo abrir la ubicación.\n{ex.Message}",
+                "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(this, $"No se pudo abrir la ubicación.\n{ex.Message}",
+                "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ProcessEndTask_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(
+            this,
+            $"¿Enviar una solicitud de cierre a {_viewModel.SelectedProcessName} ({_viewModel.SelectedProcessId})?\n\nLa aplicación podrá guardar sus datos antes de cerrarse.",
+            "Monix · End task",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        var succeeded = _viewModel.TryTerminateSelectedProcess(force: false, out var message);
+        MessageBox.Show(this, message, "Monix · Process Explorer",
+            MessageBoxButton.OK,
+            succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void ProcessForceExit_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(
+            this,
+            $"FORCE EXIT\n\nSe terminará inmediatamente {_viewModel.SelectedProcessName} ({_viewModel.SelectedProcessId}) y se solicitará el cierre de sus procesos secundarios. Los datos no guardados pueden perderse.\n\n¿Continuar?",
+            "Monix · Confirmación de finalización forzada",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Stop);
+
+        if (answer != MessageBoxResult.Yes)
+            return;
+
+        var succeeded = _viewModel.TryTerminateSelectedProcess(force: true, out var message);
+        MessageBox.Show(this, message, "Monix · Process Explorer",
+            MessageBoxButton.OK,
+            succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void ProcessCopyPid_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedProcessId <= 0)
+            return;
+
+        try
+        {
+            Clipboard.SetText(_viewModel.SelectedProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            MessageBox.Show(this, "El portapapeles de Windows está ocupado.",
+                "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (InvalidOperationException)
+        {
+            MessageBox.Show(this, "No se pudo acceder al portapapeles.",
+                "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private void ProcessRow_Click(object sender, RoutedEventArgs e)
     {
@@ -235,8 +487,12 @@ public partial class MainWindow : Window
     }
 
     private void LogExportButton_Click(object sender, RoutedEventArgs e) =>
-        ExportText("Monix-log.txt", _viewModel.ExportableLogs.Select(row =>
-            $"{row.Time}\t{row.Source}\t{row.Level}\t{row.Id}\t{row.Message}"));
+        ExportRows(
+            "Monix-log.csv",
+            "logs",
+            _viewModel.ExportableLogs,
+            ["Time", "Source", "Level", "ID", "Message"],
+            row => [row.Time, row.Source, row.Level, row.Id, row.Message]);
 
     private async void EventsRefreshButton_Click(object sender, RoutedEventArgs e)
     {
@@ -247,17 +503,35 @@ public partial class MainWindow : Window
         _viewModel.ToggleEventFilter();
 
     private void EventsExportButton_Click(object sender, RoutedEventArgs e) =>
-        ExportText("Monix-windows-events.txt", _viewModel.ExportableEvents.Select(row =>
-            $"{row.Channel}\t{row.Id}\t{row.Level}\t{row.Timestamp}\t{row.Provider}\t{row.Message}"));
+        ExportRows(
+            "Monix-windows-events.csv",
+            "windows-events",
+            _viewModel.ExportableEvents,
+            ["Channel", "Event ID", "Level", "Timestamp", "Provider", "Message"],
+            row => [row.Channel, row.Id, row.Level, row.Timestamp, row.Provider, row.Message]);
 
-    private void ExportText(string suggestedName, IEnumerable<string> lines)
+    private void ExportRows<T>(
+        string suggestedName,
+        string rootElement,
+        IReadOnlyList<T> rows,
+        string[] headers,
+        Func<T, string[]> getFields)
     {
+        if (rows.Count == 0)
+        {
+            MessageBox.Show(this, "No hay registros que exportar.",
+                "Monix · Exportación", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         var dialog = new SaveFileDialog
         {
             FileName = suggestedName,
-            Filter = "Archivo de texto (*.txt)|*.txt|Todos los archivos (*.*)|*.*",
+            Filter = "CSV (*.csv)|*.csv|JSON (*.json)|*.json|XML (*.xml)|*.xml|Texto (*.txt)|*.txt",
+            FilterIndex = 1,
             AddExtension = true,
-            DefaultExt = ".txt"
+            DefaultExt = ".csv",
+            OverwritePrompt = true
         };
 
         if (dialog.ShowDialog(this) != true)
@@ -265,9 +539,52 @@ public partial class MainWindow : Window
 
         try
         {
-            File.WriteAllLines(dialog.FileName, lines);
+            var records = rows.Select(row =>
+            {
+                var values = getFields(row);
+                return headers.Select((header, index) =>
+                        new KeyValuePair<string, string>(header, index < values.Length ? values[index] : string.Empty))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            }).ToArray();
+
+            string content;
+            switch (dialog.FilterIndex)
+            {
+                case 1:
+                    content = string.Join(",", headers.Select(EscapeCsv)) + Environment.NewLine +
+                              string.Join(Environment.NewLine, rows.Select(row =>
+                                  string.Join(",", getFields(row).Select(EscapeCsv))));
+                    break;
+
+                case 2:
+                    content = JsonSerializer.Serialize(records, new JsonSerializerOptions
+                    {
+                        WriteIndented = true
+                    });
+                    break;
+
+                case 3:
+                    content = new XDocument(
+                        new XElement(rootElement,
+                            rows.Select(row =>
+                            {
+                                var values = getFields(row);
+                                return new XElement("entry",
+                                    headers.Select((header, index) =>
+                                        new XElement(XmlConvert.EncodeLocalName(header),
+                                            index < values.Length ? values[index] : string.Empty)));
+                            }))).ToString();
+                    break;
+
+                default:
+                    content = string.Join(Environment.NewLine,
+                        rows.Select(row => string.Join("\t", getFields(row))));
+                    break;
+            }
+
+            File.WriteAllText(dialog.FileName, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             MessageBox.Show(this,
-                "Exportación completada.",
+                $"Exportación completada: {rows.Count} registros.",
                 "Monix",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -288,5 +605,19 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
+        catch (ArgumentException ex)
+        {
+            MessageBox.Show(this,
+                "El formato o la ruta de exportación no es válida.\n" + ex.Message,
+                "Monix · Error de exportación",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private static string EscapeCsv(string value)
+    {
+        var escaped = (value ?? string.Empty).Replace("\"", "\"\"");
+        return "\"" + escaped + "\"";
     }
 }

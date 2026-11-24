@@ -37,16 +37,16 @@
             </DrawingBrush.Drawing>
         </DrawingBrush>
         <DropShadowEffect x:Key="CrtPhosphorGlow"
-                          Color="#94BC88"
-                          BlurRadius="3.2"
-                          ShadowDepth="0"
-                          Opacity="0.28"
-                          RenderingBias="Performance" />
+                          Color="#A8FF9B" BlurRadius="5.6" ShadowDepth="0"
+                          Opacity="0.62" RenderingBias="Performance" />
+        <BlurEffect x:Key="CrtSurfaceSoftFocus" Radius="0.18"
+                    KernelType="Gaussian" RenderingBias="Performance" />
         <Style TargetType="{x:Type TextBlock}">
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="#87AF80" />
+            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="OpacityMask" Value="{StaticResource PageTextRaster}" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
@@ -78,7 +78,8 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              Effect="{StaticResource CrtPhosphorGlow}" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -114,7 +115,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Center" />
+                                          VerticalAlignment="Center" Effect="{StaticResource CrtPhosphorGlow}" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -136,6 +137,7 @@
                         <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
                         <Setter Property="FontSize" Value="13" />
                         <Setter Property="Padding" Value="4,2" />
+                        <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
                     </Style>
                 </Setter.Value>
             </Setter>
@@ -152,7 +154,7 @@
                                                       ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                                       ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                                       Margin="5,0,23,0" VerticalAlignment="Center"
-                                                      HorizontalAlignment="Left" />
+                                                      HorizontalAlignment="Left" Effect="{StaticResource CrtPhosphorGlow}" />
                                     <ToggleButton x:Name="DropDownToggle" Focusable="False"
                                                   ClickMode="Press" Width="20" HorizontalAlignment="Right"
                                                   Background="Transparent" BorderThickness="0"
@@ -195,7 +197,8 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Visibility="Collapsed" />
                             </Border>
-                            <ContentPresenter Margin="7,0,0,0" VerticalAlignment="Center" />
+                            <ContentPresenter Margin="7,0,0,0" VerticalAlignment="Center"
+                                              Effect="{StaticResource CrtPhosphorGlow}" />
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
@@ -268,24 +271,24 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="PageHeaderText" TargetType="{x:Type TextBlock}">
+        <Style x:Key="PageHeaderText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="Foreground" Value="#96C18B" />
             <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="Bold" />
         </Style>
-        <Style x:Key="PageSmallText" TargetType="{x:Type TextBlock}">
+        <Style x:Key="PageSmallText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="Foreground" Value="#89AF81" />
             <Setter Property="FontSize" Value="14" />
         </Style>
-        <Style x:Key="PageNavText" TargetType="{x:Type TextBlock}">
+        <Style x:Key="PageNavText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="FontSize" Value="16" />
             <Setter Property="Height" Value="31" />
             <Setter Property="Foreground" Value="#87AF80" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0" />
         </Style>
-        <Style x:Key="ProcessRowText" TargetType="{x:Type TextBlock}">
+        <Style x:Key="ProcessRowText" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="Foreground" Value="#87AF80" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Highlighted}" Value="True">
@@ -306,7 +309,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
                         <Border Background="{TemplateBinding Background}">
-                            <ContentPresenter />
+                            <ContentPresenter Effect="{StaticResource CrtPhosphorGlow}" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -327,7 +330,7 @@
             </Style.Triggers>
         </Style>
     </UserControl.Style>
-    <Viewbox Stretch="Fill" StretchDirection="Both">
+    <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Grid Width="1536" Height="1024" ClipToBounds="True">
             <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference.png"
                    Width="1536" Height="1024" Stretch="Fill" IsHitTestVisible="False" />
@@ -348,10 +351,12 @@
                     <Viewport2DVisual3D.Material>
                         <DiffuseMaterial Viewport2DVisual3D.IsVisualHostMaterial="True" Brush="White" />
                     </Viewport2DVisual3D.Material>
-                    <Canvas Width="1536" Height="1024" Background="Transparent">
+                    <Canvas Width="1536" Height="1024" Background="Transparent"
+                            Effect="{StaticResource CrtSurfaceSoftFocus}">
 
             <!-- Shared CRT title strip and live clock. -->
-            <Rectangle Canvas.Left="1056" Canvas.Top="28" Width="276" Height="38" Fill="{StaticResource PageTexture}" />
+            <TextBlock Canvas.Left="219" Canvas.Top="37" Width="150" Height="22"
+                       Text="{Binding ApplicationVersionText}" FontSize="14" Foreground="#9BC68F" FontWeight="Bold" />
             <TextBlock Canvas.Left="1070" Canvas.Top="36" Width="260" Height="22"
                        Text="{Binding CurrentClock}" FontSize="15" Foreground="#4D784A" />
 
@@ -378,23 +383,23 @@
             <Button AutomationProperties.Name="Network" Canvas.Left="58" Canvas.Top="320" Width="205" Height="31" Tag="Network" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
             <Button AutomationProperties.Name="Settings" Canvas.Left="58" Canvas.Top="351" Width="205" Height="31" Tag="Settings" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
 
-            <!-- Left-side system inventory. -->
-            <Rectangle Canvas.Left="42" Canvas.Top="431" Width="196" Height="132" Fill="{StaticResource PageTexture}" />
-            <StackPanel Canvas.Left="44" Canvas.Top="435" Width="184">
-                <TextBlock Text="ENGINE........ RUNNING" Height="19" FontSize="15" />
-                <TextBlock Text="TELEMETRY..... ACTIVE" Height="19" FontSize="15" />
-                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Height="19" FontSize="15" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="ARCH.......... x64" Height="19" FontSize="15" />
-                <TextBlock Text="{Binding ProcessorThreadsText}" Height="19" FontSize="15" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Uptime, StringFormat=UPTIME....... {0}}" Height="19" FontSize="15" />
+            <!-- The updated bitmap owns the left labels; only the masked values are live WPF text. -->
+            <StackPanel Canvas.Left="140" Canvas.Top="435" Width="92">
+                <TextBlock Text="RUNNING" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding RendererText}" Height="18" FontSize="14" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding BuildConfigurationText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding ApplicationVersionText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding ArchitectureText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding ProcessorThreadCountValueText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding Uptime}" Height="18" FontSize="14" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <Rectangle Canvas.Left="42" Canvas.Top="615" Width="196" Height="141" Fill="{StaticResource PageTexture}" />
-            <StackPanel Canvas.Left="44" Canvas.Top="619" Width="184">
-                <TextBlock Text="{Binding ProcessorName}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
-                <TextBlock Text="{Binding GraphicsAdapterName}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
-                <TextBlock Text="{Binding MemoryCapacityText, StringFormat=RAM........... {0}}" Height="22" FontSize="15" />
-                <TextBlock Text="OS............ WINDOWS 11" Height="22" FontSize="15" />
-                <TextBlock Text="{Binding NetworkIpv4, StringFormat=IP............ {0}}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" />
+            <StackPanel Canvas.Left="145" Canvas.Top="619" Width="105">
+                <TextBlock Text="{Binding OperatingSystemDisplayText}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ProcessorName}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
+                <TextBlock Text="{Binding GraphicsAdapterName}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
+                <TextBlock Text="{Binding MemoryCapacityText}" Height="22" FontSize="13" />
+                <TextBlock Text="{Binding ScreenResolutionText}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding GraphicsDriverText}" Height="22" FontSize="13" />
             </StackPanel>
 
             <!-- Dynamic application title replaces the bitmap's generic overview heading. -->
@@ -903,7 +908,6 @@
             </Grid>
 
             <!-- Right-side event stream, status rails, and drive usage remain anchored to the original bitmap. -->
-            <Rectangle Canvas.Left="1078" Canvas.Top="130" Width="407" Height="246" Fill="{StaticResource PageTexture}" />
             <ItemsControl Canvas.Left="1082" Canvas.Top="135" Width="400" Height="238" ItemsSource="{Binding RecentEvents}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -919,29 +923,43 @@
             </ItemsControl>
             <Button AutomationProperties.Name="View all events" Canvas.Left="1337" Canvas.Top="384" Width="145" Height="30" Click="ViewAllEvents_Click" Style="{StaticResource SkinHitTarget}" />
 
-            <Rectangle Canvas.Left="1080" Canvas.Top="470" Width="409" Height="118" Fill="{StaticResource PageTexture}" />
-            <StackPanel Canvas.Left="1084" Canvas.Top="472" Width="398">
-                <TextBlock Text="{Binding CpuStatusLine}" Height="20" FontSize="13" />
-                <TextBlock Text="{Binding MemoryStatusLine}" Height="20" FontSize="13" />
-                <TextBlock Text="{Binding GpuStatusLine}" Height="20" FontSize="13" />
-                <TextBlock Text="{Binding StorageStatusLine}" Height="20" FontSize="13" />
-                <TextBlock Text="{Binding NetworkStatusLine}" Height="20" FontSize="13" />
-                <TextBlock Text="{Binding ThermalStatusLine}" Height="20" FontSize="13" />
+            <Rectangle Canvas.Left="1415" Canvas.Top="469" Width="56" Height="121"
+                       Fill="{StaticResource PageTexture}" />
+            <StackPanel Canvas.Left="1415" Canvas.Top="470" Width="56">
+                <TextBlock Text="{Binding CpuStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding MemoryStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding GpuStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding StorageStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding NetworkStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding SecurityStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
             </StackPanel>
 
-            <Rectangle Canvas.Left="1080" Canvas.Top="636" Width="409" Height="110" Fill="{StaticResource PageTexture}" />
-            <TextBlock Canvas.Left="1090" Canvas.Top="654" Width="380" Height="22" Text="{Binding DiskCText}" FontSize="13" TextTrimming="CharacterEllipsis" />
-            <controls:ReferenceGauge Canvas.Left="1090" Canvas.Top="682" Width="380" Height="17" Value="{Binding DiskPercent}" />
-            <TextBlock Canvas.Left="1090" Canvas.Top="710" Width="380" Height="22" Text="{Binding DiskIoText}" FontSize="13" />
+            <ItemsControl Canvas.Left="1090" Canvas.Top="644" Width="390" Height="101"
+                          ItemsSource="{Binding DriveUsageRows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="32">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.55*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding DisplayText}" FontSize="12"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <controls:ReferenceGauge Grid.Column="1" Value="{Binding Percent}"
+                                                     Height="13" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-            <!-- Same footer and original title controls as Overview. -->
-            <Rectangle Canvas.Left="45" Canvas.Top="955" Width="1436" Height="39" Fill="{StaticResource PageTexture}" />
-            <TextBlock Canvas.Left="64" Canvas.Top="965" Width="238" Height="23" Text="MONIX CORE: RUNNING" FontSize="15" />
-            <TextBlock Canvas.Left="339" Canvas.Top="965" Width="178" Height="23" Text="{Binding Events.Count, StringFormat=EVENTS: {0}}" FontSize="15" />
-            <TextBlock Canvas.Left="524" Canvas.Top="965" Width="167" Height="23" Text="{Binding AlertCountText}" FontSize="15" />
-            <TextBlock Canvas.Left="706" Canvas.Top="965" Width="167" Height="23" Text="{Binding ErrorCountText}" FontSize="15" />
-            <TextBlock Canvas.Left="897" Canvas.Top="965" Width="248" Height="23" Text="{Binding Uptime, StringFormat=UPTIME: {0}}" FontSize="15" />
-            <TextBlock Canvas.Left="1242" Canvas.Top="965" Width="220" Height="23" Text="{Binding HardwareProviderCompactStatusText}" TextAlignment="Right" FontSize="15" />
+            <!-- Keep the rasterized footer labels; only fill the five value windows. -->
+            <TextBlock Canvas.Left="416" Canvas.Top="965" Width="94" Height="23"
+                       Text="{Binding Events.Count, StringFormat={}{0:N0}}" FontSize="15" />
+            <TextBlock Canvas.Left="653" Canvas.Top="965" Width="58" Height="23"
+                       Text="{Binding AlertCountValueText}" FontSize="15" />
+            <TextBlock Canvas.Left="841" Canvas.Top="965" Width="58" Height="23"
+                       Text="{Binding ErrorCountValueText}" FontSize="15" />
+            <TextBlock Canvas.Left="1030" Canvas.Top="965" Width="112" Height="23"
+                       Text="{Binding Uptime}" FontSize="15" />
+            <TextBlock Canvas.Left="1190" Canvas.Top="965" Width="145" Height="23"
+                       Text="{Binding RendererText}" FontSize="14" TextAlignment="Center" />
 
             <Button Canvas.Left="1370" Canvas.Top="25" Width="48" Height="49" Click="Minimize_Click" Style="{StaticResource SkinHitTarget}" />
             <Button Canvas.Left="1416" Canvas.Top="25" Width="42" Height="49" Click="Maximize_Click" Style="{StaticResource SkinHitTarget}" />

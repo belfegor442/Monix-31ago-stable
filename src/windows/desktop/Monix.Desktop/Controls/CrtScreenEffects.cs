@@ -19,6 +19,15 @@ public sealed class CrtScreenEffects : FrameworkElement
     private static readonly Brush GlassReflection = CreateGlassReflectionBrush();
     private static readonly Brush BeamTrail = CreateBeamTrailBrush();
     private static readonly Pen BeamPen = CreatePen(Color.FromArgb(0x14, 0x91, 0xFF, 0x78), 0.85);
+    private static readonly Brush[] ScreenFlickerFrames =
+    [
+        CreateBrush(Color.FromArgb(0x02, 0, 0, 0)),
+        CreateBrush(Color.FromArgb(0x03, 0, 0, 0)),
+        CreateBrush(Color.FromArgb(0x04, 0, 0, 0)),
+        CreateBrush(Color.FromArgb(0x05, 0, 0, 0)),
+        CreateBrush(Color.FromArgb(0x07, 0, 0, 0)),
+        CreateBrush(Color.FromArgb(0x09, 0, 0, 0))
+    ];
 
     private readonly DispatcherTimer _timer;
     private DateTime _animationStartedUtc;
@@ -31,10 +40,10 @@ public sealed class CrtScreenEffects : FrameworkElement
         SnapsToDevicePixels = true;
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
 
-        // The beam completes a slow sweep, so six updates per second are enough.
+        // A 96 ms cadence drives the subtle tube flicker and the slow refresh sweep.
         _timer = new DispatcherTimer(DispatcherPriority.Background)
         {
-            Interval = TimeSpan.FromMilliseconds(160)
+            Interval = TimeSpan.FromMilliseconds(96)
         };
         _timer.Tick += OnAnimationTick;
         Loaded += OnLoaded;
@@ -108,7 +117,25 @@ public sealed class CrtScreenEffects : FrameworkElement
         drawingContext.DrawRectangle(Vignette, null, bounds);
 
         var elapsed = _hasStarted ? (DateTime.UtcNow - _animationStartedUtc).TotalSeconds : 0;
+        DrawScreenFlicker(drawingContext, bounds, elapsed);
         DrawRefreshPass(drawingContext, width, height, elapsed);
+    }
+
+    private static void DrawScreenFlicker(DrawingContext context, Rect bounds, double elapsed)
+    {
+        var signal =
+            Math.Sin(elapsed * 8.15) * 0.56 +
+            Math.Sin(elapsed * 19.7) * 0.29 +
+            Math.Sin(elapsed * 3.1) * 0.15;
+        var normalized = Math.Clamp((signal + 1.0) * 0.5, 0.0, 1.0);
+        var frame = (int)Math.Round(normalized * (ScreenFlickerFrames.Length - 1));
+
+        // A brief, irregular phosphor dip is deliberately rare and very low amplitude.
+        var pulse = elapsed % 7.35;
+        if (pulse is > 6.92 and < 7.02)
+            frame = Math.Min(ScreenFlickerFrames.Length - 1, frame + 1);
+
+        context.DrawRectangle(ScreenFlickerFrames[frame], null, bounds);
     }
 
     private static void DrawRefreshPass(DrawingContext context, double width, double height, double elapsed)

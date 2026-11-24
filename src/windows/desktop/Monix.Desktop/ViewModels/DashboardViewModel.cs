@@ -122,6 +122,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string? _lastTelemetryError;
     private DateTime _lastTelemetryErrorUtc = DateTime.MinValue;
     private DateTime _lastHardwareSensorUiUpdateUtc = DateTime.MinValue;
+    private DateTime _lastDriveUsageRefreshUtc = DateTime.MinValue;
     private int _selectedProcessDetailsPid = -1;
     private string? _selectedProcessDetailsName;
     private DateTime _selectedProcessDetailsLastReadUtc = DateTime.MinValue;
@@ -149,6 +150,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         ThermalSensors = new ObservableCollection<HardwareSensorRow>();
         VoltageSensors = new ObservableCollection<HardwareSensorRow>();
         FanSensors = new ObservableCollection<HardwareSensorRow>();
+        DriveUsageRows = new ObservableCollection<DriveUsageRow>();
         MotherboardManufacturerText = ReadBiosValue("BaseBoardManufacturer");
         MotherboardModelText = ReadBiosValue("BaseBoardProduct");
         MotherboardRevisionText = ReadBiosValue("BaseBoardVersion");
@@ -192,6 +194,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<HardwareSensorRow> ThermalSensors { get; }
     public ObservableCollection<HardwareSensorRow> VoltageSensors { get; }
     public ObservableCollection<HardwareSensorRow> FanSensors { get; }
+    public ObservableCollection<DriveUsageRow> DriveUsageRows { get; }
     public ObservableCollection<LogFrequencyRow> LogFrequencyRows { get; } = new();
     public ObservableCollection<string> SelectedProcessTreeRows { get; } = new();
     public IReadOnlyList<LogRow> ExportableLogs => _filteredLogs.ToArray();
@@ -252,7 +255,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public bool IsEventLogSourceActive
     {
         get => _eventLogSourceActive;
-        private set => SetField(ref _eventLogSourceActive, value);
+        private set
+        {
+            if (SetField(ref _eventLogSourceActive, value))
+                OnPropertyChanged(nameof(SecurityStatusBadgeText));
+        }
     }
 
     public bool IsNetworkSourceActive
@@ -413,6 +420,36 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string HardwareProviderStatusText { get => _hardwareProviderStatusText; private set => SetField(ref _hardwareProviderStatusText, value); }
     public string HardwareProviderCompactStatusText => HardwareProviderStartedDisplay(_hardwareProviderStatusText);
     public string HardwareSensorSummary { get => _hardwareSensorSummary; private set => SetField(ref _hardwareSensorSummary, value); }
+    public string ApplicationVersionText =>
+        typeof(DashboardViewModel).Assembly.GetName().Version?.ToString(3) ?? "N/D";
+    public string RendererText => "WPF / D3D";
+    public string BuildConfigurationText
+    {
+        get
+        {
+#if DEBUG
+            return "DEBUG";
+#else
+            return "RELEASE";
+#endif
+        }
+    }
+    public string ArchitectureText => Environment.Is64BitProcess ? "x64" : "x86";
+    public string ProcessorThreadCountValueText
+    {
+        get
+        {
+            var digits = new string(ProcessorThreadsText.TakeWhile(char.IsDigit).ToArray());
+            return int.TryParse(digits, out var count)
+                ? count.ToString("00", System.Globalization.CultureInfo.InvariantCulture)
+                : Environment.ProcessorCount.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+    public string OperatingSystemDisplayText => Environment.OSVersion.Version.Build >= 22000 ? "WINDOWS 11" : "WINDOWS 10";
+    public string ScreenResolutionText => $"{(int)System.Windows.SystemParameters.PrimaryScreenWidth}x{(int)System.Windows.SystemParameters.PrimaryScreenHeight}";
+    public string GraphicsDriverText => "N/D";
+    public string AlertCountValueText => _alertCount.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+    public string ErrorCountValueText => _errorCount.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
     public string MotherboardManufacturerText { get; }
     public string MotherboardModelText { get; }
     public string MotherboardRevisionText { get; }
@@ -434,6 +471,26 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string DiskReadSpeedText => $"Read Speed: {ExtractDiskRate(DiskIoText, "R:")}";
     public string DiskWriteSpeedText => $"Write Speed: {ExtractDiskRate(DiskIoText, "W:")}";
     public string LogVolumeDisplayText => $"Log Volume (6H): {LogVolumeText}";
+    public string CpuPercentValueText => CpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string GpuPercentValueText => GpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string RamPercentValueText => RamPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string GpuMemoryPercentValueText => RemoveDisplayUnit(GpuMemoryPercentText, "%");
+    public string CpuClockValueText => RemoveDisplayUnit(CpuClockText, "GHz");
+    public string CpuTemperatureValueText => RemoveDisplayUnit(CpuTemperatureText, "°C");
+    public string GpuTemperatureValueText => RemoveDisplayUnit(GpuTemperatureText, "°C");
+    public string GpuMemoryValueText => RemoveDisplayUnit(GpuMemoryText, "GB VRAM", "GB");
+    public string MemoryUsedValueText => RemoveDisplayUnit(MemoryUsedText, "GB");
+    public string MemoryCapacityValueText => RemoveDisplayUnit(MemoryCapacityText, "GB");
+    public string NetworkDownloadValueText => RemoveDisplayUnit(NetworkDownloadText, "Mbps");
+    public string NetworkUploadValueText => RemoveDisplayUnit(NetworkUploadText, "Mbps");
+    public string GpuFrameTimeText => "N/D";
+
+    private static string RemoveDisplayUnit(string value, params string[] units)
+    {
+        foreach (var unit in units)
+            value = value.Replace(unit, string.Empty, StringComparison.OrdinalIgnoreCase);
+        return value.Trim();
+    }
 
     private static string ExtractDiskRate(string value, string marker)
     {
@@ -734,6 +791,22 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string ThermalStatusLine => !_maximumTemperatureCelsius.HasValue
         ? "THERMAL........... N/D  [ N/D ]"
         : $"THERMAL........... {_maximumTemperatureCelsius.Value:0.0} C  [ {(_maximumTemperatureCelsius.Value >= TemperatureWarningThreshold ? "WARN" : "OK")} ]";
+    public string CpuStatusBadgeText => ExtractStatusBadge(CpuStatusLine);
+    public string MemoryStatusBadgeText => ExtractStatusBadge(MemoryStatusLine);
+    public string GpuStatusBadgeText => ExtractStatusBadge(GpuStatusLine);
+    public string StorageStatusBadgeText => ExtractStatusBadge(StorageStatusLine);
+    public string NetworkStatusBadgeText => ExtractStatusBadge(NetworkStatusLine);
+    public string SecurityStatusBadgeText => IsEventLogSourceActive ? "[ OK ]" : "[ N/D ]";
+
+    private static string ExtractStatusBadge(string statusLine)
+    {
+        var start = statusLine.LastIndexOf('[');
+        var end = statusLine.LastIndexOf(']');
+        return start >= 0 && end > start
+            ? statusLine[start..(end + 1)]
+            : "[ N/D ]";
+    }
+
     public string SensorStatusLine => IsHardwareSourceActive
         ? $"SENSORS........... {HardwareSensors.Count} ONLINE"
         : "SENSORS........... OFFLINE";
@@ -952,6 +1025,54 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         AddLog("Telemetry", "ERROR", "CAPTURE", $"No se pudo actualizar la telemetría: {message}");
     }
 
+    private void RefreshDriveUsageRows()
+    {
+        var now = DateTime.UtcNow;
+        if (now - _lastDriveUsageRefreshUtc < TimeSpan.FromSeconds(15))
+            return;
+
+        _lastDriveUsageRefreshUtc = now;
+        var rows = new List<DriveUsageRow>();
+
+        try
+        {
+            foreach (var drive in DriveInfo.GetDrives()
+                         .Where(item => item.DriveType == DriveType.Fixed)
+                         .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (!drive.IsReady || drive.TotalSize <= 0)
+                        continue;
+
+                    var total = (ulong)drive.TotalSize;
+                    var free = (ulong)Math.Max(0, drive.TotalFreeSpace);
+                    var used = total > free ? total - free : 0;
+                    var percent = (int)Math.Clamp(Math.Round(used / (double)total * 100), 0, 100);
+                    rows.Add(new DriveUsageRow(
+                        $"{drive.Name.TrimEnd(Path.DirectorySeparatorChar)}  {FormatBytes(used)} / {FormatBytes(total)} ({percent}%)",
+                        percent));
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+
+        DriveUsageRows.Clear();
+        foreach (var row in rows.Take(3))
+            DriveUsageRows.Add(row);
+    }
+
     private void ApplySnapshot(SystemTelemetrySnapshot snapshot)
     {
         CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
@@ -988,6 +1109,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         DiskIoText = snapshot.DiskReadMbPerSecond.HasValue || snapshot.DiskWriteMbPerSecond.HasValue
             ? $"R: {FormatRate(snapshot.DiskReadMbPerSecond)}  W: {FormatRate(snapshot.DiskWriteMbPerSecond)}"
             : "R/W: N/D";
+        RefreshDriveUsageRows();
         NetworkAdapter = snapshot.NetworkAdapter;
         NetworkIpv4 = snapshot.NetworkIpv4;
         NetworkDns = snapshot.NetworkDns;
@@ -1091,6 +1213,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(StorageStatusLine));
         OnPropertyChanged(nameof(NetworkStatusLine));
         OnPropertyChanged(nameof(ThermalStatusLine));
+        OnPropertyChanged(nameof(CpuStatusBadgeText));
+        OnPropertyChanged(nameof(MemoryStatusBadgeText));
+        OnPropertyChanged(nameof(GpuStatusBadgeText));
+        OnPropertyChanged(nameof(StorageStatusBadgeText));
+        OnPropertyChanged(nameof(NetworkStatusBadgeText));
+        OnPropertyChanged(nameof(SecurityStatusBadgeText));
         OnPropertyChanged(nameof(SensorStatusLine));
     }
 
@@ -1733,6 +1861,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         AlertCountText = $"Alertas: {_alertCount}";
         ErrorCountText = $"Errores: {_errorCount}";
         CriticalCountText = $"Críticos: {_criticalCount}";
+        OnPropertyChanged(nameof(AlertCountValueText));
+        OnPropertyChanged(nameof(ErrorCountValueText));
         SystemStatusText = _alertCount > 0
             ? "ALERT: MONITORING THRESHOLD EXCEEDED"
             : "MONITORING ACTIVE · NO THRESHOLDS EXCEEDED";
@@ -2552,3 +2682,5 @@ public sealed record EventRow(
         return brush;
     }
 }
+
+public sealed record DriveUsageRow(string DisplayText, int Percent);

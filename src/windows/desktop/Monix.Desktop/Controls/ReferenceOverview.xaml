@@ -21,16 +21,16 @@
             </DrawingBrush.Drawing>
         </DrawingBrush>
         <DropShadowEffect x:Key="CrtPhosphorGlow"
-                          Color="#69FF65"
-                          BlurRadius="5.2"
-                          ShadowDepth="0"
-                          Opacity="0.58"
-                          RenderingBias="Performance" />
+                          Color="#A8FF9B" BlurRadius="5.6" ShadowDepth="0"
+                          Opacity="0.62" RenderingBias="Performance" />
+        <BlurEffect x:Key="CrtSurfaceSoftFocus" Radius="0.18"
+                    KernelType="Gaussian" RenderingBias="Performance" />
         <Style TargetType="{x:Type TextBlock}">
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
             <Setter Property="Foreground" Value="#43F43A" />
+            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="OpacityMask" Value="{StaticResource CrtTextRaster}" />
         </Style>
@@ -55,7 +55,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
                         <Border Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Effect="{StaticResource CrtPhosphorGlow}" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -72,13 +73,34 @@
             </Style.Triggers>
         </Style>
     </UserControl.Style>
-    <Viewbox Stretch="Fill" StretchDirection="Both">
-        <Canvas Width="1536" Height="1024" Background="#000200" ClipToBounds="True">
+    <Viewbox Stretch="Uniform" StretchDirection="Both">
+        <Grid Width="1536" Height="1024" ClipToBounds="True">
             <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference.png"
                    Width="1536" Height="1024" Stretch="Fill" IsHitTestVisible="False" />
+            <Viewport3D x:Name="CrtSurfaceViewport" ClipToBounds="True" IsHitTestVisible="True">
+                <Viewport3D.Camera>
+                    <OrthographicCamera Position="0,0,2400" LookDirection="0,0,-2400"
+                                        UpDirection="0,1,0" Width="1536" />
+                </Viewport3D.Camera>
+                <ModelVisual3D>
+                    <ModelVisual3D.Content>
+                        <AmbientLight Color="#FFFFFFFF" />
+                    </ModelVisual3D.Content>
+                </ModelVisual3D>
+                <Viewport2DVisual3D x:Name="CrtOverlaySurface">
+                    <Viewport2DVisual3D.Geometry>
+                        <MeshGeometry3D />
+                    </Viewport2DVisual3D.Geometry>
+                    <Viewport2DVisual3D.Material>
+                        <DiffuseMaterial Viewport2DVisual3D.IsVisualHostMaterial="True" Brush="White" />
+                    </Viewport2DVisual3D.Material>
+                    <Canvas Width="1536" Height="1024" Background="Transparent"
+                            Effect="{StaticResource CrtSurfaceSoftFocus}">
 
             <!-- Replace only live data fields. The original bitmap supplies the complete CRT frame and panel artwork. -->
-            <Rectangle Canvas.Left="1056" Canvas.Top="28" Width="276" Height="38" Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="219" Canvas.Top="37" Width="150" Height="22"
+                       Text="{Binding ApplicationVersionText}" FontSize="14" Foreground="#43F43A"
+                       FontWeight="Bold" />
             <TextBlock Canvas.Left="1070" Canvas.Top="36" Width="260" Height="22"
                        Text="{Binding CurrentClock}" FontFamily="{DynamicResource MonixFont}"
                        FontSize="15" FontWeight="Bold" Foreground="#43F43A" />
@@ -106,86 +128,80 @@
             <Button AutomationProperties.Name="Network" Canvas.Left="58" Canvas.Top="320" Width="205" Height="31" Tag="Network" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
             <Button AutomationProperties.Name="Settings" Canvas.Left="58" Canvas.Top="351" Width="205" Height="27" Tag="Settings" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
 
-            <!-- Live Monix core and real machine inventory. -->
-            <Rectangle Canvas.Left="42" Canvas.Top="431" Width="196" Height="132" Fill="{StaticResource CrtMaskTexture}" />
-            <StackPanel Canvas.Left="44" Canvas.Top="435" Width="184">
-                <TextBlock Text="ENGINE........ RUNNING" Height="19" FontSize="15" />
-                <TextBlock Text="TELEMETRY..... ACTIVE" Height="19" FontSize="15" />
-                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Height="19" FontSize="15" />
-                <TextBlock Text="ARCH.......... x64" Height="19" FontSize="15" />
-                <TextBlock Text="{Binding ProcessorThreadsText}" Height="19" FontSize="15" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding Uptime, StringFormat=UPTIME....... {0}}" Height="19" FontSize="15" />
+            <!-- The updated bitmap owns these labels; only the black value cells are populated here. -->
+            <StackPanel Canvas.Left="140" Canvas.Top="435" Width="92">
+                <TextBlock Text="RUNNING" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding RendererText}" Height="18" FontSize="14" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding BuildConfigurationText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding ApplicationVersionText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding ArchitectureText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding ProcessorThreadCountValueText}" Height="18" FontSize="14" />
+                <TextBlock Text="{Binding Uptime}" Height="18" FontSize="14" TextTrimming="CharacterEllipsis" />
             </StackPanel>
 
-            <Rectangle Canvas.Left="42" Canvas.Top="615" Width="196" Height="141" Fill="{StaticResource CrtMaskTexture}" />
-            <StackPanel Canvas.Left="44" Canvas.Top="619" Width="184">
-                <TextBlock Text="{Binding ProcessorName}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
-                <TextBlock Text="{Binding GraphicsAdapterName}" Height="22" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
-                <TextBlock Text="{Binding MemoryCapacityText, StringFormat=RAM........... {0}}" Height="22" FontSize="15" />
-                <TextBlock Text="OS............ WINDOWS 11" Height="22" FontSize="15" />
-                <TextBlock Text="{Binding NetworkIpv4, StringFormat=IP............ {0}}" Height="22" FontSize="15" />
+            <StackPanel Canvas.Left="145" Canvas.Top="619" Width="105">
+                <TextBlock Text="{Binding OperatingSystemDisplayText}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ProcessorName}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
+                <TextBlock Text="{Binding GraphicsAdapterName}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
+                <TextBlock Text="{Binding MemoryCapacityText}" Height="22" FontSize="13" />
+                <TextBlock Text="{Binding ScreenResolutionText}" Height="22" FontSize="13" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding GraphicsDriverText}" Height="22" FontSize="13" />
             </StackPanel>
-            <Rectangle Canvas.Left="238" Canvas.Top="638" Width="2" Height="14"
-                       Fill="{StaticResource CrtMaskTexture}" IsHitTestVisible="False" />
 
-            <!-- Four original metric-card frames. -->
-            <Rectangle Canvas.Left="304" Canvas.Top="160" Width="153" Height="131" Fill="{StaticResource CrtMaskTexture}" />
-            <TextBlock Canvas.Left="312" Canvas.Top="165" Width="137" Height="46"
-                       Text="{Binding CpuPercentText}" TextAlignment="Center" FontSize="34"
+            <!-- The bitmap prints the unit labels; WPF supplies only live numeric values. -->
+            <TextBlock Canvas.Left="311" Canvas.Top="165" Width="80" Height="46"
+                       Text="{Binding CpuPercentValueText}" TextAlignment="Right" FontSize="34"
                        Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceBarGraph Canvas.Left="311" Canvas.Top="216" Width="145" Height="39"
                                         Values="{Binding CpuHistory}" />
-            <TextBlock Canvas.Left="300" Canvas.Top="266" Width="160" Height="19"
-                       Text="{Binding CpuClockText}" FontSize="15" Foreground="#43F43A" />
-            <TextBlock Canvas.Left="386" Canvas.Top="266" Width="72" Height="19"
-                       Text="{Binding CpuTemperatureText}" TextAlignment="Right" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="307" Canvas.Top="266" Width="45" Height="19"
+                       Text="{Binding CpuClockValueText}" TextAlignment="Right" FontSize="15" />
+            <TextBlock Canvas.Left="400" Canvas.Top="266" Width="32" Height="19"
+                       Text="{Binding CpuTemperatureValueText}" TextAlignment="Right" FontSize="15" />
 
-            <Rectangle Canvas.Left="489" Canvas.Top="160" Width="174" Height="131" Fill="{StaticResource CrtMaskTexture}" />
-            <TextBlock Canvas.Left="495" Canvas.Top="165" Width="162" Height="46"
+            <!-- The updated bitmap still contains an old sample value here; mask only that one value cell. -->
+            <Rectangle Canvas.Left="493" Canvas.Top="159" Width="164" Height="47"
+                       Fill="{StaticResource CrtMaskTexture}" />
+            <TextBlock Canvas.Left="496" Canvas.Top="165" Width="150" Height="46"
                        Text="{Binding MemoryUsedText}" TextAlignment="Center" FontSize="26"
                        Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceGauge Canvas.Left="495" Canvas.Top="221" Width="162" Height="18"
                                      Value="{Binding RamPercent}" />
-            <TextBlock Canvas.Left="493" Canvas.Top="266" Width="163" Height="18"
-                       Text="{Binding MemoryCapacityText}" FontSize="15" Foreground="#43F43A" />
-            <TextBlock Canvas.Left="611" Canvas.Top="266" Width="49" Height="18"
-                       Text="{Binding RamPercentText}" TextAlignment="Right" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="495" Canvas.Top="266" Width="40" Height="18"
+                       Text="{Binding MemoryCapacityValueText}" TextAlignment="Right" FontSize="15" />
+            <TextBlock Canvas.Left="604" Canvas.Top="266" Width="34" Height="18"
+                       Text="{Binding RamPercentValueText}" TextAlignment="Right" FontSize="15" />
 
-            <Rectangle Canvas.Left="688" Canvas.Top="160" Width="165" Height="131" Fill="{StaticResource CrtMaskTexture}" />
-            <TextBlock Canvas.Left="693" Canvas.Top="165" Width="155" Height="46"
-                       Text="{Binding GpuPercentText}" TextAlignment="Center" FontSize="34"
+            <TextBlock Canvas.Left="705" Canvas.Top="165" Width="71" Height="46"
+                       Text="{Binding GpuPercentValueText}" TextAlignment="Right" FontSize="34"
                        Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceBarGraph Canvas.Left="694" Canvas.Top="216" Width="155" Height="39"
                                         Values="{Binding GpuHistory}" />
-            <TextBlock Canvas.Left="689" Canvas.Top="266" Width="158" Height="18"
-                       Text="{Binding GpuTemperatureText}" FontSize="15" Foreground="#43F43A" />
+            <TextBlock Canvas.Left="736" Canvas.Top="266" Width="44" Height="18"
+                       Text="{Binding GpuTemperatureValueText}" TextAlignment="Right" FontSize="15" />
 
-            <Rectangle Canvas.Left="872" Canvas.Top="160" Width="166" Height="131" Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="876" Canvas.Top="164" Width="157" Height="43"
                        Text="{Binding NetworkDownloadText}" TextAlignment="Center" FontSize="20"
                        Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferencePlot Canvas.Left="879" Canvas.Top="211" Width="151" Height="43"
                                     CpuValues="{Binding NetworkDownHistory}" />
             <TextBlock Canvas.Left="877" Canvas.Top="265" Width="157" Height="19"
-                       Text="{Binding NetworkUploadText}" FontSize="15" Foreground="#43F43A" />
+                       Text="{Binding NetworkUploadText}" FontSize="15" />
 
-            <!-- The reference performance plot is retained; only its sample traces are replaced by live telemetry. -->
-            <Rectangle Canvas.Left="337" Canvas.Top="355" Width="535" Height="149" Fill="{StaticResource CrtMaskTexture}" />
+            <!-- Plot lines are live; axes, title and legend labels are supplied by the raster bitmap. -->
             <controls:ReferencePlot Canvas.Left="337" Canvas.Top="355" Width="535" Height="149"
                                     CpuValues="{Binding CpuHistory}"
                                     GpuValues="{Binding GpuHistory}"
                                     RamValues="{Binding RamPercentHistory}"
                                     VramValues="{Binding VramPercentHistory}" />
-            <Rectangle Canvas.Left="889" Canvas.Top="368" Width="172" Height="137" Fill="{StaticResource CrtMaskTexture}" />
-            <StackPanel Canvas.Left="895" Canvas.Top="379" Width="165">
-                <TextBlock Text="{Binding CpuPercentText, StringFormat=--- CPU   {0}}" Height="37" FontSize="15" />
-                <TextBlock Text="{Binding GpuPercentText, StringFormat=--- GPU   {0}}" Height="37" FontSize="15" />
-                <TextBlock Text="{Binding RamPercentText, StringFormat=--- RAM   {0}}" Height="37" FontSize="15" />
-                <TextBlock Text="{Binding GpuMemoryPercentText, StringFormat=--- VRAM  {0}}" Height="37" FontSize="15" />
+            <StackPanel Canvas.Left="973" Canvas.Top="379" Width="34">
+                <TextBlock Text="{Binding CpuPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
+                <TextBlock Text="{Binding GpuPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
+                <TextBlock Text="{Binding RamPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
+                <TextBlock Text="{Binding GpuMemoryPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
             </StackPanel>
 
             <!-- Five highest-CPU processes, refreshed from the real process snapshot. -->
-            <Rectangle Canvas.Left="286" Canvas.Top="605" Width="510" Height="133" Fill="{StaticResource CrtMaskTexture}" />
             <ItemsControl Canvas.Left="294" Canvas.Top="611" Width="503" Height="126"
                           ItemsSource="{Binding OverviewProcesses}">
                 <ItemsControl.ItemTemplate>
@@ -216,16 +232,10 @@
 
 
             <!-- The small frame is relabelled because Monix does not measure GPU frame-time. -->
-            <Rectangle Canvas.Left="817" Canvas.Top="550" Width="244" Height="111" Fill="{StaticResource CrtMaskTexture}" />
-            <TextBlock Canvas.Left="819" Canvas.Top="547" Width="236" Height="22"
-                       Text="GPU / THERMAL" FontSize="15" Foreground="#43F43A" />
-            <TextBlock Canvas.Left="819" Canvas.Top="573" Width="235" Height="26"
-                       Text="{Binding GpuTemperatureText}" FontSize="21" Foreground="#43F43A" />
-            <controls:ReferencePlot Canvas.Left="826" Canvas.Top="603" Width="224" Height="48"
-                                    CpuValues="{Binding GpuHistory}" />
+            <TextBlock Canvas.Left="819" Canvas.Top="573" Width="64" Height="26"
+                       Text="{Binding GpuFrameTimeText}" FontSize="21" Foreground="#43F43A" />
 
             <!-- Memory instrument uses the real installed and used memory values. -->
-            <Rectangle Canvas.Left="817" Canvas.Top="682" Width="244" Height="64" Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="819" Canvas.Top="681" Width="235" Height="20"
                        Text="{Binding MemoryUsageText}" FontSize="15" Foreground="#43F43A" />
             <controls:ReferenceGauge Canvas.Left="822" Canvas.Top="708" Width="229" Height="17"
@@ -234,7 +244,6 @@
                        Text="{Binding MemoryCapacityText}" FontSize="15" Foreground="#2B8F27" />
 
             <!-- Live Windows Event Log sample; providers are grouped by their actual source category. -->
-            <Rectangle Canvas.Left="1078" Canvas.Top="130" Width="407" Height="246" Fill="{StaticResource CrtMaskTexture}" />
             <ItemsControl Canvas.Left="1080" Canvas.Top="135" Width="405" Height="240"
                           ItemsSource="{Binding RecentEvents}">
                 <ItemsControl.ItemTemplate>
@@ -258,29 +267,35 @@
                     Click="ViewAllEvents_Click" Style="{StaticResource SkinHitTarget}" />
 
 
-            <!-- Threshold-aware status values replace the static OK values in the reference bitmap. -->
-            <Rectangle Canvas.Left="1080" Canvas.Top="470" Width="409" Height="118" Fill="{StaticResource CrtMaskTexture}" />
-            <StackPanel Canvas.Left="1082" Canvas.Top="471" Width="400">
-                <TextBlock Text="{Binding CpuStatusLine}" Height="20" FontSize="15" />
-                <TextBlock Text="{Binding MemoryStatusLine}" Height="20" FontSize="15" />
-                <TextBlock Text="{Binding GpuStatusLine}" Height="20" FontSize="15" />
-                <TextBlock Text="{Binding StorageStatusLine}" Height="20" FontSize="15" />
-                <TextBlock Text="{Binding NetworkStatusLine}" Height="20" FontSize="15" />
+            <!-- Status labels are rasterized in the bitmap; only the live result badges occupy these cells. -->
+            <Rectangle Canvas.Left="1415" Canvas.Top="469" Width="56" Height="121"
+                       Fill="{StaticResource CrtMaskTexture}" />
+            <StackPanel Canvas.Left="1415" Canvas.Top="470" Width="56">
+                <TextBlock Text="{Binding CpuStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding MemoryStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding GpuStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding StorageStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding NetworkStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
+                <TextBlock Text="{Binding SecurityStatusBadgeText}" Height="20" FontSize="13" TextAlignment="Center" />
             </StackPanel>
-            <TextBlock Canvas.Left="1082" Canvas.Top="571" Width="400" Height="19"
-                       Text="{Binding ThermalStatusLine}" FontSize="15" />
 
-            <!-- Actual system-drive capacity and transfer-rate state. -->
-            <Rectangle Canvas.Left="1080" Canvas.Top="636" Width="409" Height="110" Fill="{StaticResource CrtMaskTexture}" />
-            <TextBlock Canvas.Left="1090" Canvas.Top="657" Width="380" Height="22"
-                       Text="{Binding DiskCText}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
-            <controls:ReferenceGauge Canvas.Left="1090" Canvas.Top="687" Width="380" Height="17"
-                                     Value="{Binding DiskPercent}" />
-            <TextBlock Canvas.Left="1090" Canvas.Top="714" Width="380" Height="24"
-                       Text="{Binding DiskIoText}" FontSize="15" Foreground="#43F43A" />
+            <!-- C:, D: and E: usage comes from ready fixed volumes on this machine. -->
+            <ItemsControl Canvas.Left="1090" Canvas.Top="644" Width="390" Height="101"
+                          ItemsSource="{Binding DriveUsageRows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="32">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.55*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding DisplayText}" FontSize="12"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <controls:ReferenceGauge Grid.Column="1" Value="{Binding Percent}"
+                                                     Height="13" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <!-- Session log, live and selectable through the full Log page. -->
-            <Rectangle Canvas.Left="286" Canvas.Top="800" Width="1195" Height="134" Fill="{StaticResource CrtMaskTexture}" />
             <ItemsControl Canvas.Left="293" Canvas.Top="813" Width="1180" Height="120"
                           ItemsSource="{Binding Logs}">
                 <ItemsControl.ItemTemplate>
@@ -303,21 +318,17 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <!-- Real session counters overwrite the example values in the source footer. -->
-            <Rectangle Canvas.Left="45" Canvas.Top="955" Width="1436" Height="39" Fill="{StaticResource CrtMaskTexture}" />
-            <TextBlock Canvas.Left="64" Canvas.Top="965" Width="238" Height="23"
-                       Text="MONIX CORE: RUNNING" FontSize="15" Foreground="#43F43A" />
-            <TextBlock Canvas.Left="339" Canvas.Top="965" Width="178" Height="23"
-                       Text="{Binding Events.Count, StringFormat=EVENTS: {0}}" FontSize="15" />
-            <TextBlock Canvas.Left="524" Canvas.Top="965" Width="167" Height="23"
-                       Text="{Binding AlertCountText}" FontSize="15" />
-            <TextBlock Canvas.Left="706" Canvas.Top="965" Width="167" Height="23"
-                       Text="{Binding ErrorCountText}" FontSize="15" />
-            <TextBlock Canvas.Left="897" Canvas.Top="965" Width="248" Height="23"
-                       Text="{Binding Uptime, StringFormat=UPTIME: {0}}" FontSize="15" />
-            <TextBlock Canvas.Left="1242" Canvas.Top="965" Width="220" Height="23"
-                       Text="{Binding HardwareProviderCompactStatusText}" TextAlignment="Right"
-                       FontSize="15" Foreground="#43F43A" />
+            <!-- The source bitmap contains the footer labels; populate only its five black value cells. -->
+            <TextBlock Canvas.Left="416" Canvas.Top="965" Width="94" Height="23"
+                       Text="{Binding Events.Count, StringFormat={}{0:N0}}" FontSize="15" />
+            <TextBlock Canvas.Left="653" Canvas.Top="965" Width="58" Height="23"
+                       Text="{Binding AlertCountValueText}" FontSize="15" />
+            <TextBlock Canvas.Left="841" Canvas.Top="965" Width="58" Height="23"
+                       Text="{Binding ErrorCountValueText}" FontSize="15" />
+            <TextBlock Canvas.Left="1030" Canvas.Top="965" Width="112" Height="23"
+                       Text="{Binding Uptime}" FontSize="15" />
+            <TextBlock Canvas.Left="1190" Canvas.Top="965" Width="145" Height="23"
+                       Text="{Binding RendererText}" FontSize="14" TextAlignment="Center" />
 
             <!-- Clickable original title-strip controls. -->
             <Button Canvas.Left="1370" Canvas.Top="25" Width="48" Height="49"
@@ -329,6 +340,9 @@
 
             <!-- Shared glass, scanline, aperture-grille and phosphor treatment. -->
             <controls:CrtScreenEffects Canvas.Left="0" Canvas.Top="0" Width="1536" Height="1024" />
-        </Canvas>
+                    </Canvas>
+                </Viewport2DVisual3D>
+            </Viewport3D>
+        </Grid>
     </Viewbox>
 </UserControl>

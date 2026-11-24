@@ -33,6 +33,11 @@ public partial class MainWindow : Window
 
     private int _fontPresetIndex = 6;
     private readonly DashboardViewModel _viewModel;
+    private readonly Brush? _classicSurfaceBackground;
+    private readonly double _classicWindowWidth;
+    private readonly double _classicWindowHeight;
+    private readonly double _classicMinimumWidth;
+    private readonly double _classicMinimumHeight;
     private readonly DispatcherTimer _telemetryTimer;
     private readonly DispatcherTimer _eventLogTimer;
     private Forms.NotifyIcon? _trayIcon;
@@ -43,12 +48,18 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _classicSurfaceBackground = AppSurface.Background;
+        _classicWindowWidth = Width;
+        _classicWindowHeight = Height;
+        _classicMinimumWidth = MinWidth;
+        _classicMinimumHeight = MinHeight;
         SelectFontPreset(_fontPresetIndex);
         AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(Window_OnPreviewKeyDown), handledEventsToo: true);
 
         _viewModel = new DashboardViewModel();
         DataContext = _viewModel;
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ApplyVisualTheme();
         UpdateNavigationSelection();
         InitializeTrayIcon();
         Closing += Window_OnClosing;
@@ -261,9 +272,11 @@ public partial class MainWindow : Window
 
     private void UpdateNavigationSelection()
     {
-        var green = (Brush)FindResource("CrtGreen");
-        var bright = (Brush)FindResource("CrtBright");
-        var black = (Brush)FindResource("CrtBlack");
+        var carbon = string.Equals(_viewModel.ThemeName, "CarbonStudio", StringComparison.Ordinal);
+        var green = carbon ? new SolidColorBrush(Color.FromRgb(66, 197, 174)) : (Brush)FindResource("CrtGreen");
+        var bright = carbon ? new SolidColorBrush(Color.FromRgb(242, 246, 250)) : (Brush)FindResource("CrtBright");
+        var black = carbon ? new SolidColorBrush(Color.FromRgb(19, 32, 43)) : (Brush)FindResource("CrtBlack");
+        var selectedFill = carbon ? new SolidColorBrush(Color.FromRgb(31, 57, 67)) : bright;
         var transparent = Brushes.Transparent;
 
         foreach (var button in MainNavigationPanel.Children.OfType<Button>())
@@ -273,9 +286,9 @@ public partial class MainWindow : Window
                 _viewModel.SelectedPage,
                 StringComparison.Ordinal);
 
-            button.BorderBrush = selected ? bright : transparent;
-            button.Foreground = selected ? black : green;
-            button.Background = selected ? bright : transparent;
+            button.BorderBrush = selected ? (carbon ? green : bright) : transparent;
+            button.Foreground = selected ? (carbon ? bright : black) : (carbon ? new SolidColorBrush(Color.FromRgb(130, 150, 168)) : green);
+            button.Background = selected ? selectedFill : transparent;
         }
     }
 
@@ -283,6 +296,52 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: string tab })
             _viewModel.SelectSettingsTab(tab);
+    }
+
+    private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
+        SelectVisualTheme("CrtClassic");
+
+    private void ThemeCarbon_Click(object sender, RoutedEventArgs e) =>
+        SelectVisualTheme("CarbonStudio");
+
+    public void SelectVisualTheme(string theme) =>
+        _viewModel.ThemeName = theme;
+
+    private void ApplyVisualTheme()
+    {
+        var carbon = string.Equals(_viewModel.ThemeName, "CarbonStudio", StringComparison.Ordinal);
+        if (carbon)
+        {
+            CarbonShell.Visibility = Visibility.Visible;
+            LegacyShell.Visibility = Visibility.Collapsed;
+            ReferenceOverviewSkin.Visibility = Visibility.Collapsed;
+            ReferencePageSkin.Visibility = Visibility.Collapsed;
+            var workArea = SystemParameters.WorkArea;
+            MinWidth = 980;
+            MinHeight = 650;
+            Width = Math.Min(1440, Math.Max(980, workArea.Width - 64));
+            Height = Math.Min(900, Math.Max(650, workArea.Height - 64));
+            WindowState = WindowState.Normal;
+            AppSurface.Background = new SolidColorBrush(Color.FromRgb(11, 18, 26));
+        }
+        else
+        {
+            CarbonShell.Visibility = Visibility.Collapsed;
+            LegacyShell.ClearValue(UIElement.VisibilityProperty);
+            ReferenceOverviewSkin.ClearValue(UIElement.VisibilityProperty);
+            ReferencePageSkin.ClearValue(UIElement.VisibilityProperty);
+            MainWorkspace.ClearValue(Grid.ColumnSpanProperty);
+            LiveRail.ClearValue(UIElement.VisibilityProperty);
+            WindowState = WindowState.Normal;
+            MinWidth = _classicMinimumWidth;
+            MinHeight = _classicMinimumHeight;
+            Width = _classicWindowWidth;
+            Height = _classicWindowHeight;
+            AppSurface.Background = _classicSurfaceBackground;
+        }
+
+        Title = carbon ? "Monix | Carbon Studio" : "Monix";
+        UpdateNavigationSelection();
     }
 
     private void WindowMinimize_Click(object sender, RoutedEventArgs e)
@@ -358,6 +417,12 @@ public partial class MainWindow : Window
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(DashboardViewModel.ThemeName))
+        {
+            ApplyVisualTheme();
+            return;
+        }
+
         if (e.PropertyName == nameof(DashboardViewModel.SelectedPage))
         {
             UpdateNavigationSelection();

@@ -1,0 +1,206 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Carbon Studio: a clean, responsive desktop interface, independent of the Classic CRT skin. -->
+    <FontFamily x:Key="MonixFont">Segoe UI</FontFamily>
+
+    <SolidColorBrush x:Key="CrtBlack" Color="#0B121A" />
+    <SolidColorBrush x:Key="CrtPanel" Color="#121D28" />
+    <SolidColorBrush x:Key="CrtPanelTexture" Color="#111B25" />
+    <SolidColorBrush x:Key="CrtGreen" Color="#42C5AE" />
+    <SolidColorBrush x:Key="CrtBright" Color="#F2F6FA" />
+    <SolidColorBrush x:Key="CrtDim" Color="#8296A8" />
+    <SolidColorBrush x:Key="CrtGrid" Color="#2A3B4B" />
+    <SolidColorBrush x:Key="CrtRed" Color="#E47C72" />
+    <SolidColorBrush x:Key="CrtYellow" Color="#E4B96C" />
+    <SolidColorBrush x:Key="CrtCyan" Color="#6EBCE7" />
+    <SolidColorBrush x:Key="CrtText" Color="#C9D5E0" />
+    <SolidColorBrush x:Key="CrtSegmentFill" Color="#42C5AE" />
+    <DropShadowEffect x:Key="CrtPhosphorGlow" Color="#42C5AE" BlurRadius="0" ShadowDepth="0" Opacity="0" />
+    <DropShadowEffect x:Key="CrtTextGlow" Color="#42C5AE" BlurRadius="0" ShadowDepth="0" Opacity="0" />
+
+    <Style TargetType="{x:Type TextBlock}">
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="Foreground" Value="{StaticResource CrtText}" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Auto" />
+        <Setter Property="OpacityMask" Value="{x:Null}" />
+        <Setter Property="Effect" Value="{x:Null}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="PanelFrame" TargetType="{x:Type Border}">
+        <Setter Property="Background" Value="{StaticResource CrtPanelTexture}" />
+        <Setter Property="BorderBrush" Value="#2B3E4F" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Margin" Value="4" />
+    </Style>
+
+    <Style x:Key="TinyButton" TargetType="{x:Type Button}">
+        <Setter Property="Foreground" Value="{StaticResource CrtText}" />
+        <Setter Property="Background" Value="#172431" />
+        <Setter Property="BorderBrush" Value="#34495A" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="9,5" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="5" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="#203545" />
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource CrtGreen}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="#2D5A5B" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}" />
+
+    <Style x:Key="MainNavigationButton" TargetType="{x:Type Button}">
+        <Setter Property="Height" Value="27" />
+        <Setter Property="Margin" Value="0,1.5" />
+        <Setter Property="Padding" Value="9,3" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource CrtDim}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="5" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="#192A36" />
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="#31495A" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="#23414B" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="WindowButton" TargetType="{x:Type Button}">
+        <Setter Property="Foreground" Value="{StaticResource CrtDim}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}" CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="#253847" />
+                            <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="#3D5966" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="CrtProgress" TargetType="{x:Type ProgressBar}">
+        <Setter Property="Foreground" Value="{StaticResource CrtGreen}" />
+        <Setter Property="Background" Value="#263746" />
+        <Setter Property="BorderBrush" Value="#354A5C" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Height" Value="8" />
+    </Style>
+    <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource CrtProgress}" />
+
+    <Style x:Key="ThresholdBox" TargetType="{x:Type TextBox}">
+        <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+        <Setter Property="Background" Value="#0C151E" />
+        <Setter Property="BorderBrush" Value="#354A5C" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="Height" Value="27" />
+    </Style>
+    <Style TargetType="{x:Type TextBox}">
+        <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+        <Setter Property="Background" Value="#0C151E" />
+        <Setter Property="BorderBrush" Value="#354A5C" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="5,3" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="CaretBrush" Value="{StaticResource CrtGreen}" />
+        <Setter Property="SelectionBrush" Value="#285C5B" />
+    </Style>
+
+    <Style x:Key="MonixCheckBox" TargetType="{x:Type CheckBox}">
+        <Setter Property="Foreground" Value="{StaticResource CrtText}" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Margin" Value="0,3" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource MonixCheckBox}" />
+
+    <Style TargetType="{x:Type ComboBox}">
+        <Setter Property="Foreground" Value="{StaticResource CrtBright}" />
+        <Setter Property="Background" Value="#0C151E" />
+        <Setter Property="BorderBrush" Value="#354A5C" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="5,3" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <Style x:Key="SettingsTabGeneralButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}" />
+    <Style x:Key="SettingsTabMonitorButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}" />
+    <Style x:Key="SettingsTabAlertsButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}" />
+    <Style x:Key="SettingsTabDisplayButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}" />
+    <Style x:Key="SettingsTabSensorsButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}" />
+
+</ResourceDictionary>

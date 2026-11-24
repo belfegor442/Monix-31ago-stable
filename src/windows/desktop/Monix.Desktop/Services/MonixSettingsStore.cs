@@ -12,7 +12,8 @@ public sealed record MonixSettings(
     int TemperatureWarningThreshold = 80,
     bool StartWithWindows = false,
     bool MinimizeOnStart = false,
-    bool KeepInBackground = false);
+    bool KeepInBackground = false,
+    string Theme = "CarbonStudio");
 
 public static class MonixSettingsStore
 {
@@ -125,7 +126,10 @@ public static class MonixSettingsStore
         Math.Clamp(settings.TemperatureWarningThreshold, 1, 120),
         settings.StartWithWindows,
         settings.MinimizeOnStart,
-        settings.KeepInBackground);
+        settings.KeepInBackground,
+        string.Equals(settings.Theme, "CrtClassic", StringComparison.OrdinalIgnoreCase)
+            ? "CrtClassic"
+            : "CarbonStudio");
 
     private static void TryDeleteTemporaryFile(string path)
     {

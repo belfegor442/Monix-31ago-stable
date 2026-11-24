@@ -17,9 +17,16 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Border BorderBrush="Transparent" BorderThickness="0" CornerRadius="0" Padding="0" Background="{StaticResource CrtPanelTexture}">
+    <Border x:Name="AppSurface" BorderBrush="Transparent" BorderThickness="0" CornerRadius="0" Padding="0" Background="{StaticResource CrtPanelTexture}">
         <Grid>
             <Grid x:Name="LegacyShell" Margin="0,20,0,12">
+                <Grid.Resources>
+                    <ResourceDictionary>
+                        <ResourceDictionary.MergedDictionaries>
+                            <ResourceDictionary Source="Themes/CarbonTheme.xaml" />
+                        </ResourceDictionary.MergedDictionaries>
+                    </ResourceDictionary>
+                </Grid.Resources>
                 <Grid.Style>
                     <Style TargetType="{x:Type Grid}">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -37,7 +44,7 @@
             </Grid.RowDefinitions>
 
             <!-- System title strip -->
-            <Grid Grid.Row="0" Background="#010401" Margin="30,0,18.67,0">
+            <Grid x:Name="TitleBarPanel" Grid.Row="0" Background="#010401" Margin="30,0,18.67,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="0" />
                     <ColumnDefinition Width="*" />
@@ -166,7 +173,7 @@
                 </Border>
 
                 <!-- CENTER WORKSPACE -->
-                <Grid Grid.Row="0" Grid.Column="1" Margin="0">
+                <Grid x:Name="MainWorkspace" Grid.Row="0" Grid.Column="1" Margin="0">
                     <!-- 01 OVERVIEW -->
                     <Grid>
                         <Grid.Style>
@@ -917,8 +924,15 @@
 
                         <Grid Grid.Row="1" Margin="5.33">
                             <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Visualización"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
-                            <Grid.RowDefinitions><RowDefinition Height="66.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <Border Grid.Row="0" Background="#020602" BorderBrush="{StaticResource CrtDim}" BorderThickness="0.67" Padding="9.33">
+                            <Grid.RowDefinitions><RowDefinition Height="50" /><RowDefinition Height="66.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Padding="7">
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center"><TextBlock Text="INTERFACE THEME" Foreground="{StaticResource CrtBright}" FontSize="10" FontWeight="SemiBold" /><TextBlock Text="Choose the Monix visual system" Foreground="{StaticResource CrtDim}" FontSize="8" /></StackPanel>
+                                    <Button Grid.Column="1" Content="CLASSIC CRT" Click="ThemeClassic_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
+                                    <Button Grid.Column="2" Content="CARBON STUDIO" Click="ThemeCarbon_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
+                                </Grid>
+                            </Border>
+                            <Border Grid.Row="1" Background="#020602" BorderBrush="{StaticResource CrtDim}" BorderThickness="0.67" Padding="9.33">
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="53.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                     <TextBlock Text="Aa" FontSize="25.2" Foreground="{StaticResource CrtRed}" VerticalAlignment="Center" HorizontalAlignment="Center" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
@@ -928,7 +942,7 @@
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            <Grid Grid.Row="1" Margin="0,9.33,0,0">
+                            <Grid Grid.Row="2" Margin="0,9.33,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource PanelFrame}" Padding="9.33">
                                     <StackPanel><TextBlock Text="FONT CONTROLS" Foreground="{StaticResource CrtGreen}" FontSize="9.6" /><TextBlock x:Name="FontStatusLabel" Text="FONT 07 / 08 · F9 TO CYCLE" Foreground="{StaticResource CrtDim}" Margin="0,5.33,0,8" /><StackPanel Orientation="Horizontal"><Button Content="PREVIOUS" Click="FontPrevious_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="NEXT" Click="FontNext_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="RESET" Click="FontReset_Click" Style="{StaticResource TinyButton}" /></StackPanel><Button Content="OPEN FONT MANAGER" Click="FontManager_Click" Style="{StaticResource TinyButton}" Height="25.33" Margin="0,12,0,0" Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtRed}" /></StackPanel>
@@ -951,7 +965,7 @@
                 </Grid>
 
                 <!-- RIGHT LIVE RAIL -->
-                <Grid Grid.Row="0" Grid.Column="2" Margin="2,0,0,0">
+                <Grid x:Name="LiveRail" Grid.Row="0" Grid.Column="2" Margin="2,0,0,0">
                     <Grid.RowDefinitions><RowDefinition Height="1.35*" /><RowDefinition Height="0.72*" /><RowDefinition Height="0.65*" /></Grid.RowDefinitions>
                     <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
                         <Grid>
@@ -1119,6 +1133,7 @@
             </Border>        </Grid>
             <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
             <controls:ReferencePageView x:Name="ReferencePageSkin" />
+            <controls:CarbonShell x:Name="CarbonShell" />
         </Grid>
     </Border>
 </Window>

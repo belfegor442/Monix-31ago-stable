@@ -302,6 +302,18 @@ public partial class ReferencePageView : UserControl
         }
     }
 
+    private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
+        SelectTheme("CrtClassic");
+
+    private void ThemeCarbon_Click(object sender, RoutedEventArgs e) =>
+        SelectTheme("CarbonStudio");
+
+    private void SelectTheme(string theme)
+    {
+        if (Window.GetWindow(this) is Monix.Desktop.MainWindow mainWindow)
+            mainWindow.SelectVisualTheme(theme);
+    }
+
     private void FontManager_Click(object sender, RoutedEventArgs e) =>
         OwnerWindow?.ReferenceOpenFontManager();
 

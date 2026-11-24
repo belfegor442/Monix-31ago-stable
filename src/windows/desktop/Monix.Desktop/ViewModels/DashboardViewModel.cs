@@ -119,6 +119,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private IReadOnlyList<ProcessMetric> _latestProcessMetrics = Array.Empty<ProcessMetric>();
     private bool _settingsSaveWarningLogged;
     private bool _startWithWindows;
+    private string _themeName = "CarbonStudio";
     private bool _minimizeOnStart;
     private bool _keepInBackground;
     private int _refreshInProgress;
@@ -142,6 +143,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         _ramWarningThreshold = settings.RamWarningThreshold;
         _temperatureWarningThreshold = settings.TemperatureWarningThreshold;
         _startWithWindows = settings.StartWithWindows;
+        _themeName = settings.Theme;
         _minimizeOnStart = settings.MinimizeOnStart;
         _keepInBackground = settings.KeepInBackground;
 
@@ -289,6 +291,19 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     {
         get => _selectedSettingsTab;
         private set => SetField(ref _selectedSettingsTab, value);
+    }
+
+    public string ThemeName
+    {
+        get => _themeName;
+        set
+        {
+            var normalized = string.Equals(value, "CrtClassic", StringComparison.OrdinalIgnoreCase)
+                ? "CrtClassic"
+                : "CarbonStudio";
+            if (SetField(ref _themeName, normalized))
+                PersistSettings();
+        }
     }
 
     public string SelectedPage
@@ -978,7 +993,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             TemperatureWarningThreshold,
             StartWithWindows,
             MinimizeOnStart,
-            KeepInBackground));
+            KeepInBackground,
+            ThemeName));
 
         if (saved)
         {

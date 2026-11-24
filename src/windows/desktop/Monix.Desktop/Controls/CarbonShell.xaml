@@ -1,0 +1,723 @@
+<UserControl x:Class="Monix.Desktop.Controls.CarbonShell"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+             xmlns:controls="clr-namespace:Monix.Desktop.Controls"
+             Loaded="CarbonShell_Loaded"
+             DataContextChanged="CarbonShell_DataContextChanged"
+             FontFamily="Segoe UI" FontSize="13"
+             Background="#0B121A" Visibility="Collapsed"
+             Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Window}}"
+             Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Window}}"
+             HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+             SnapsToDevicePixels="True">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Themes/CarbonTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <controls:StringEqualsVisibilityConverter x:Key="StringEqualsVisibilityConverter" />
+
+            <Style x:Key="CarbonCard" TargetType="{x:Type Border}" BasedOn="{StaticResource PanelFrame}">
+                <Setter Property="Background" Value="#121D28" />
+                <Setter Property="BorderBrush" Value="#293B4B" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14" />
+                <Setter Property="Margin" Value="5" />
+            </Style>
+            <Style x:Key="CarbonSectionTitle" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontFamily" Value="Segoe UI" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#DCE6EF" />
+                <Setter Property="Margin" Value="0,0,0,8" />
+            </Style>
+            <Style x:Key="CarbonEyebrow" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontFamily" Value="Segoe UI" />
+                <Setter Property="FontSize" Value="10" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#8296A8" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+            </Style>
+            <Style x:Key="CarbonMetric" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontFamily" Value="Segoe UI" />
+                <Setter Property="FontSize" Value="27" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#F2F6FA" />
+            </Style>
+            <Style x:Key="CarbonSubtle" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontFamily" Value="Segoe UI" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="#8296A8" />
+            </Style>
+            <Style x:Key="CarbonNavButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}">
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="Padding" Value="8,7" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="#91A4B5" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="CarbonTableHeader" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontSize" Value="10" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="#8296A8" />
+                <Setter Property="Margin" Value="4,4" />
+            </Style>
+            <Style x:Key="CarbonTableCell" TargetType="{x:Type TextBlock}">
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Foreground" Value="#D4DEE7" />
+                <Setter Property="Margin" Value="4,5" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+            <Style x:Key="CarbonPage" TargetType="{x:Type Grid}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border x:Name="SurfaceFrame" Background="#0B121A" Padding="18">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="58" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="28" />
+            </Grid.RowDefinitions>
+
+            <!-- Application header -->
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#18333B" CornerRadius="7" Width="38" Height="38" Margin="0,0,11,0">
+                        <TextBlock Text="M" FontSize="23" FontWeight="Bold" Foreground="#55D2BB"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="MONIX" FontSize="19" FontWeight="Bold"
+                                   Foreground="#F2F6FA" />
+                        <TextBlock Text="SYSTEM MONITOR  /  CARBON STUDIO" FontSize="9"
+                                   FontWeight="SemiBold" Foreground="#8296A8" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <Ellipse Width="7" Height="7" Fill="#42C5AE" Margin="0,0,7,0" />
+                    <TextBlock Text="{Binding HardwareProviderStatusText}" FontSize="10"
+                               Foreground="#A9BAC8" VerticalAlignment="Center" />
+                    <Border Width="1" Height="20" Background="#293B4B" Margin="17,0" />
+                    <TextBlock Text="{Binding CurrentClock}" FontSize="11" Foreground="#DCE6EF"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="—" Width="34" Height="30" Style="{StaticResource WindowButton}"
+                            Click="Minimize_Click"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    <Button Content="□" Width="34" Height="30" Style="{StaticResource WindowButton}"
+                            Click="Maximize_Click"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                    <Button Content="×" Width="34" Height="30" Style="{StaticResource WindowButton}"
+                            Click="Close_Click"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Primary navigation -->
+            <Border Grid.Row="1" Background="#111C27" BorderBrush="#293B4B"
+                    BorderThickness="1" CornerRadius="7" Padding="5,3" Margin="0,4,0,2">
+                <UniformGrid x:Name="NavigationPanel" Rows="1" Columns="8">
+                    <Button Content="Overview" Tag="Overview" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Hardware" Tag="Hardware" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Processes" Tag="Processes" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Performance" Tag="Performance" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Logs" Tag="Log" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Events" Tag="WindowsEvents" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Network" Tag="Network" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                    <Button Content="Settings" Tag="Settings" Click="Navigation_Click" Style="{StaticResource CarbonNavButton}" />
+                </UniformGrid>
+            </Border>
+
+            <!-- All workspaces are scrollable and use the same responsive page width. -->
+            <Grid x:Name="ContentPagesGrid" Grid.Row="2" Margin="0,9,0,8" ClipToBounds="True">
+
+                <!-- OVERVIEW -->
+                <Grid x:Name="OverviewPage">
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedPage}" Value="Overview">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="PROCESSOR" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding CpuPercentText}" Style="{StaticResource CarbonMetric}" />
+                                        <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" Margin="0,9,0,8" Height="7" />
+                                        <TextBlock Text="{Binding CpuClockText}" Style="{StaticResource CarbonSubtle}" />
+                                        <TextBlock Text="{Binding CpuTemperatureText}" Style="{StaticResource CarbonSubtle}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="MEMORY" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource CarbonMetric}" />
+                                        <ProgressBar Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Margin="0,9,0,8" Height="7" />
+                                        <TextBlock Text="{Binding MemoryCapacityText}" Style="{StaticResource CarbonSubtle}" />
+                                        <TextBlock Text="{Binding RamPercentText}" Style="{StaticResource CarbonSubtle}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="GRAPHICS" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding GpuPercentValueText, StringFormat={}{0}%}" Style="{StaticResource CarbonMetric}" />
+                                        <ProgressBar Value="{Binding GpuPercent, Mode=OneWay}" Maximum="100" Margin="0,9,0,8" Height="7" />
+                                        <TextBlock Text="{Binding GpuTemperatureText}" Style="{StaticResource CarbonSubtle}" />
+                                        <TextBlock Text="{Binding GpuMemoryText}" Style="{StaticResource CarbonSubtle}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="3" Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="NETWORK" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding NetworkDownloadText}" Style="{StaticResource CarbonMetric}" FontSize="21" />
+                                        <TextBlock Text="DOWNLOAD" Style="{StaticResource CarbonEyebrow}" Margin="0,4,0,0" />
+                                        <TextBlock Text="{Binding NetworkUploadText}" FontSize="15" FontWeight="SemiBold" Foreground="#DCE6EF" />
+                                        <TextBlock Text="UPLOAD" Style="{StaticResource CarbonEyebrow}" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Grid Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.55*" />
+                                    <ColumnDefinition Width="1*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="280" />
+                                    <RowDefinition Height="260" />
+                                </Grid.RowDefinitions>
+
+                                <Border Style="{StaticResource CarbonCard}" Grid.Row="0" Grid.Column="0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="PERFORMANCE HISTORY" Style="{StaticResource CarbonSectionTitle}" />
+                                            <TextBlock Text="CPU, GPU and memory utilization · rolling sample window"
+                                                       Style="{StaticResource CarbonSubtle}" />
+                                        </StackPanel>
+                                        <controls:LiveGraph Grid.Row="1" Values="{Binding CpuHistory}"
+                                            LineBrush="{StaticResource CrtGreen}" AutoScale="True" Margin="0,12,0,0" />
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource CarbonCard}" Grid.Row="0" Grid.Column="1">
+                                    <StackPanel>
+                                        <TextBlock Text="SYSTEM HEALTH" Style="{StaticResource CarbonSectionTitle}" />
+                                        <TextBlock Text="Hardware telemetry" Style="{StaticResource CarbonEyebrow}" Margin="0,9,0,2" />
+                                        <TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" FontSize="11" />
+                                        <TextBlock Text="Windows event source" Style="{StaticResource CarbonEyebrow}" Margin="0,12,0,2" />
+                                        <TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" FontSize="11" />
+                                        <TextBlock Text="Network adapter" Style="{StaticResource CarbonEyebrow}" Margin="0,12,0,2" />
+                                        <TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" FontSize="11" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CarbonCard}" Grid.Row="1" Grid.Column="0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="TOP PROCESSES" Style="{StaticResource CarbonSectionTitle}" />
+                                        <Grid Grid.Row="1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="65" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="90" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="PID" Style="{StaticResource CarbonTableHeader}" />
+                                            <TextBlock Grid.Column="1" Text="PROCESS" Style="{StaticResource CarbonTableHeader}" />
+                                            <TextBlock Grid.Column="2" Text="CPU" Style="{StaticResource CarbonTableHeader}" />
+                                            <TextBlock Grid.Column="3" Text="MEMORY" Style="{StaticResource CarbonTableHeader}" />
+                                        </Grid>
+                                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl ItemsSource="{Binding OverviewProcesses}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="65" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="80" />
+                                                                <ColumnDefinition Width="90" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Pid}" Style="{StaticResource CarbonTableCell}" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource CarbonTableCell}" />
+                                                            <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource CarbonTableCell}" />
+                                                            <TextBlock Grid.Column="3" Text="{Binding Memory}" Style="{StaticResource CarbonTableCell}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource CarbonCard}" Grid.Row="1" Grid.Column="1">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="RECENT EVENTS" Style="{StaticResource CarbonSectionTitle}" />
+                                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl ItemsSource="{Binding RecentEvents}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,5">
+                                                            <TextBlock Text="{Binding TimeText}" FontSize="10" Foreground="#8296A8" />
+                                                            <TextBlock Text="{Binding Message}" FontSize="11" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- HARDWARE -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Hardware"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Border Style="{StaticResource CarbonCard}" Padding="15">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="HARDWARE INVENTORY" FontSize="18" FontWeight="SemiBold" Foreground="#F2F6FA" />
+                                <TextBlock Text="{Binding HardwareProviderStatusText}" Style="{StaticResource CarbonSubtle}" Margin="0,4,0,12" />
+                            </StackPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding HardwareSensors}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid MinHeight="30">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*" /><ColumnDefinition Width="1.7*" /><ColumnDefinition Width="0.8*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Hardware}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Type}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding ValueText}" Style="{StaticResource CarbonTableCell}" Foreground="#55D2BB" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- PROCESSES -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Processes"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Border Style="{StaticResource CarbonCard}" Padding="15">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="PROCESS EXPLORER" FontSize="18" FontWeight="SemiBold" Foreground="#F2F6FA" />
+                                <TextBlock Text="{Binding ProcessInventoryCompactText}" Style="{StaticResource CarbonSubtle}" Margin="0,4,0,12" />
+                            </StackPanel>
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /><ColumnDefinition Width="95" /><ColumnDefinition Width="110" /><ColumnDefinition Width="115" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="PID" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="1" Text="PROCESS" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="2" Text="CPU" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="3" Text="MEMORY" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="4" Text="STATE" Style="{StaticResource CarbonTableHeader}" />
+                            </Grid>
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Processes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid MinHeight="28">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /><ColumnDefinition Width="95" /><ColumnDefinition Width="110" /><ColumnDefinition Width="115" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Pid}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Memory}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="4" Text="{Binding State}" Style="{StaticResource CarbonTableCell}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- PERFORMANCE -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Performance"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="290" /><RowDefinition Height="290" /></Grid.RowDefinitions>
+                            <Border Style="{StaticResource CarbonCard}" Grid.Row="0" Grid.Column="0">
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <TextBlock Text="CPU UTILIZATION" Style="{StaticResource CarbonSectionTitle}" />
+                                    <controls:LiveGraph Grid.Row="1" Values="{Binding CpuHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource CarbonCard}" Grid.Row="0" Grid.Column="1">
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <TextBlock Text="GPU UTILIZATION" Style="{StaticResource CarbonSectionTitle}" />
+                                    <controls:LiveGraph Grid.Row="1" Values="{Binding GpuHistory}" LineBrush="{StaticResource CrtCyan}" AutoScale="True" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource CarbonCard}" Grid.Row="1" Grid.Column="0">
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <TextBlock Text="MEMORY UTILIZATION" Style="{StaticResource CarbonSectionTitle}" />
+                                    <controls:LiveGraph Grid.Row="1" Values="{Binding RamPercentHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource CarbonCard}" Grid.Row="1" Grid.Column="1">
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <TextBlock Text="DEDICATED VRAM UTILIZATION" Style="{StaticResource CarbonSectionTitle}" />
+                                    <controls:LiveGraph Grid.Row="1" Values="{Binding VramPercentHistory}" LineBrush="{StaticResource CrtYellow}" AutoScale="True" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- LOGS -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Log"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Border Style="{StaticResource CarbonCard}" Padding="15">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <TextBlock Text="MONIX EVENT LOG" FontSize="18" FontWeight="SemiBold" Foreground="#F2F6FA" />
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="88" /><ColumnDefinition Width="170" /><ColumnDefinition Width="80" /><ColumnDefinition Width="100" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="TIME" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="1" Text="SOURCE" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="2" Text="LEVEL" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="3" Text="ID" Style="{StaticResource CarbonTableHeader}" />
+                                <TextBlock Grid.Column="4" Text="MESSAGE" Style="{StaticResource CarbonTableHeader}" />
+                            </Grid>
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Logs}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid MinHeight="28">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="88" /><ColumnDefinition Width="170" /><ColumnDefinition Width="80" /><ColumnDefinition Width="100" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Time}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Source}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Level}" Style="{StaticResource CarbonTableCell}" Foreground="{Binding LevelBrush}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Id}" Style="{StaticResource CarbonTableCell}" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Message}" Style="{StaticResource CarbonTableCell}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- WINDOWS EVENTS -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="WindowsEvents"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CarbonCard}" Grid.Column="0">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                <TextBlock Text="WINDOWS EVENT VIEWER" FontSize="18" FontWeight="SemiBold" Foreground="#F2F6FA" />
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Events}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid MinHeight="30">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="60" /><ColumnDefinition Width="85" /><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Channel}" Style="{StaticResource CarbonTableCell}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Id}" Style="{StaticResource CarbonTableCell}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding LevelTag}" Style="{StaticResource CarbonTableCell}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding Timestamp}" Style="{StaticResource CarbonTableCell}" />
+                                                    <TextBlock Grid.Column="4" Text="{Binding Provider}" Style="{StaticResource CarbonTableCell}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource CarbonCard}" Grid.Column="1">
+                            <StackPanel>
+                                <TextBlock Text="SELECTED EVENT" Style="{StaticResource CarbonSectionTitle}" />
+                                <TextBlock Text="{Binding EventDetailsChannel}" Style="{StaticResource CarbonEyebrow}" Margin="0,10,0,4" />
+                                <TextBlock Text="{Binding EventDetailsIdLevel}" FontSize="11" />
+                                <TextBlock Text="{Binding EventDetailsMessage}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- NETWORK -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Network"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="ACTIVE ADAPTER" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding NetworkAdapter}" FontSize="15" FontWeight="SemiBold" Foreground="#F2F6FA" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding NetworkIpv4Display}" Style="{StaticResource CarbonSubtle}" Margin="0,5,0,0" />
+                                        <TextBlock Text="{Binding NetworkDnsDisplay}" Style="{StaticResource CarbonSubtle}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="DOWNLOAD" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding NetworkDownloadText}" Style="{StaticResource CarbonMetric}" FontSize="22" />
+                                        <TextBlock Text="{Binding NetworkDownloadMaxText}" Style="{StaticResource CarbonSubtle}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource CarbonCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="UPLOAD" Style="{StaticResource CarbonEyebrow}" />
+                                        <TextBlock Text="{Binding NetworkUploadText}" Style="{StaticResource CarbonMetric}" FontSize="22" />
+                                        <TextBlock Text="{Binding NetworkUploadMaxText}" Style="{StaticResource CarbonSubtle}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource CarbonCard}">
+                                    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="210" /></Grid.RowDefinitions>
+                                        <TextBlock Text="DOWNLOAD HISTORY" Style="{StaticResource CarbonSectionTitle}" />
+                                        <controls:LiveGraph Grid.Row="1" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" />
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="210" /></Grid.RowDefinitions>
+                                        <TextBlock Text="UPLOAD HISTORY" Style="{StaticResource CarbonSectionTitle}" />
+                                        <controls:LiveGraph Grid.Row="1" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtCyan}" AutoScale="True" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                            <Border Style="{StaticResource CarbonCard}">
+                                <TextBlock Text="{Binding NetworkTotalsText}" FontSize="12" Foreground="#A9BAC8" />
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- SETTINGS -->
+                <Grid>
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}" BasedOn="{StaticResource CarbonPage}">
+                            <Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Settings"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="42" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <UniformGrid x:Name="SettingsTabsPanel" Rows="1" Columns="5">
+                            <Button Content="General" Tag="General" Click="SettingsTab_Click" Style="{StaticResource CarbonNavButton}" />
+                            <Button Content="Monitoring" Tag="Monitoreo" Click="SettingsTab_Click" Style="{StaticResource CarbonNavButton}" />
+                            <Button Content="Alerts" Tag="Alertas" Click="SettingsTab_Click" Style="{StaticResource CarbonNavButton}" />
+                            <Button Content="Display" Tag="Visualización" Click="SettingsTab_Click" Style="{StaticResource CarbonNavButton}" />
+                            <Button Content="Sensors" Tag="Sensores" Click="SettingsTab_Click" Style="{StaticResource CarbonNavButton}" />
+                        </UniformGrid>
+
+                        <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=General}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="STARTUP &amp; SESSION" Style="{StaticResource CarbonSectionTitle}" />
+                                    <CheckBox Content="Start Monix with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,10,0,0" />
+                                    <CheckBox Content="Minimize on startup" IsChecked="{Binding MinimizeOnStart}" />
+                                    <CheckBox Content="Keep running in system tray" IsChecked="{Binding KeepInBackground}" />
+                                    <TextBlock Text="Preferences are saved in the current Windows user profile."
+                                               Style="{StaticResource CarbonSubtle}" TextWrapping="Wrap" Margin="0,15,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="RUNTIME STATUS" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" Margin="0,9,0,0" />
+                                    <TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                    <TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=Monitoreo}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="DATA SOURCES" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="{Binding ProcessInventoryCompactText}" Margin="0,10,0,0" />
+                                    <TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                    <TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="PROVIDER AVAILABILITY" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="{Binding IsProcessSourceActive, StringFormat=PROCESS INVENTORY: {0}}" Margin="0,10,0,0" />
+                                    <TextBlock Text="{Binding IsHardwareSourceActive, StringFormat=HARDWARE TELEMETRY: {0}}" Margin="0,7,0,0" />
+                                    <TextBlock Text="{Binding IsNetworkSourceActive, StringFormat=NETWORK COUNTERS: {0}}" Margin="0,7,0,0" />
+                                    <TextBlock Text="{Binding IsEventLogSourceActive, StringFormat=WINDOWS EVENT LOG: {0}}" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=Alertas}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="USAGE ALERTS" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="{Binding CpuWarningThreshold, StringFormat=CPU THRESHOLD: {0}%}" Margin="0,14,0,3" />
+                                    <Slider Minimum="1" Maximum="100" Value="{Binding CpuWarningThreshold}" />
+                                    <TextBlock Text="{Binding GpuWarningThreshold, StringFormat=GPU THRESHOLD: {0}%}" Margin="0,12,0,3" />
+                                    <Slider Minimum="1" Maximum="100" Value="{Binding GpuWarningThreshold}" />
+                                    <TextBlock Text="{Binding RamWarningThreshold, StringFormat=RAM THRESHOLD: {0}%}" Margin="0,12,0,3" />
+                                    <Slider Minimum="1" Maximum="100" Value="{Binding RamWarningThreshold}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="THERMAL ALERT" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="{Binding TemperatureWarningThreshold, StringFormat=MAX TEMPERATURE: {0} °C}" Margin="0,14,0,3" />
+                                    <Slider Minimum="1" Maximum="120" Value="{Binding TemperatureWarningThreshold}" />
+                                    <TextBlock Text="{Binding ThermalSummaryPrimary}" TextWrapping="Wrap" Margin="0,15,0,0" />
+                                    <TextBlock Text="{Binding ThermalSummarySecondary}" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=Visualización}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="INTERFACE THEME" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="Carbon Studio" FontSize="22" FontWeight="SemiBold" Foreground="#55D2BB" Margin="0,12,0,4" />
+                                    <TextBlock Text="A clean desktop layout with standard typography, neutral panels and live system metrics."
+                                               TextWrapping="Wrap" Foreground="#A9BAC8" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                        <Button Content="CLASSIC CRT" Style="{StaticResource TinyButton}" Click="ThemeClassic_Click" Margin="0,0,8,0" />
+                                        <Button Content="CARBON STUDIO" Style="{StaticResource TinyButton}" Click="ThemeCarbon_Click" />
+                                    </StackPanel>
+                                    <TextBlock Text="Classic CRT is preserved and can be restored at any time."
+                                               Style="{StaticResource CarbonSubtle}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource CarbonCard}">
+                                <StackPanel>
+                                    <TextBlock Text="TYPEFACE" Style="{StaticResource CarbonSectionTitle}" />
+                                    <TextBlock Text="Sperry PC 8x16" FontSize="19" Foreground="#DCE6EF" Margin="0,12,0,0" />
+                                    <TextBlock Text="Embedded terminal typefaces remain available in the Classic CRT theme."
+                                               TextWrapping="Wrap" Foreground="#A9BAC8" Margin="0,5,0,12" />
+                                    <Button Content="OPEN FONT MANAGER" Style="{StaticResource TinyButton}" Click="FontManager_Click"
+                                            Width="190" HorizontalAlignment="Left" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=Sensores}">
+                            <Border Style="{StaticResource CarbonCard}">
+                                <Grid>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <TextBlock Text="SENSOR INVENTORY" Style="{StaticResource CarbonSectionTitle}" />
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding HardwareSensors}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid MinHeight="28">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*" /><ColumnDefinition Width="1.7*" /><ColumnDefinition Width="0.8*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Hardware}" Style="{StaticResource CarbonTableCell}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource CarbonTableCell}" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding Type}" Style="{StaticResource CarbonTableCell}" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding ValueText}" Style="{StaticResource CarbonTableCell}" Foreground="#55D2BB" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- Footer status -->
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock Text="MONIX / CARBON STUDIO" FontSize="9" FontWeight="SemiBold" Foreground="#8296A8"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Uptime, StringFormat=UPTIME  {0}}" FontSize="9"
+                           Foreground="#8296A8" VerticalAlignment="Center" Margin="12,0" />
+                <TextBlock Grid.Column="2" Text="{Binding HardwareProviderCompactStatusText}" FontSize="9"
+                           Foreground="#55D2BB" VerticalAlignment="Center" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

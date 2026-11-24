@@ -69,10 +69,20 @@ public partial class ReferencePageView : UserControl
             _ => (134d, NavOverviewText, "OVERVIEW")
         };
 
-        PageTitleText.Text = title;
+        PageTitleText.Text = page switch
+        {
+            "Hardware" => "*** MONIX HARDWARE MONITOR ***",
+            "Processes" => "*** MONIX TASK MANAGER ***",
+            "Log" => "*** MONIX TASK MANAGER ***",
+            "Performance" => "*** MONIX SYSTEM PERFORMANCE ***",
+            "WindowsEvents" => "*** MONIX EVENT VIEWER ***",
+            "Network" => "*** MONIX NETWORK MONITOR ***",
+            "Settings" => "*** MONIX SYSTEM SETTINGS ***",
+            _ => "*** MONIX CORE SYSTEM MONITOR ***"
+        };
         Canvas.SetTop(SelectedNavigationRow, top);
 
-        var normal = new SolidColorBrush(Color.FromRgb(0x43, 0xF4, 0x3A));
+        var normal = new SolidColorBrush(Color.FromRgb(0x87, 0xAF, 0x80));
         var active = new SolidColorBrush(Color.FromRgb(0x00, 0x02, 0x00));
         foreach (var label in new[]
                  {
@@ -152,8 +162,53 @@ public partial class ReferencePageView : UserControl
             _viewModel.SearchLogs(searchBox.Text);
     }
 
+    private void LogSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (LogSearchBox is not null)
+            _viewModel?.SearchLogs(LogSearchBox.Text);
+    }
+
+    private void LogSeverityFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_viewModel is null ||
+            sender is not ComboBox { Tag: string severity, SelectedItem: ComboBoxItem { Tag: string mode } })
+            return;
+
+        var show = string.Equals(mode, "SHOW", StringComparison.Ordinal);
+        switch (severity)
+        {
+            case "INFO":
+                _viewModel.ShowLogInfo = show;
+                break;
+            case "WARNING":
+                _viewModel.ShowLogWarning = show;
+                break;
+            case "ERROR":
+                _viewModel.ShowLogError = show;
+                break;
+        }
+    }
+
     private void LogFilterButton_Click(object sender, RoutedEventArgs e) =>
         _viewModel?.ToggleLogFilter();
+
+    private void LogSystemFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_viewModel is not null &&
+            sender is ComboBox { SelectedItem: ComboBoxItem { Tag: string system } })
+        {
+            _viewModel.SetLogSystemFilter(system);
+        }
+    }
+
+    private void LogLevelFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_viewModel is not null &&
+            sender is ComboBox { SelectedItem: ComboBoxItem { Tag: string level } })
+        {
+            _viewModel.SetLogLevelFilter(level);
+        }
+    }
 
     private void LogPauseButton_Click(object sender, RoutedEventArgs e) =>
         _viewModel?.TogglePause();

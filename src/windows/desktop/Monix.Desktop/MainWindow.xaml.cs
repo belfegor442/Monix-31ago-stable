@@ -99,6 +99,44 @@ public partial class MainWindow : Window
         if (e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)
             return;
 
+        var processPage = string.Equals(_viewModel.SelectedPage, "Processes", StringComparison.Ordinal);
+        var editingText = Keyboard.FocusedElement is TextBoxBase or ComboBox or PasswordBox;
+        if (processPage && !editingText)
+        {
+            switch (e.Key)
+            {
+                case Key.F9:
+                    e.Handled = true;
+                    ReferenceProcessForceExit();
+                    return;
+
+                case Key.F7:
+                    e.Handled = true;
+                    _viewModel.AdjustSelectedProcessPriority(+1, out _);
+                    return;
+
+                case Key.F8:
+                    e.Handled = true;
+                    _viewModel.AdjustSelectedProcessPriority(-1, out _);
+                    return;
+
+                case Key.F5:
+                    e.Handled = true;
+                    _ = _viewModel.RefreshAsync();
+                    return;
+
+                case Key.F10:
+                    e.Handled = true;
+                    _viewModel.ToggleProcessTree();
+                    return;
+
+                case Key.Escape:
+                    e.Handled = true;
+                    Close();
+                    return;
+            }
+        }
+
         switch (e.Key)
         {
             case Key.F1:
@@ -117,7 +155,7 @@ public partial class MainWindow : Window
                 break;
 
             case Key.Enter:
-                if (Keyboard.FocusedElement is TextBoxBase or ComboBox or PasswordBox)
+                if (editingText)
                     return;
 
                 if (Keyboard.FocusedElement is ButtonBase focusedButton &&

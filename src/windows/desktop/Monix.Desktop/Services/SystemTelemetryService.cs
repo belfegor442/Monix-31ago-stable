@@ -593,6 +593,7 @@ public sealed class SystemTelemetryService : IDisposable
                 current[pid] = new ProcessCpuSample(cpuTime, startTimeUtc);
                 var threadCount = -1;
                 var handleCount = -1;
+                var priorityClass = "N/D";
                 try
                 {
                     threadCount = process.Threads.Count;
@@ -605,15 +606,30 @@ public sealed class SystemTelemetryService : IDisposable
                 {
                 }
 
+                try
+                {
+                    priorityClass = process.PriorityClass.ToString().ToUpperInvariant();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                }
+                catch (NotSupportedException)
+                {
+                }
+
                 rows.Add(new ProcessMetric(
                     pid,
                     process.ProcessName + ".exe",
                     cpuPercent,
                     memory,
-                    "Activo",
+                    "RUNNING",
                     threadCount,
                     handleCount,
-                    startTimeUtc));
+                    startTimeUtc,
+                    priorityClass));
             }
             catch (InvalidOperationException)
             {
@@ -844,7 +860,8 @@ public sealed record ProcessMetric(
     string State,
     int ThreadCount = 0,
     int HandleCount = 0,
-    DateTime? StartTimeUtc = null);
+    DateTime? StartTimeUtc = null,
+    string PriorityClass = "N/D");
 
 public sealed record HardwareSensorMetric(string Identifier, string Hardware, string Name, string Type, double Value, string Unit);
 

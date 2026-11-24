@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using Microsoft.Win32;
 using Monix.Desktop.Services;
 
 namespace Monix.Desktop.ViewModels;
@@ -19,6 +20,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private readonly List<EventRow> _allEvents = new();
     private readonly Dictionary<string, bool> _activeAlerts = new(StringComparer.Ordinal);
     private int _logFilterMode;
+    private string _logSystemFilter = "ALL";
+    private string _logLevelFilter = "ALL";
+    private string _logMajorSourceText = "MAJOR SOURCE: N/D";
+    private int _logRecentCount;
+    private bool _showLogInfo = true;
+    private bool _showLogWarning = true;
+    private bool _showLogError = true;
+    private bool _showProcessTree = true;
     private bool _showEventErrors;
     private bool _isPaused;
     private string _logSearch = string.Empty;
@@ -74,7 +83,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _selectedProcessDescription = "Monix System Monitor";
     private string _selectedProcessThreadsText = "Hilos: N/D";
     private string _selectedProcessHandlesText = "Handles: N/D";
-    private string _selectedProcessPathText = "Ruta: N/D";
+    private string _selectedProcessPathText = "Path: N/D";
+    private string _selectedProcessUserText = "User: N/D";
+    private string _selectedProcessPageFaultsText = "Page faults: N/D";
+    private string _selectedProcessIoReadText = "I/O read: N/D";
+    private string _selectedProcessIoWriteText = "I/O write: N/D";
     private string _processSearch = string.Empty;
     private string _processSort = "CPU";
     private string _processSummaryText = "Esperando inventario de procesos...";
@@ -132,6 +145,23 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         Events = new ObservableCollection<EventRow>();
         RecentEvents = new ObservableCollection<EventRow>();
         HardwareSensors = new ObservableCollection<HardwareSensorRow>();
+        CoreLoadSensors = new ObservableCollection<HardwareSensorRow>();
+        ThermalSensors = new ObservableCollection<HardwareSensorRow>();
+        VoltageSensors = new ObservableCollection<HardwareSensorRow>();
+        FanSensors = new ObservableCollection<HardwareSensorRow>();
+        MotherboardManufacturerText = ReadBiosValue("BaseBoardManufacturer");
+        MotherboardModelText = ReadBiosValue("BaseBoardProduct");
+        MotherboardRevisionText = ReadBiosValue("BaseBoardVersion");
+        BiosVendorText = ReadBiosValue("BIOSVendor");
+        BiosVersionText = ReadBiosValue("BIOSVersion");
+        BiosReleaseDateText = ReadBiosValue("BIOSReleaseDate");
+        var hardwareIdentity = ReadHardwareIdentity();
+        MemoryModuleSummaryText = hardwareIdentity.MemoryModules;
+        SystemDiskBusText = hardwareIdentity.DiskBus;
+        SystemDiskModelText = hardwareIdentity.DiskModel;
+        SystemDiskCapacityText = hardwareIdentity.DiskCapacity;
+        SystemDiskHealthText = hardwareIdentity.DiskHealth;
+        CpuBaseClockText = hardwareIdentity.CpuBaseClock;
         _logStore = new MonixLogStore();
         _allLogs.AddRange(_logStore.LoadRecent(300));
         _telemetry.Start();
@@ -158,6 +188,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<EventRow> Events { get; }
     public ObservableCollection<EventRow> RecentEvents { get; }
     public ObservableCollection<HardwareSensorRow> HardwareSensors { get; }
+    public ObservableCollection<HardwareSensorRow> CoreLoadSensors { get; }
+    public ObservableCollection<HardwareSensorRow> ThermalSensors { get; }
+    public ObservableCollection<HardwareSensorRow> VoltageSensors { get; }
+    public ObservableCollection<HardwareSensorRow> FanSensors { get; }
+    public ObservableCollection<LogFrequencyRow> LogFrequencyRows { get; } = new();
+    public ObservableCollection<string> SelectedProcessTreeRows { get; } = new();
     public IReadOnlyList<LogRow> ExportableLogs => _filteredLogs.ToArray();
     public string LogResultsText { get => _logResultsText; private set => SetField(ref _logResultsText, value); }
     public string LogFilterText => _logFilterMode switch
@@ -167,6 +203,30 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         3 => "FILTER: CRITICAL",
         _ => "FILTER: ALL"
     };
+    public string LogMajorSourceText { get => _logMajorSourceText; private set => SetField(ref _logMajorSourceText, value); }
+    public string LogVolumeText => _logRecentCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+    public string LogVolumeLabelText => "Log Volume (6H):";
+    public string LogMajorSourceLabelText => "Major Source:";
+    public bool ShowLogInfo
+    {
+        get => _showLogInfo;
+        set { if (SetField(ref _showLogInfo, value)) RefreshLogs(); }
+    }
+    public bool ShowLogWarning
+    {
+        get => _showLogWarning;
+        set { if (SetField(ref _showLogWarning, value)) RefreshLogs(); }
+    }
+    public bool ShowLogError
+    {
+        get => _showLogError;
+        set { if (SetField(ref _showLogError, value)) RefreshLogs(); }
+    }
+    public bool ShowProcessTree
+    {
+        get => _showProcessTree;
+        private set => SetField(ref _showProcessTree, value);
+    }
     public IReadOnlyList<EventRow> ExportableEvents => _allEvents.ToArray();
     public ObservableCollection<double> CpuHistory { get; } = new();
     public ObservableCollection<double> RamHistory { get; } = new();
@@ -284,9 +344,25 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string GpuPercentText => _gpuAvailable ? $"{GpuPercent}%" : "N/D";
     public string DiskPercentText => $"{DiskPercent}%";
     public string Uptime { get => _uptime; private set => SetField(ref _uptime, value); }
-    public string ProcessorName { get => _processorName; private set => SetField(ref _processorName, value); }
+    public string ProcessorName
+    {
+        get => _processorName;
+        private set
+        {
+            if (SetField(ref _processorName, value))
+                OnPropertyChanged(nameof(CpuTitleText));
+        }
+    }
     public string ProcessorThreadsText { get => _processorThreadsText; private set => SetField(ref _processorThreadsText, value); }
-    public string GraphicsAdapterName { get => _graphicsAdapterName; private set => SetField(ref _graphicsAdapterName, value); }
+    public string GraphicsAdapterName
+    {
+        get => _graphicsAdapterName;
+        private set
+        {
+            if (SetField(ref _graphicsAdapterName, value))
+                OnPropertyChanged(nameof(GpuTitleText));
+        }
+    }
     public string CpuTemperatureText { get => _cpuTemperatureText; private set => SetField(ref _cpuTemperatureText, value); }
     public string GpuTemperatureText { get => _gpuTemperatureText; private set => SetField(ref _gpuTemperatureText, value); }
     public string BoardTemperatureText { get => _boardTemperatureText; private set => SetField(ref _boardTemperatureText, value); }
@@ -296,11 +372,38 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string GpuMemoryText { get => _gpuMemoryText; private set => SetField(ref _gpuMemoryText, value); }
     public string GpuMemoryPercentText { get => _gpuMemoryPercentText; private set => SetField(ref _gpuMemoryPercentText, value); }
     public string CpuPowerText { get => _cpuPowerText; private set => SetField(ref _cpuPowerText, value); }
-    public string MemoryCapacityText { get => _memoryCapacityText; private set => SetField(ref _memoryCapacityText, value); }
+    public string MemoryCapacityText
+    {
+        get => _memoryCapacityText;
+        private set
+        {
+            if (SetField(ref _memoryCapacityText, value))
+                OnPropertyChanged(nameof(MemoryHardwareLineText));
+        }
+    }
     public string MemoryUsageText { get => _memoryUsageText; private set => SetField(ref _memoryUsageText, value); }
     public string MemoryUsedText => MemoryUsageText.Split(" / ", StringSplitOptions.None)[0];
-    public string DiskCText { get => _diskCText; private set => SetField(ref _diskCText, value); }
-    public string DiskIoText { get => _diskIoText; private set => SetField(ref _diskIoText, value); }
+    public string DiskCText
+    {
+        get => _diskCText;
+        private set
+        {
+            if (SetField(ref _diskCText, value))
+                OnPropertyChanged(nameof(DiskHardwareLineText));
+        }
+    }
+    public string DiskIoText
+    {
+        get => _diskIoText;
+        private set
+        {
+            if (SetField(ref _diskIoText, value))
+            {
+                OnPropertyChanged(nameof(DiskReadSpeedText));
+                OnPropertyChanged(nameof(DiskWriteSpeedText));
+            }
+        }
+    }
     public string NetworkAdapter { get => _networkAdapter; private set => SetField(ref _networkAdapter, value); }
     public string NetworkIpv4 { get => _networkIpv4; private set => SetField(ref _networkIpv4, value); }
     public string NetworkDns { get => _networkDns; private set => SetField(ref _networkDns, value); }
@@ -310,6 +413,281 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string HardwareProviderStatusText { get => _hardwareProviderStatusText; private set => SetField(ref _hardwareProviderStatusText, value); }
     public string HardwareProviderCompactStatusText => HardwareProviderStartedDisplay(_hardwareProviderStatusText);
     public string HardwareSensorSummary { get => _hardwareSensorSummary; private set => SetField(ref _hardwareSensorSummary, value); }
+    public string MotherboardManufacturerText { get; }
+    public string MotherboardModelText { get; }
+    public string MotherboardRevisionText { get; }
+    public string BiosVendorText { get; }
+    public string BiosVersionText { get; }
+    public string BiosVersionDisplayText => $"{BiosVendorText} {BiosVersionText}";
+    public string BiosReleaseDateText { get; }
+    public string MemoryModuleSummaryText { get; }
+    public string SystemDiskBusText { get; }
+    public string SystemDiskModelText { get; }
+    public string SystemDiskCapacityText { get; }
+    public string SystemDiskHealthText { get; }
+    public string CpuBaseClockText { get; }
+    public string CpuTitleText => $"[CPU: {ProcessorName.ToUpperInvariant()}]";
+    public string GpuTitleText => $"[GPU: {GraphicsAdapterName.ToUpperInvariant()}]";
+    public string MemoryHardwareLineText => $"{MemoryModuleSummaryText} / {MemoryCapacityText} usable";
+    public string DiskHardwareLineText => $"{SystemDiskBusText}: {DiskCText} partition / {SystemDiskCapacityText} drive";
+    public string SystemDiskHealthLineText => $"SMART Health: {SystemDiskHealthText}";
+    public string DiskReadSpeedText => $"Read Speed: {ExtractDiskRate(DiskIoText, "R:")}";
+    public string DiskWriteSpeedText => $"Write Speed: {ExtractDiskRate(DiskIoText, "W:")}";
+    public string LogVolumeDisplayText => $"Log Volume (6H): {LogVolumeText}";
+
+    private static string ExtractDiskRate(string value, string marker)
+    {
+        var parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var index = Array.IndexOf(parts, marker);
+        return index >= 0 && index + 2 < parts.Length
+            ? $"{parts[index + 1]} {parts[index + 2]}"
+            : "N/D";
+    }
+    public string CpuCoreSummaryText => CoreLoadSensors.Count > 0
+        ? $"{CoreLoadSensors.Count}C / {ProcessorThreadsText}T"
+        : $"N/D / {ProcessorThreadsText}T";
+    public string CpuCoreVoltageText => VoltageSensors.FirstOrDefault(sensor =>
+        sensor.Hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+        sensor.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase))?.ValueText ?? "N/D";
+    public string FanSummaryText => FanSensors.Count > 0
+        ? string.Join("  |  ", FanSensors.Take(2).Select(sensor => $"{sensor.Name}: {sensor.ValueText}"))
+        : "FAN RPM: N/D";
+    public string ThermalSummaryText => ThermalSensors.Count > 0
+        ? $"{ThermalSensors.Count} TEMPERATURE SENSORS ONLINE"
+        : "NO TEMPERATURE SENSORS EXPOSED BY PROVIDER";
+    public string ProcessFooterTotalText => $"[ Total Processes: {_latestProcessMetrics.Count:N0} ]";
+    public string ProcessFooterThreadsText => $"[ Running Threads: {_latestProcessMetrics.Where(item => item.ThreadCount > 0).Sum(item => item.ThreadCount):N0} ]";
+    public string ProcessFooterHandlesText => $"[ Handles: {_latestProcessMetrics.Where(item => item.HandleCount > 0).Sum(item => item.HandleCount):N0} ]";
+
+    private struct ProcessMemoryCounters
+    {
+        public uint Size;
+        public uint PageFaultCount;
+        public UIntPtr PeakWorkingSetSize;
+        public UIntPtr WorkingSetSize;
+        public UIntPtr QuotaPeakPagedPoolUsage;
+        public UIntPtr QuotaPagedPoolUsage;
+        public UIntPtr QuotaPeakNonPagedPoolUsage;
+        public UIntPtr QuotaNonPagedPoolUsage;
+        public UIntPtr PagefileUsage;
+        public UIntPtr PeakPagefileUsage;
+        public UIntPtr PrivateUsage;
+    }
+
+    private struct ProcessIoCounters
+    {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [System.Runtime.InteropServices.DllImport("psapi.dll", SetLastError = true)]
+    private static extern bool GetProcessMemoryInfo(
+        IntPtr process,
+        ref ProcessMemoryCounters counters,
+        uint size);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessIoCounters(IntPtr process, out ProcessIoCounters counters);
+
+    private static (uint? PageFaults, ulong? ReadBytes, ulong? WriteBytes) ReadProcessCounters(Process process)
+    {
+        uint? pageFaults = null;
+        ulong? readBytes = null;
+        ulong? writeBytes = null;
+
+        try
+        {
+            var memory = new ProcessMemoryCounters
+            {
+                Size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<ProcessMemoryCounters>()
+            };
+            if (GetProcessMemoryInfo(process.Handle, ref memory, memory.Size))
+                pageFaults = memory.PageFaultCount;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        try
+        {
+            if (GetProcessIoCounters(process.Handle, out var io))
+            {
+                readBytes = io.ReadTransferCount;
+                writeBytes = io.WriteTransferCount;
+            }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        return (pageFaults, readBytes, writeBytes);
+    }
+
+    private sealed record HardwareIdentity(
+        string MemoryModules,
+        string DiskBus,
+        string DiskModel,
+        string DiskCapacity,
+        string DiskHealth,
+        string CpuBaseClock);
+
+    private static HardwareIdentity ReadHardwareIdentity()
+    {
+        var memoryDescription = "MEMORY: N/D";
+        var diskBus = "DISK";
+        var diskModel = "N/D";
+        var diskCapacity = "N/D";
+        var diskHealth = "N/D";
+        var baseClock = "N/D";
+
+        try
+        {
+            var modules = new List<(ulong Capacity, int MemoryType, int FormFactor)>();
+            using var memorySearcher = new System.Management.ManagementObjectSearcher(
+                "SELECT Capacity, SMBIOSMemoryType, FormFactor FROM Win32_PhysicalMemory");
+            using var memoryResults = memorySearcher.Get();
+            foreach (System.Management.ManagementObject item in memoryResults)
+            {
+                using (item)
+                {
+                    var capacity = item["Capacity"] is null ? 0UL : Convert.ToUInt64(item["Capacity"]);
+                    var memoryType = item["SMBIOSMemoryType"] is null ? 0 : Convert.ToInt32(item["SMBIOSMemoryType"]);
+                    var formFactor = item["FormFactor"] is null ? 0 : Convert.ToInt32(item["FormFactor"]);
+                    if (capacity > 0)
+                        modules.Add((capacity, memoryType, formFactor));
+                }
+            }
+
+            if (modules.Count > 0)
+            {
+                var bytes = modules.Aggregate(0UL, (total, module) => total + module.Capacity);
+                var type = modules.Select(module => module.MemoryType).Distinct().ToArray() switch
+                {
+                    [26] => "DDR4",
+                    [34] => "DDR5",
+                    [30] => "LPDDR4",
+                    [35] => "LPDDR5",
+                    [24] => "DDR3",
+                    _ => "RAM"
+                };
+                var form = modules.All(module => module.FormFactor == 12) ? " SODIMM" : string.Empty;
+                var moduleSize = modules.Count == 0 ? 0UL : modules[0].Capacity;
+                memoryDescription = $"{type}{form}: {FormatBytes(bytes)} ({modules.Count}x{FormatBytes(moduleSize)})";
+            }
+        }
+        catch (System.Management.ManagementException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        catch (System.Security.SecurityException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        try
+        {
+            using var diskSearcher = new System.Management.ManagementObjectSearcher(
+                @"root\Microsoft\Windows\Storage",
+                "SELECT FriendlyName, BusType, MediaType, HealthStatus, Size FROM MSFT_PhysicalDisk");
+            using var diskResults = diskSearcher.Get();
+            foreach (System.Management.ManagementObject item in diskResults)
+            {
+                using (item)
+                {
+                    var friendlyName = item["FriendlyName"]?.ToString();
+                    var busType = item["BusType"] is null ? -1 : Convert.ToInt32(item["BusType"]);
+                    var mediaType = item["MediaType"] is null ? -1 : Convert.ToInt32(item["MediaType"]);
+                    var health = item["HealthStatus"] is null ? -1 : Convert.ToInt32(item["HealthStatus"]);
+                    var size = item["Size"] is null ? 0UL : Convert.ToUInt64(item["Size"]);
+                    diskBus = busType switch { 17 => "NVMe SSD", 11 => "SATA", 8 => "RAID", _ => "DISK" };
+                    if (mediaType == 4 && diskBus == "DISK")
+                        diskBus = "SSD";
+                    diskModel = string.IsNullOrWhiteSpace(friendlyName) ? "N/D" : friendlyName;
+                    diskCapacity = size > 0 ? FormatBytes(size) : "N/D";
+                    diskHealth = health switch { 0 => "OK", 1 => "WARNING", 2 => "UNHEALTHY", _ => "N/D" };
+                    break;
+                }
+            }
+        }
+        catch (System.Management.ManagementException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        catch (System.Security.SecurityException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        try
+        {
+            using var cpuSearcher = new System.Management.ManagementObjectSearcher(
+                "SELECT MaxClockSpeed FROM Win32_Processor");
+            using var cpuResults = cpuSearcher.Get();
+            foreach (System.Management.ManagementObject item in cpuResults)
+            {
+                using (item)
+                {
+                    if (item["MaxClockSpeed"] is not null)
+                    {
+                        var mhz = Convert.ToDouble(item["MaxClockSpeed"], System.Globalization.CultureInfo.InvariantCulture);
+                        baseClock = $"{mhz / 1000d:0.00} GHz";
+                    }
+                    break;
+                }
+            }
+        }
+        catch (System.Management.ManagementException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+        catch (System.Security.SecurityException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        return new HardwareIdentity(memoryDescription, diskBus, diskModel, diskCapacity, diskHealth, baseClock);
+    }
+
+    private static string ReadBiosValue(string valueName)
+    {
+        try
+        {
+            return Registry.GetValue(
+                @"HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\BIOS",
+                valueName,
+                null)?.ToString() ?? "N/D";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return "N/D";
+        }
+        catch (System.Security.SecurityException)
+        {
+            return "N/D";
+        }
+    }
 
     private static string HardwareProviderStartedDisplay(string status) =>
         status switch
@@ -336,6 +714,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string SelectedProcessThreadsText { get => _selectedProcessThreadsText; private set => SetField(ref _selectedProcessThreadsText, value); }
     public string SelectedProcessHandlesText { get => _selectedProcessHandlesText; private set => SetField(ref _selectedProcessHandlesText, value); }
     public string SelectedProcessPathText { get => _selectedProcessPathText; private set => SetField(ref _selectedProcessPathText, value); }
+    public string SelectedProcessUserText { get => _selectedProcessUserText; private set => SetField(ref _selectedProcessUserText, value); }
+    public string SelectedProcessPageFaultsText { get => _selectedProcessPageFaultsText; private set => SetField(ref _selectedProcessPageFaultsText, value); }
+    public string SelectedProcessIoReadText { get => _selectedProcessIoReadText; private set => SetField(ref _selectedProcessIoReadText, value); }
+    public string SelectedProcessIoWriteText { get => _selectedProcessIoWriteText; private set => SetField(ref _selectedProcessIoWriteText, value); }
     public string ProcessSummaryText { get => _processSummaryText; private set => SetField(ref _processSummaryText, value); }
     public string OverviewProcessSummaryText { get => _overviewProcessSummaryText; private set => SetField(ref _overviewProcessSummaryText, value); }
     public string ProcessInventoryCompactText => $"PROCESSES....... {_latestProcessMetrics.Count}";
@@ -443,7 +825,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string PauseButtonText => IsPaused ? "[Reanudar]" : "[Pausar]";
+    public string PauseButtonText => IsPaused ? "RESUME" : "PAUSE";
 
     public bool StartWithWindows
     {
@@ -778,11 +1160,53 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        RefreshSensorGroup(CoreLoadSensors, HardwareSensors.Where(sensor =>
+                sensor.Type.Contains("Load", StringComparison.OrdinalIgnoreCase) &&
+                sensor.Name.Contains("Core", StringComparison.OrdinalIgnoreCase) &&
+                !sensor.Name.Contains("Total", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(sensor => ExtractSensorIndex(sensor.Name))
+            .Take(6));
+        RefreshSensorGroup(ThermalSensors, HardwareSensors.Where(sensor =>
+            sensor.Type.Contains("Temperature", StringComparison.OrdinalIgnoreCase) ||
+            sensor.Unit.Contains("°C", StringComparison.OrdinalIgnoreCase) ||
+            sensor.Name.Contains("Temperature", StringComparison.OrdinalIgnoreCase) ||
+            sensor.Name.Contains("Temp", StringComparison.OrdinalIgnoreCase)).Take(12));
+        RefreshSensorGroup(VoltageSensors, HardwareSensors.Where(sensor =>
+            sensor.Type.Contains("Voltage", StringComparison.OrdinalIgnoreCase)).Take(12));
+        RefreshSensorGroup(FanSensors, HardwareSensors.Where(sensor =>
+            sensor.Type.Contains("Fan", StringComparison.OrdinalIgnoreCase)).Take(8));
+
         OnPropertyChanged(nameof(HardwareSensorRowsText));
         OnPropertyChanged(nameof(HardwareSensorCompactCountText));
+        OnPropertyChanged(nameof(CpuCoreSummaryText));
+        OnPropertyChanged(nameof(CpuCoreVoltageText));
+        OnPropertyChanged(nameof(FanSummaryText));
+        OnPropertyChanged(nameof(ThermalSummaryText));
     }
 
-    public string HardwareSensorRowsText => $"Sensores: {HardwareSensors.Count}";
+    private static int ExtractSensorIndex(string name)
+    {
+        var end = name.Length - 1;
+        while (end >= 0 && char.IsDigit(name[end]))
+            end--;
+
+        return int.TryParse(name[(end + 1)..], out var value) ? value : int.MaxValue;
+    }
+
+    private static void RefreshSensorGroup(
+        ObservableCollection<HardwareSensorRow> target,
+        IEnumerable<HardwareSensorRow> source)
+    {
+        var rows = source.ToArray();
+        if (target.Count == rows.Length && target.SequenceEqual(rows))
+            return;
+
+        target.Clear();
+        foreach (var row in rows)
+            target.Add(row);
+    }
+
+    public string HardwareSensorRowsText => $"SENSORS: {HardwareSensors.Count}";
 
     private void UpdateProcesses(IReadOnlyList<ProcessMetric> metrics)
     {
@@ -912,7 +1336,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
                     metric.State,
                     highlighted,
                     metric.ThreadCount,
-                    metric.HandleCount));
+                    metric.HandleCount,
+                    metric.PriorityClass));
                 continue;
             }
 
@@ -923,6 +1348,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             row.State = metric.State;
             row.Threads = metric.ThreadCount < 0 ? "N/D" : metric.ThreadCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
             row.Handles = metric.HandleCount < 0 ? "N/D" : metric.HandleCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            row.Priority = metric.PriorityClass;
             row.Highlighted = highlighted;
 
             if (existingIndex != targetIndex)
@@ -932,7 +1358,89 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         var workingSet = _latestProcessMetrics.Sum(metric => (double)Math.Max(0, metric.MemoryBytes));
         ProcessSummaryText = $"INVENTORY: {_latestProcessMetrics.Count}  ·  DISPLAYED: {visible.Length}  ·  WORKING SET: {FormatBytes((ulong)Math.Max(0, workingSet))}";
         OnPropertyChanged(nameof(ProcessInventoryCompactText));
+        OnPropertyChanged(nameof(ProcessFooterTotalText));
+        OnPropertyChanged(nameof(ProcessFooterThreadsText));
+        OnPropertyChanged(nameof(ProcessFooterHandlesText));
         OnPropertyChanged(nameof(SelectedProcessId));
+    }
+
+    public void ToggleProcessTree() => ShowProcessTree = !ShowProcessTree;
+
+    public bool AdjustSelectedProcessPriority(int direction, out string message)
+    {
+        message = "No process is selected.";
+        if (direction == 0 || _selectedProcessId <= 4 || _selectedProcessId == Environment.ProcessId)
+        {
+            message = "Monix and essential Windows processes are protected.";
+            return false;
+        }
+
+        var metric = _latestProcessMetrics.FirstOrDefault(item => item.Pid == _selectedProcessId);
+        if (metric is null || !metric.StartTimeUtc.HasValue)
+        {
+            message = "Process identity is not available. Refresh the list.";
+            return false;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(_selectedProcessId);
+            if (!string.Equals(process.ProcessName + ".exe", metric.Name, StringComparison.OrdinalIgnoreCase) ||
+                process.StartTime.ToUniversalTime() != metric.StartTimeUtc.Value)
+            {
+                message = "The PID changed owner. No priority change was made.";
+                return false;
+            }
+
+            var levels = new[]
+            {
+                ProcessPriorityClass.Idle,
+                ProcessPriorityClass.BelowNormal,
+                ProcessPriorityClass.Normal,
+                ProcessPriorityClass.AboveNormal,
+                ProcessPriorityClass.High
+            };
+            var current = process.PriorityClass;
+            var index = Array.IndexOf(levels, current);
+            if (index < 0)
+                index = Array.IndexOf(levels, ProcessPriorityClass.Normal);
+
+            var next = Math.Clamp(index + Math.Sign(direction), 0, levels.Length - 1);
+            if (next == index)
+            {
+                message = $"Priority is already {levels[index]}.";
+                return false;
+            }
+
+            process.PriorityClass = levels[next];
+            var updated = levels[next].ToString().ToUpperInvariant();
+            foreach (var row in Processes.Where(row => row.Pid == _selectedProcessId.ToString()))
+                row.Priority = updated;
+
+            SelectedProcessPriorityText = $"Priority: {updated}";
+            message = $"{metric.Name} priority changed to {updated}.";
+            AddLog("Process Explorer", "NOTICE", "PROCESS-PRIORITY", message);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            message = "The selected process has ended.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            message = $"Priority change failed: {ex.Message}";
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            message = $"Windows denied the priority change: {ex.Message}";
+        }
+        catch (NotSupportedException)
+        {
+            message = "This process does not expose a changeable priority class.";
+        }
+
+        AddLog("Process Explorer", "WARNING", "PROCESS-PRIORITY", message);
+        return false;
     }
 
     public void SelectProcess(int processId)
@@ -960,23 +1468,28 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         {
             _selectedProcessDetailsPid = -1;
             _selectedProcessDetailsName = null;
-            SelectedProcessName = "Proceso no disponible";
+            SelectedProcessName = "Process unavailable";
             SelectedProcessPidText = "PID: N/D";
-            SelectedProcessPriorityText = "Prioridad: N/D";
-            SelectedProcessMemoryText = "Memoria: N/D";
+            SelectedProcessPriorityText = "Priority: N/D";
+            SelectedProcessMemoryText = "Memory: N/D";
             SelectedProcessCpuText = "CPU: N/D";
-            SelectedProcessDescription = "Descripción: el proceso terminó o no se pudo consultar.";
-            SelectedProcessThreadsText = "Hilos: N/D";
+            SelectedProcessDescription = "Process exited or could not be queried.";
+            SelectedProcessThreadsText = "Threads: N/D";
             SelectedProcessHandlesText = "Handles: N/D";
-            SelectedProcessPathText = "Ruta: N/D";
+            SelectedProcessPathText = "Path: N/D";
+            SelectedProcessUserText = "User: N/D";
+            SelectedProcessPageFaultsText = "Page faults: N/D";
+            SelectedProcessIoReadText = "I/O read: N/D";
+            SelectedProcessIoWriteText = "I/O write: N/D";
+            SelectedProcessTreeRows.Clear();
             return;
         }
 
         SelectedProcessName = metric.Name;
         SelectedProcessPidText = $"PID: {metric.Pid}";
-        SelectedProcessMemoryText = $"Memoria: {FormatBytes((ulong)Math.Max(0, metric.MemoryBytes))}";
+        SelectedProcessMemoryText = $"Memory: {FormatBytes((ulong)Math.Max(0, metric.MemoryBytes))}";
         SelectedProcessCpuText = $"CPU: {metric.CpuPercent:0.0}%";
-        SelectedProcessThreadsText = metric.ThreadCount < 0 ? "Hilos: N/D" : $"Hilos: {metric.ThreadCount}";
+        SelectedProcessThreadsText = metric.ThreadCount < 0 ? "Threads: N/D" : $"Threads: {metric.ThreadCount}";
         SelectedProcessHandlesText = metric.HandleCount < 0 ? "Handles: N/D" : $"Handles: {metric.HandleCount}";
 
         var now = DateTime.UtcNow;
@@ -988,15 +1501,49 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         _selectedProcessDetailsPid = metric.Pid;
         _selectedProcessDetailsName = metric.Name;
         _selectedProcessDetailsLastReadUtc = now;
+        SelectedProcessTreeRows.Clear();
+        SelectedProcessTreeRows.Add($"[-] {metric.Name} ({metric.Pid})");
 
         try
         {
             using var process = Process.GetProcessById(metric.Pid);
-            SelectedProcessPriorityText = $"Prioridad: {process.PriorityClass}";
+            SelectedProcessPriorityText = $"Priority: {process.PriorityClass}";
+            SelectedProcessUserText = metric.Pid == Environment.ProcessId
+                ? $"User: {Environment.UserName}"
+                : "User: N/D";
+            var counters = ReadProcessCounters(process);
+            SelectedProcessPageFaultsText = counters.PageFaults is null
+                ? "Page faults: N/D"
+                : $"Page faults: {counters.PageFaults.Value:N0}";
+            SelectedProcessIoReadText = counters.ReadBytes is null
+                ? "I/O read: N/D"
+                : $"I/O read: {FormatBytes(counters.ReadBytes.Value)}";
+            SelectedProcessIoWriteText = counters.WriteBytes is null
+                ? "I/O write: N/D"
+                : $"I/O write: {FormatBytes(counters.WriteBytes.Value)}";
             var fileName = process.MainModule?.FileName;
             SelectedProcessPathText = string.IsNullOrWhiteSpace(fileName)
-                ? "Ruta: acceso restringido"
-                : $"Ruta: {fileName}";
+                ? "Path: access restricted"
+                : $"Path: {fileName}";
+            if (!string.IsNullOrWhiteSpace(fileName))
+                SelectedProcessTreeRows.Add($"  └─ {Path.GetFileName(fileName)}");
+
+            try
+            {
+                foreach (ProcessModule module in process.Modules)
+                {
+                    if (SelectedProcessTreeRows.Count >= 7)
+                        break;
+                    if (!string.Equals(module.ModuleName, Path.GetFileName(fileName), StringComparison.OrdinalIgnoreCase))
+                        SelectedProcessTreeRows.Add($"      ├─ {module.ModuleName}");
+                }
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
             var description = string.IsNullOrWhiteSpace(fileName)
                 ? null
                 : FileVersionInfo.GetVersionInfo(fileName).FileDescription;
@@ -1206,6 +1753,18 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         RefreshLogs();
     }
 
+    public void SetLogSystemFilter(string? system)
+    {
+        _logSystemFilter = string.IsNullOrWhiteSpace(system) ? "ALL" : system.Trim().ToUpperInvariant();
+        RefreshLogs();
+    }
+
+    public void SetLogLevelFilter(string? level)
+    {
+        _logLevelFilter = string.IsNullOrWhiteSpace(level) ? "ALL" : level.Trim().ToUpperInvariant();
+        RefreshLogs();
+    }
+
     public void ClearLogs()
     {
         _allLogs.Clear();
@@ -1383,6 +1942,18 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             _ => query
         };
 
+        if (_logSystemFilter != "ALL")
+            query = query.Where(row => row.SystemTag == _logSystemFilter);
+
+        query = query.Where(row =>
+            row.Level is "INFO" or "NOTICE" or "DEBUG" or "VERBOSE" ? ShowLogInfo :
+            row.Level is "WARNING" ? ShowLogWarning :
+            row.Level is "ERROR" or "CRITICAL" or "FATAL" ? ShowLogError :
+            ShowLogInfo);
+
+        if (_logLevelFilter != "ALL")
+            query = query.Where(row => row.Level == _logLevelFilter);
+
         if (!string.IsNullOrWhiteSpace(_logSearch))
             query = query.Where(row => MatchesLogSearch(row, _logSearch));
 
@@ -1394,12 +1965,62 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             Logs.Add(row);
 
         LogResultsText = $"MATCHES: {filteredRows.Length} / {_allLogs.Count}  ·  DISPLAYED: {visibleRows.Length} / 80";
+        RefreshLogFrequency();
+        OnPropertyChanged(nameof(LogVolumeText));
 
         if (_selectedLog is null || !visibleRows.Any(row => ReferenceEquals(row, _selectedLog)))
             _selectedLog = visibleRows.FirstOrDefault();
 
         UpdateLogDetails(_selectedLog);
     }
+
+    private void RefreshLogFrequency()
+    {
+        string[] categories = ["KERNEL", "FILESYS", "NET", "SEC", "MNT", "HW"];
+        var now = DateTime.Now;
+        var recent = _allLogs
+            .Where(row => IsWithinSixHours(row.Time, now))
+            .ToArray();
+
+        _logRecentCount = recent.Length;
+        OnPropertyChanged(nameof(LogVolumeText));
+        OnPropertyChanged(nameof(LogVolumeDisplayText));
+
+        var counts = categories.ToDictionary(category => category, _ => 0, StringComparer.Ordinal);
+        foreach (var row in recent)
+        {
+            var category = ClassifyLogCategory(row);
+            counts[category]++;
+        }
+
+        var maximum = Math.Max(1, counts.Values.DefaultIfEmpty(0).Max());
+        LogFrequencyRows.Clear();
+        foreach (var category in categories)
+        {
+            var count = counts[category];
+            var barHeight = count == 0 ? 1 : Math.Max(4, Math.Round(count / (double)maximum * 86));
+            LogFrequencyRows.Add(new LogFrequencyRow(category, count, barHeight));
+        }
+
+        var major = counts.OrderByDescending(pair => pair.Value).FirstOrDefault();
+        LogMajorSourceText = major.Value > 0
+            ? $"{char.ToUpperInvariant(major.Key[0])}{major.Key[1..].ToLowerInvariant()}"
+            : "N/D";
+    }
+
+    private static bool IsWithinSixHours(string timeText, DateTime now)
+    {
+        if (!TimeSpan.TryParse(timeText, System.Globalization.CultureInfo.InvariantCulture, out var time))
+            return true;
+
+        var timestamp = now.Date + time;
+        if (timestamp > now.AddMinutes(5))
+            timestamp = timestamp.AddDays(-1);
+
+        return timestamp >= now.AddHours(-6);
+    }
+
+    private static string ClassifyLogCategory(LogRow row) => row.FrequencyCategory;
 
     private static bool MatchesLogSearch(LogRow row, string query)
     {
@@ -1543,6 +2164,7 @@ public sealed class ProcessRow : INotifyPropertyChanged
     private string _state;
     private string _threads;
     private string _handles;
+    private string _priority;
     private bool _highlighted;
 
     public ProcessRow(
@@ -1553,7 +2175,8 @@ public sealed class ProcessRow : INotifyPropertyChanged
         string state,
         bool highlighted = false,
         int threads = 0,
-        int handles = 0)
+        int handles = 0,
+        string priority = "N/D")
     {
         Pid = pid;
         _name = name;
@@ -1562,12 +2185,18 @@ public sealed class ProcessRow : INotifyPropertyChanged
         _state = state;
         _threads = threads < 0 ? "N/D" : threads.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _handles = handles < 0 ? "N/D" : handles.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _priority = priority;
         _highlighted = highlighted;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string Pid { get; }
+    public string PidDisplayText => $"[ {Pid} ]";
+    public string CpuDisplayText => $"[ {Cpu} ]";
+    public string MemoryDisplayText => $"[ {Memory} ]";
+    public string PriorityDisplayText => $"[ {Priority} ]";
+    public string StateDisplayText => $"[ {State} ]";
 
     public string Name
     {
@@ -1578,19 +2207,31 @@ public sealed class ProcessRow : INotifyPropertyChanged
     public string Cpu
     {
         get => _cpu;
-        set => SetField(ref _cpu, value);
+        set
+        {
+            if (SetField(ref _cpu, value))
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CpuDisplayText)));
+        }
     }
 
     public string Memory
     {
         get => _memory;
-        set => SetField(ref _memory, value);
+        set
+        {
+            if (SetField(ref _memory, value))
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MemoryDisplayText)));
+        }
     }
 
     public string State
     {
         get => _state;
-        set => SetField(ref _state, value);
+        set
+        {
+            if (SetField(ref _state, value))
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StateDisplayText)));
+        }
     }
 
     public string Threads
@@ -1603,6 +2244,16 @@ public sealed class ProcessRow : INotifyPropertyChanged
     {
         get => _handles;
         set => SetField(ref _handles, value);
+    }
+
+    public string Priority
+    {
+        get => _priority;
+        set
+        {
+            if (SetField(ref _priority, value))
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PriorityDisplayText)));
+        }
     }
 
     public bool Highlighted
@@ -1619,7 +2270,7 @@ public sealed class ProcessRow : INotifyPropertyChanged
 
     private static Brush CreateSelectedRowBrush()
     {
-        var brush = new SolidColorBrush(Color.FromRgb(0, 54, 12));
+        var brush = new SolidColorBrush(Color.FromRgb(0x70, 0xE8, 0x5E));
         brush.Freeze();
         return brush;
     }
@@ -1656,11 +2307,25 @@ public sealed class HardwareSensorRow : INotifyPropertyChanged
     public string Identifier { get; }
     public string Hardware { get; }
     public string Name { get; }
+    public string DisplayName
+    {
+        get
+        {
+            var marker = Name.LastIndexOf('#');
+            if (marker >= 0 && int.TryParse(Name[(marker + 1)..], out var coreNumber) &&
+                Name.Contains("CORE", StringComparison.OrdinalIgnoreCase))
+                return $"C{Math.Max(0, coreNumber - 1)}";
+
+            return Name;
+        }
+    }
     public string Type { get; }
     public string Unit { get; }
+    public double Value => _value;
     public string ValueText => string.IsNullOrWhiteSpace(Unit)
         ? _value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
         : $"{_value:0.##} {Unit}";
+    public string StatusText => "OK";
 
     public void Update(double value)
     {
@@ -1668,6 +2333,7 @@ public sealed class HardwareSensorRow : INotifyPropertyChanged
             return;
 
         _value = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValueText)));
     }
 
@@ -1685,6 +2351,65 @@ public sealed record LogRow(string Time, string Source, string Level, string Id,
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public string AutomationName => $"{Time} {Source} {Level} {Id}";
+    public string TimeDisplayText => $"[{Time}]";
+    public string SystemTagDisplayText => $"[{FrequencyCategory}]";
+    public string EventIdDisplayText => $"[{Id}]";
+    public string LevelTagDisplayText => $"[{LevelTag}]";
+    public string SourceDisplayText => $"[{Source}]";
+    public string MessageDisplayText => $"[{Message}]";
+    public string FrequencyCategory
+    {
+        get
+        {
+            var source = $"{Source} {Id} {Message}".ToUpperInvariant();
+            if (source.Contains("KERNEL") || source.Contains("BOOT") || source.Contains("INIT"))
+                return "KERNEL";
+            if (source.Contains("FILE") || source.Contains("DISK") || source.Contains("STORAGE") ||
+                source.Contains("SMART") || source.Contains("SATA") || source.Contains("DRIVE") ||
+                source.Contains("I/O"))
+                return "FILESYS";
+            if (source.Contains("NETWORK") || source.Contains("TCP") || source.Contains("UDP") ||
+                source.Contains("ADAPTER") || source.Contains("DNS"))
+                return "NET";
+            if (source.Contains("SECURITY") || source.Contains("AUTH") || source.Contains("LOGIN") ||
+                source.Contains("PERMISSION"))
+                return "SEC";
+            if (source.Contains("HARDWARE") || source.Contains("SENSOR") || source.Contains("LHM") ||
+                source.Contains("CPU") || source.Contains("GPU") || source.Contains("VOLTAGE") ||
+                source.Contains("THERMAL") || source.Contains("FAN"))
+                return "HW";
+            return "MNT";
+        }
+    }
+    public string LevelTag => Level switch
+    {
+        "INFO" => "INF",
+        "NOTICE" => "NTE",
+        "WARNING" => "WRN",
+        "ERROR" => "ERR",
+        "CRITICAL" or "FATAL" => "CRT",
+        _ => Level.Length > 3 ? Level[..3].ToUpperInvariant() : Level.ToUpperInvariant()
+    };
+    public string SystemTag
+    {
+        get
+        {
+            var source = (Source + " " + Id).ToUpperInvariant();
+            if (source.Contains("HARDWARE") || source.Contains("LHM") || source.Contains("SENSOR"))
+                return "HARDWARE";
+            if (source.Contains("PROCESS"))
+                return "PROCESS";
+            if (source.Contains("NETWORK"))
+                return "NETWORK";
+            if (source.Contains("TELEMETRY"))
+                return "TELEMETRY";
+            if (source.Contains("SETTING") || source.Contains("STARTUP"))
+                return "SETTINGS";
+            if (source.Contains("EVENTLOG") || source.Contains("WINDOWS EVENT"))
+                return "WINDOWS";
+            return "MONIX";
+        }
+    }
 
     public bool IsSelected
     {
@@ -1718,6 +2443,21 @@ public sealed record LogRow(string Time, string Source, string Level, string Id,
         brush.Freeze();
         return brush;
     }
+}
+
+public sealed class LogFrequencyRow
+{
+    public LogFrequencyRow(string category, int count, double barHeight)
+    {
+        Category = category;
+        Count = count;
+        BarHeight = barHeight;
+    }
+
+    public string Category { get; }
+    public int Count { get; }
+    public string CountText => Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public double BarHeight { get; }
 }
 
 public sealed record EventRow(

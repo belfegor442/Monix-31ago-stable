@@ -13,12 +13,52 @@ internal static class Program
         Console.WriteLine();
 
         TestSettingsRead();
+        TestAmdSdkLiveTelemetry();
         await TestTelemetryAsync();
         await TestWindowsEventLogAsync();
 
         Console.WriteLine();
         Console.WriteLine($"RESULT: {_passes} PASS | {_failures} FAIL | {_skips} SKIP");
         return _failures == 0 ? 0 : 1;
+    }
+
+    private static void TestAmdSdkLiveTelemetry()
+    {
+        var directory = Environment.GetEnvironmentVariable("MONIX_AMD_TELEMETRY_DIR");
+        if (string.IsNullOrWhiteSpace(directory))
+        {
+            Record(
+                "AMD Ryzen Master live telemetry",
+                passed: true,
+                detail: "No AMD live-source path configured; hardware integration probe skipped.",
+                skip: true);
+            return;
+        }
+
+        try
+        {
+            var reader = new AmdSdkTelemetryReader(directory);
+            var sample = reader.ReadLatest(out var status);
+            var valid = sample is not null &&
+                        sample.CoreCount == 6 &&
+                        sample.PackageTemperatureC is > 0 and <= 125 &&
+                        sample.PptCurrentWatts is >= 0 &&
+                        sample.AgeSeconds is >= 0 and <= 5 &&
+                        sample.Cores.All(core =>
+                            core.TemperatureC is >= 0 and <= 125 &&
+                            core.CurrentFrequencyMHz is > 0 and < 10000 &&
+                            core.EffectiveFrequencyMHz is >= 0 and < 10000);
+
+            var detail = sample is null
+                ? status
+                : $"{status}; CPU={sample.PackageTemperatureC:0.0} °C; PPT={sample.PptCurrentWatts:0.0} W; peak={sample.PeakSpeedMHz:0} MHz; cores={sample.CoreCount}; age={sample.AgeSeconds:0.00}s";
+
+            Record("AMD Ryzen Master live telemetry", valid, detail);
+        }
+        catch (Exception ex)
+        {
+            Record("AMD Ryzen Master live telemetry", false, $"{ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private static void TestSettingsRead()

@@ -13,6 +13,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 {
     private const int HistoryLength = 60;
     private readonly SystemTelemetryService _telemetry = new();
+    private readonly AmdSdkTelemetryReader _amdCpuTelemetryReader;
     private readonly CancellationTokenSource _eventShutdown = new();
     private readonly MonixLogStore _logStore;
     private readonly List<LogRow> _allLogs = new();
@@ -72,7 +73,6 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _logPersistenceStatusText = "LOG STORE: STARTING";
     private string? _lastLogPersistenceError;
     private DateTime _lastHeartbeatUtc = DateTime.UtcNow;
-    private bool _hardwareAccessNoticeLogged;
     private string _logDetailsTimeText = "Hora: N/D";
     private string _logDetailsSourceText = "Origen: sin selección";
     private string _logDetailsLevelText = "Nivel: N/D";
@@ -109,6 +109,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private int _errorCount;
     private int _criticalCount;
     private bool _hardwareProviderLogged;
+    private bool _amdCpuSourceLogged;
     private bool _processSourceActive;
     private bool _hardwareSourceActive;
     private bool _eventLogSourceActive;
@@ -168,6 +169,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         SystemDiskCapacityText = hardwareIdentity.DiskCapacity;
         SystemDiskHealthText = hardwareIdentity.DiskHealth;
         CpuBaseClockText = hardwareIdentity.CpuBaseClock;
+        _amdCpuTelemetryReader = new AmdSdkTelemetryReader(
+            Path.Combine(AppContext.BaseDirectory, "telemetry", "amd"));
         _logStore = new MonixLogStore();
         _allLogs.AddRange(_logStore.LoadRecent(300));
         _telemetry.Start();
@@ -429,6 +432,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string HardwareProviderStatusText { get => _hardwareProviderStatusText; private set => SetField(ref _hardwareProviderStatusText, value); }
     public string HardwareProviderCompactStatusText => HardwareProviderStartedDisplay(_hardwareProviderStatusText);
     public string HardwareSensorSummary { get => _hardwareSensorSummary; private set => SetField(ref _hardwareSensorSummary, value); }
+    public string AmdCpuSourceStatusText { get; private set; } = "AMD RYZEN MASTER: WAITING";
     public string ApplicationVersionText =>
         typeof(DashboardViewModel).Assembly.GetName().Version?.ToString(3) ?? "N/D";
     public string RendererText => "WPF / D3D";
@@ -510,7 +514,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             : "N/D";
     }
     public string CpuCoreSummaryText => CoreLoadSensors.Count > 0
-        ? $"{CoreLoadSensors.Count}C / {ProcessorThreadsText}T"
+        ? $"{CoreLoadSensors.Count}C / {ProcessorThreadCountValueText.TrimStart('0')}T"
         : $"N/D / {ProcessorThreadsText}T";
     public string CpuCoreVoltageText => VoltageSensors.FirstOrDefault(sensor =>
         sensor.Hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
@@ -1084,6 +1088,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
     private void ApplySnapshot(SystemTelemetrySnapshot snapshot)
     {
+        var amdCpu = _amdCpuTelemetryReader.ReadLatest(out var amdCpuStatus);
+        AmdCpuSourceStatusText = amdCpuStatus;
+        OnPropertyChanged(nameof(AmdCpuSourceStatusText));
+
         CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
         CpuPercent = (int)Math.Round(snapshot.CpuPercent);
         RamPercent = (int)Math.Round(snapshot.RamPercent);
@@ -1097,18 +1105,20 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         ProcessorThreadsText = $"{snapshot.ProcessorThreads} procesadores lógicos";
         GraphicsAdapterName = snapshot.GraphicsAdapterName;
 
-        CpuTemperatureText = FormatTemperature(snapshot.CpuTemperature);
+        // CPU values come only from the AMD Ryzen Master SDK CSV stream.
+        // No LibreHardwareMonitor or WMI fallback is accepted for CPU thermals/clocks.
+        CpuTemperatureText = amdCpu is null ? "N/D" : FormatTemperature(amdCpu.PackageTemperatureC);
         GpuTemperatureText = FormatTemperature(snapshot.GpuTemperature);
         BoardTemperatureText = FormatTemperature(snapshot.BoardTemperature);
         VrmTemperatureText = FormatTemperature(snapshot.VrmTemperature);
-        CpuClockText = FormatFrequency(snapshot.CpuClockMHz);
+        CpuClockText = amdCpu is null ? "N/D" : FormatFrequency(amdCpu.PeakCurrentCoreFrequencyMHz);
         GpuClockText = FormatFrequency(snapshot.GpuClockMHz);
         GpuMemoryText = FormatVram(snapshot.GpuMemoryUsedMb, snapshot.GpuMemoryTotalMb);
         GpuMemoryPercentText = snapshot.GpuMemoryUsedMb is >= 0 && snapshot.GpuMemoryTotalMb is > 0
             ? $"{snapshot.GpuMemoryUsedMb.Value / snapshot.GpuMemoryTotalMb.Value * 100:0}%"
             : "N/D";
-        CpuPowerText = snapshot.CpuPowerWatts.HasValue
-            ? $"{snapshot.CpuPowerWatts.Value:0.0} W"
+        CpuPowerText = amdCpu?.PptCurrentWatts is { } amdPpt
+            ? $"{amdPpt:0.0} W PPT"
             : "N/D";
 
         MemoryCapacityText = FormatBytes(snapshot.MemoryTotalBytes);
@@ -1122,7 +1132,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         NetworkAdapter = snapshot.NetworkAdapter;
         NetworkIpv4 = snapshot.NetworkIpv4;
         NetworkDns = snapshot.NetworkDns;
-        IsHardwareSourceActive = snapshot.HardwareProviderAvailable && snapshot.HardwareSensorCount > 0;
+        IsHardwareSourceActive = (snapshot.HardwareProviderAvailable && snapshot.HardwareSensorCount > 0) || amdCpu is not null;
         IsNetworkSourceActive = !string.IsNullOrWhiteSpace(snapshot.NetworkIpv4) &&
                                 snapshot.NetworkIpv4 != "N/D" &&
                                 snapshot.NetworkAdapter != "Sin adaptador activo";
@@ -1135,28 +1145,29 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         if (snapshot.NetworkUploadMbps >= 0)
             _maximumNetworkUpload = Math.Max(_maximumNetworkUpload, snapshot.NetworkUploadMbps);
         NetworkTotalsText = $"RX/TX: {FormatBytes((ulong)Math.Max(0, snapshot.NetworkReceivedBytes))} / {FormatBytes((ulong)Math.Max(0, snapshot.NetworkSentBytes))}";
-        HardwareProviderStatusText = !snapshot.HardwareProviderAvailable
-            ? "SENSORES EXTERNOS NO DISPONIBLES"
-            : snapshot.HardwareSensorCount > 0
-                ? "LIBREHARDWAREMONITOR ONLINE"
-                : "LIBREHARDWAREMONITOR ONLINE · SIN SENSORES";
+        HardwareProviderStatusText = amdCpu is not null
+            ? $"AMD RYZEN MASTER SDK ONLINE · CPU VERIFIED · {amdCpu.CoreCount} CORES · LHM AUX {snapshot.HardwareSensorCount}"
+            : $"AMD RYZEN MASTER {amdCpuStatus} · LHM AUX {snapshot.HardwareSensorCount}";
         OnPropertyChanged(nameof(HardwareProviderCompactStatusText));
-        HardwareSensorSummary = !snapshot.HardwareProviderAvailable
-            ? "Proveedor de hardware no disponible."
-            : snapshot.HardwareSensorCount > 0
-                ? $"Sensores detectados: {snapshot.HardwareSensorCount}."
-                : "El proveedor está conectado, pero no devuelve sensores.";
+        HardwareSensorSummary = amdCpu is not null
+            ? $"CPU: AMD Ryzen Master SDK · {amdCpu.CoreCount} núcleos · muestra {amdCpu.AgeSeconds:0.0}s · auxiliar LHM: {snapshot.HardwareSensorCount}."
+            : $"AMD Ryzen Master: {amdCpuStatus} · auxiliar LHM: {snapshot.HardwareSensorCount}.";
 
         if (!ReferenceEquals(_latestProcessMetrics, snapshot.Processes))
             UpdateProcesses(snapshot.Processes);
 
+        var combinedSensors = snapshot.HardwareSensors
+            .Where(metric => !IsCpuHardwareMetric(metric))
+            .Concat(BuildAmdSensorMetrics(amdCpu, snapshot.ProcessorName))
+            .ToArray();
         var nowUtc = DateTime.UtcNow;
-        if (snapshot.HardwareSensors.Count != HardwareSensors.Count ||
-            nowUtc - _lastHardwareSensorUiUpdateUtc >= TimeSpan.FromSeconds(2))
+        if (combinedSensors.Length != HardwareSensors.Count ||
+            nowUtc - _lastHardwareSensorUiUpdateUtc >= TimeSpan.FromSeconds(1))
         {
-            UpdateHardwareSensors(snapshot.HardwareSensors);
+            UpdateHardwareSensors(combinedSensors);
             _lastHardwareSensorUiUpdateUtc = nowUtc;
         }
+        var totalHardwareSensorCount = combinedSensors.Length;
 
         AddHistory(CpuHistory, snapshot.CpuPercent);
         AddHistory(RamHistory, snapshot.MemoryTotalBytes == 0 ? 0 : snapshot.MemoryUsedBytes / 1073741824.0);
@@ -1176,7 +1187,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         CheckAlert("RAM", snapshot.RamPercent >= RamWarningThreshold, "RAM", $"{RamPercent}% de uso.");
         CheckAlert("GPU", snapshot.GpuPercent.HasValue && snapshot.GpuPercent.Value >= GpuWarningThreshold,
             "GPU", snapshot.GpuPercent.HasValue ? $"{snapshot.GpuPercent.Value:0}% de uso." : "Sensor de carga no disponible.");
-        var maxTemperature = new[] { snapshot.CpuTemperature, snapshot.GpuTemperature, snapshot.BoardTemperature, snapshot.VrmTemperature }
+        var maxTemperature = new double?[]
+            {
+                amdCpu is null ? null : amdCpu.PackageTemperatureC,
+                snapshot.GpuTemperature,
+                snapshot.BoardTemperature,
+                snapshot.VrmTemperature
+            }
             .Where(value => value.HasValue)
             .Select(value => value!.Value)
             .DefaultIfEmpty(double.NaN)
@@ -1191,21 +1208,27 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             _hardwareProviderLogged = true;
         }
 
-        if (snapshot.HardwareSensorCount != _sensorCountLogged && snapshot.HardwareSensorCount > 0)
-        {
-            AddLog("Hardware", "INFO", "SENSORS", $"{snapshot.HardwareSensorCount} sensores válidos devueltos por el proveedor.");
-            _sensorCountLogged = snapshot.HardwareSensorCount;
-        }
-
-        if (!_hardwareAccessNoticeLogged && snapshot.HardwareProviderAvailable &&
-            !snapshot.CpuTemperature.HasValue)
+        if (amdCpu is not null && !_amdCpuSourceLogged)
         {
             AddLog(
                 "Hardware",
-                "WARNING",
-                "CPU-TEMP",
-                "Temperatura CPU: N/D. LibreHardwareMonitor no entrega una lectura válida; CPU, placa y almacenamiento pueden requerir ejecutar Monix con permisos de administrador. No se sustituye por una estimación.");
-            _hardwareAccessNoticeLogged = true;
+                "INFO",
+                "AMD-RYZEN",
+                $"AMD Ryzen Master SDK online · {amdCpu.CoreCount} cores · CPU {amdCpu.PackageTemperatureC:0.0} °C · PPT {amdCpu.PptCurrentWatts:0.0} W.");
+            _amdCpuSourceLogged = true;
+        }
+        else if (amdCpu is null && _amdCpuSourceLogged)
+        {
+            AddLog("Hardware", "WARNING", "AMD-RYZEN-STALE",
+                $"El flujo AMD dejó de actualizarse. Las lecturas de CPU se retiran del panel. Estado: {amdCpuStatus}");
+            _amdCpuSourceLogged = false;
+        }
+
+        if (totalHardwareSensorCount != _sensorCountLogged && totalHardwareSensorCount > 0)
+        {
+            AddLog("Hardware", "INFO", "SENSORS",
+                $"{totalHardwareSensorCount} lecturas válidas combinadas (AMD SDK + sensores auxiliares).");
+            _sensorCountLogged = totalHardwareSensorCount;
         }
 
         if (nowUtc - _lastHeartbeatUtc >= TimeSpan.FromMinutes(1))
@@ -1214,9 +1237,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             var gpuLoad = snapshot.GpuPercent.HasValue
                 ? $"{snapshot.GpuPercent.Value:0}%"
                 : "N/D";
-            var hardwareState = snapshot.HardwareProviderAvailable
-                ? $"{snapshot.HardwareSensorCount} sensores LHM"
-                : "LHM sin lecturas recientes";
+            var hardwareState = $"{amdCpuStatus}; {snapshot.HardwareSensorCount} sensores auxiliares LHM";
             AddLog(
                 "Telemetry",
                 "INFO",
@@ -1256,6 +1277,79 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(NetworkStatusBadgeText));
         OnPropertyChanged(nameof(SecurityStatusBadgeText));
         OnPropertyChanged(nameof(SensorStatusLine));
+    }
+
+    private static bool IsCpuHardwareMetric(HardwareSensorMetric metric)
+    {
+        var hardware = metric.Hardware ?? string.Empty;
+        return hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+               hardware.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) ||
+               hardware.Contains("Processor", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IReadOnlyList<HardwareSensorMetric> BuildAmdSensorMetrics(
+        AmdCpuTelemetrySnapshot? telemetry,
+        string processorName)
+    {
+        if (telemetry is null)
+            return Array.Empty<HardwareSensorMetric>();
+
+        var hardware = string.IsNullOrWhiteSpace(processorName)
+            ? "AMD Ryzen CPU"
+            : processorName;
+        var metrics = new List<HardwareSensorMetric>();
+
+        void Add(string identifier, string name, string type, double? value, string unit)
+        {
+            if (value is not { } numeric || !double.IsFinite(numeric) || numeric < 0)
+                return;
+
+            metrics.Add(new HardwareSensorMetric(
+                identifier, hardware, name, type, numeric, unit));
+        }
+
+        Add("amd-sdk:package-temperature", "CPU Package Temperature",
+            "Temperature", telemetry.PackageTemperatureC, "°C");
+        Add("amd-sdk:ppt-current", "CPU PPT Current", "Power",
+            telemetry.PptCurrentWatts, "W");
+        Add("amd-sdk:vdd-power", "VDDCR VDD Power", "Power",
+            telemetry.VddPowerWatts, "W");
+        Add("amd-sdk:soc-power", "VDDCR SOC Power", "Power",
+            telemetry.SocPowerWatts, "W");
+        Add("amd-sdk:average-core-voltage", "Average Core Voltage", "Voltage",
+            telemetry.AverageCoreVoltageV, "V");
+        Add("amd-sdk:peak-core-voltage", "Peak Core Voltage", "Voltage",
+            telemetry.PeakCoreVoltageV, "V");
+        Add("amd-sdk:soc-voltage", "SOC Voltage", "Voltage",
+            telemetry.SocVoltageV, "V");
+        Add("amd-sdk:fabric-clock", "Fabric Clock", "Clock",
+            telemetry.FabricClockMHz, "MHz");
+        Add("amd-sdk:fmax", "CPU Fmax", "Clock",
+            telemetry.FmaxMHz, "MHz");
+        Add("amd-sdk:chtc-limit", "CPU cHTC Limit", "Temperature",
+            telemetry.ChtcLimitC, "°C");
+        Add("amd-sdk:memory-clock", "Memory Clock", "Clock",
+            telemetry.MemoryClockMHz, "MHz");
+        Add("amd-sdk:memory-vddio", "Memory VDDIO", "Voltage",
+            telemetry.MemoryVddioMillivolts, "mV");
+
+        foreach (var core in telemetry.Cores)
+        {
+            Add($"amd-sdk:core:{core.Index}:temperature",
+                $"Core {core.Index} Temperature", "Temperature",
+                core.TemperatureC, "°C");
+            Add($"amd-sdk:core:{core.Index}:current-clock",
+                $"Core {core.Index} Current Clock", "Clock",
+                core.CurrentFrequencyMHz, "MHz");
+            Add($"amd-sdk:core:{core.Index}:effective-clock",
+                $"Core {core.Index} Effective Clock", "Clock",
+                core.EffectiveFrequencyMHz, "MHz");
+            Add($"amd-sdk:core:{core.Index}:c0-residency",
+                $"Core {core.Index} C0 Residency", "Load",
+                core.C0ResidencyPercent, "%");
+        }
+
+        return metrics;
     }
 
     private void UpdateHardwareSensors(IReadOnlyList<HardwareSensorMetric> metrics)

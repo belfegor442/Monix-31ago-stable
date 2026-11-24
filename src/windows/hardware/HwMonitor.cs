@@ -66,7 +66,9 @@ namespace MonixHw {
         if (computer == null) {
           try {
             computer = new Computer {
-              IsCpuEnabled = true,
+              // CPU telemetry is supplied by AMD Ryzen Master SDK to avoid
+              // concurrent SMU polling and invalid/duplicate CPU readings.
+              IsCpuEnabled = false,
               IsGpuEnabled = true,
               IsStorageEnabled = true,
               IsMotherboardEnabled = true,

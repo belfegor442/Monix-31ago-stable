@@ -177,8 +177,11 @@
                        Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
             <controls:ReferenceBarGraph Canvas.Left="694" Canvas.Top="216" Width="155" Height="39"
                                         Values="{Binding GpuHistory}" />
-            <TextBlock Canvas.Left="736" Canvas.Top="266" Width="44" Height="18"
+            <!-- Keep the GPU core temperature and dedicated VRAM in their own bitmap value cells. -->
+            <TextBlock Canvas.Left="692" Canvas.Top="266" Width="32" Height="18"
                        Text="{Binding GpuTemperatureValueText}" TextAlignment="Right" FontSize="15" />
+            <TextBlock Canvas.Left="746" Canvas.Top="266" Width="34" Height="18"
+                       Text="{Binding GpuMemoryUsedValueText}" TextAlignment="Right" FontSize="15" />
 
             <TextBlock Canvas.Left="876" Canvas.Top="164" Width="157" Height="43"
                        Text="{Binding NetworkDownloadText}" TextAlignment="Center" FontSize="20"

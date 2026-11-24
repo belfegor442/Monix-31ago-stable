@@ -13,7 +13,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 {
     private const int HistoryLength = 60;
     private readonly SystemTelemetryService _telemetry = new();
-    private readonly AmdSdkTelemetryReader _amdCpuTelemetryReader;
+    private readonly AmdSdkCsvTelemetryReader _amdCpuTelemetryReader;
     private readonly CancellationTokenSource _eventShutdown = new();
     private readonly MonixLogStore _logStore;
     private readonly List<LogRow> _allLogs = new();
@@ -169,7 +169,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         SystemDiskCapacityText = hardwareIdentity.DiskCapacity;
         SystemDiskHealthText = hardwareIdentity.DiskHealth;
         CpuBaseClockText = hardwareIdentity.CpuBaseClock;
-        _amdCpuTelemetryReader = new AmdSdkTelemetryReader(
+        _amdCpuTelemetryReader = new AmdSdkCsvTelemetryReader(
             Path.Combine(AppContext.BaseDirectory, "telemetry", "amd"));
         _logStore = new MonixLogStore();
         _allLogs.AddRange(_logStore.LoadRecent(300));
@@ -485,18 +485,23 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string DiskWriteSpeedText => $"Write Speed: {ExtractDiskRate(DiskIoText, "W:")}";
     public string LogVolumeDisplayText => $"Log Volume (6H): {LogVolumeText}";
     public string CpuPercentValueText => CpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
-    public string GpuPercentValueText => GpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string GpuPercentValueText => _gpuAvailable
+        ? GpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+        : "N/D";
     public string RamPercentValueText => RamPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
     public string GpuMemoryPercentValueText => RemoveDisplayUnit(GpuMemoryPercentText, "%");
     public string CpuClockValueText => RemoveDisplayUnit(CpuClockText, "GHz");
     public string CpuTemperatureValueText => RemoveDisplayUnit(CpuTemperatureText, "°C");
     public string GpuTemperatureValueText => RemoveDisplayUnit(GpuTemperatureText, "°C");
     public string GpuMemoryValueText => RemoveDisplayUnit(GpuMemoryText, "GB VRAM", "GB");
+    public string GpuMemoryUsedValueText => GpuMemoryText.Contains('/', StringComparison.Ordinal)
+        ? GpuMemoryText[..GpuMemoryText.IndexOf('/')].Trim()
+        : GpuMemoryText == "N/D" ? "N/D" : GpuMemoryValueText;
     public string MemoryUsedValueText => RemoveDisplayUnit(MemoryUsedText, "GB");
     public string MemoryCapacityValueText => RemoveDisplayUnit(MemoryCapacityText, "GB");
     public string NetworkDownloadValueText => RemoveDisplayUnit(NetworkDownloadText, "Mbps");
     public string NetworkUploadValueText => RemoveDisplayUnit(NetworkUploadText, "Mbps");
-    public string GpuFrameTimeText => "N/D";
+    public string GpuFrameTimeText => "--";
 
     private static string RemoveDisplayUnit(string value, params string[] units)
     {
@@ -1246,9 +1251,26 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
 
         RefreshSummary();
+
+        // The CRT overview binds to value-only projections rather than the source
+        // properties. Refresh every projection after the complete snapshot is applied
+        // so the visible numbers cannot remain frozen at their constructor defaults.
         OnPropertyChanged(nameof(CpuPercentText));
+        OnPropertyChanged(nameof(CpuPercentValueText));
         OnPropertyChanged(nameof(RamPercentText));
+        OnPropertyChanged(nameof(RamPercentValueText));
         OnPropertyChanged(nameof(GpuPercentText));
+        OnPropertyChanged(nameof(GpuPercentValueText));
+        OnPropertyChanged(nameof(GpuMemoryPercentValueText));
+        OnPropertyChanged(nameof(CpuClockValueText));
+        OnPropertyChanged(nameof(CpuTemperatureValueText));
+        OnPropertyChanged(nameof(GpuTemperatureValueText));
+        OnPropertyChanged(nameof(GpuMemoryValueText));
+        OnPropertyChanged(nameof(GpuMemoryUsedValueText));
+        OnPropertyChanged(nameof(MemoryUsedValueText));
+        OnPropertyChanged(nameof(MemoryCapacityValueText));
+        OnPropertyChanged(nameof(NetworkDownloadValueText));
+        OnPropertyChanged(nameof(NetworkUploadValueText));
         OnPropertyChanged(nameof(DiskPercentText));
         OnPropertyChanged(nameof(GpuSensorSummary));
         OnPropertyChanged(nameof(ThermalSummaryPrimary));
@@ -1288,7 +1310,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     }
 
     private static IReadOnlyList<HardwareSensorMetric> BuildAmdSensorMetrics(
-        AmdCpuTelemetrySnapshot? telemetry,
+        AmdSdkCpuSample? telemetry,
         string processorName)
     {
         if (telemetry is null)

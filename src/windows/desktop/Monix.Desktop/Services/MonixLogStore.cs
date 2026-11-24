@@ -18,6 +18,8 @@ public sealed class MonixLogStore
     private long _nextEventId = 1;
     private DateTime _lastRetentionSweepUtc = DateTime.MinValue;
 
+    public string? LastWriteError { get; private set; }
+
     public MonixLogStore()
     {
         var userDataDirectory = Path.GetDirectoryName(MonixSettingsStore.SettingsPath);
@@ -130,20 +132,24 @@ public sealed class MonixLogStore
                 _activeFilePath = filePath;
                 _forceNewSegment = false;
                 _nextEventId = eventId + 1;
+                LastWriteError = null;
                 SweepRetentionIfDue();
                 return true;
             }
         }
-        catch (IOException)
+        catch (IOException ex)
         {
+            LastWriteError = $"{ex.GetType().Name}: {ex.Message}";
             return false;
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
+            LastWriteError = $"{ex.GetType().Name}: {ex.Message}";
             return false;
         }
-        catch (ArgumentException)
+        catch (ArgumentException ex)
         {
+            LastWriteError = $"{ex.GetType().Name}: {ex.Message}";
             return false;
         }
     }

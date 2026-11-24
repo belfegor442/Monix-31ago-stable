@@ -204,6 +204,8 @@ namespace MonixHw {
         float v = s.Value.Value;
         if (float.IsNaN(v) || float.IsInfinity(v) || v < 0.0f) continue;
         if (s.SensorType == SensorType.Temperature && v <= 0.0f) continue;
+        // Zero MHz from an unavailable/effective-clock probe is not a usable clock reading.
+        if (s.SensorType == SensorType.Clock && v <= 0.0f) continue;
         col.Sensors++;
         if (col.Readings.Count < 256) {
           col.Readings.Add(new SensorReading {
@@ -287,8 +289,14 @@ namespace MonixHw {
 
     private static void AddClock(HardwareType type, string name, float v, Collect col) {
       if (v <= 0.0f) return;
+      string sensorName = name ?? "";
       if (type == HardwareType.Cpu && v > col.CpuClock) col.CpuClock = v;
-      if ((type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) && v > col.GpuClock) col.GpuClock = v;
+      if ((type == HardwareType.GpuNvidia || type == HardwareType.GpuAmd || type == HardwareType.GpuIntel) &&
+          string.Equals(sensorName, "GPU Core", StringComparison.OrdinalIgnoreCase) &&
+          v > col.GpuClock) {
+        // GPU Memory Clock (e.g. 7001 MHz) must never be shown as the GPU core clock.
+        col.GpuClock = v;
+      }
     }
 
     private static void AddData(HardwareType type, string name, float v, Collect col) {

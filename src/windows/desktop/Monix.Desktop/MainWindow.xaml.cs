@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private int _fontPresetIndex = 6;
     private readonly DashboardViewModel _viewModel;
     private readonly DispatcherTimer _telemetryTimer;
+    private readonly DispatcherTimer _eventLogTimer;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ContextMenuStrip? _trayMenu;
     private Drawing.Icon? _trayAppIcon;
@@ -58,9 +59,16 @@ public partial class MainWindow : Window
         };
         _telemetryTimer.Tick += async (_, _) => await _viewModel.RefreshAsync();
 
+        _eventLogTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(60)
+        };
+        _eventLogTimer.Tick += async (_, _) => await _viewModel.RefreshEventsAsync();
+
         Closed += (_, _) =>
         {
             _telemetryTimer.Stop();
+            _eventLogTimer.Stop();
             _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
             if (_trayIcon is not null)
             {
@@ -79,6 +87,7 @@ public partial class MainWindow : Window
 
 
         _telemetryTimer.Start();
+        _eventLogTimer.Start();
         _ = _viewModel.RefreshAsync();
         _ = _viewModel.RefreshEventsAsync();
 

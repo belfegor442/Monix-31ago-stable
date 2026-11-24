@@ -688,7 +688,13 @@
                     <RowDefinition Height="10" /><RowDefinition Height="140" />
                 </Grid.RowDefinitions>
                 <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*" /><ColumnDefinition Width="1.15*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
                     <TextBlock Text="LOGS [ALL] - LOG VIEWER" Style="{StaticResource PageHeaderText}" FontSize="16" />
+                    <TextBlock Grid.Column="1" Text="{Binding LogResultsText}" FontSize="12"
+                               Foreground="#89AF81" VerticalAlignment="Center" TextAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding LogPersistenceStatusText}" FontSize="12"
+                               Foreground="#9BC68F" VerticalAlignment="Center" TextAlignment="Right"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding LogPersistenceStatusText}" />
                     <Border VerticalAlignment="Bottom" Height="1" Background="#2B8F27" />
                 </Grid>
                 <Border Grid.Row="1" Style="{StaticResource PagePanel}" Margin="0,3,0,4" Padding="5">

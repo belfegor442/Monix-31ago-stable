@@ -69,6 +69,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _alertCountText = "Alertas: 0";
     private string _errorCountText = "Errores: 0";
     private string _criticalCountText = "Críticos: 0";
+    private string _logPersistenceStatusText = "LOG STORE: STARTING";
+    private string? _lastLogPersistenceError;
+    private DateTime _lastHeartbeatUtc = DateTime.UtcNow;
+    private bool _hardwareAccessNoticeLogged;
     private string _logDetailsTimeText = "Hora: N/D";
     private string _logDetailsSourceText = "Origen: sin selección";
     private string _logDetailsLevelText = "Nivel: N/D";
@@ -207,6 +211,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         _ => "FILTER: ALL"
     };
     public string LogMajorSourceText { get => _logMajorSourceText; private set => SetField(ref _logMajorSourceText, value); }
+    public string LogPersistenceStatusText
+    {
+        get => _logPersistenceStatusText;
+        private set => SetField(ref _logPersistenceStatusText, value);
+    }
     public string LogVolumeText => _logRecentCount.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
     public string LogVolumeLabelText => "Log Volume (6H):";
     public string LogMajorSourceLabelText => "Major Source:";
@@ -1184,8 +1193,35 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
         if (snapshot.HardwareSensorCount != _sensorCountLogged && snapshot.HardwareSensorCount > 0)
         {
-            AddLog("Hardware", "INFO", "SENSORS", $"{snapshot.HardwareSensorCount} sensores devueltos por el proveedor.");
+            AddLog("Hardware", "INFO", "SENSORS", $"{snapshot.HardwareSensorCount} sensores válidos devueltos por el proveedor.");
             _sensorCountLogged = snapshot.HardwareSensorCount;
+        }
+
+        if (!_hardwareAccessNoticeLogged && snapshot.HardwareProviderAvailable &&
+            !snapshot.CpuTemperature.HasValue)
+        {
+            AddLog(
+                "Hardware",
+                "WARNING",
+                "CPU-TEMP",
+                "Temperatura CPU: N/D. LibreHardwareMonitor no entrega una lectura válida; CPU, placa y almacenamiento pueden requerir ejecutar Monix con permisos de administrador. No se sustituye por una estimación.");
+            _hardwareAccessNoticeLogged = true;
+        }
+
+        if (nowUtc - _lastHeartbeatUtc >= TimeSpan.FromMinutes(1))
+        {
+            _lastHeartbeatUtc = nowUtc;
+            var gpuLoad = snapshot.GpuPercent.HasValue
+                ? $"{snapshot.GpuPercent.Value:0}%"
+                : "N/D";
+            var hardwareState = snapshot.HardwareProviderAvailable
+                ? $"{snapshot.HardwareSensorCount} sensores LHM"
+                : "LHM sin lecturas recientes";
+            AddLog(
+                "Telemetry",
+                "INFO",
+                "HEARTBEAT",
+                $"Monitor activo | CPU {snapshot.CpuPercent:0}% | RAM {snapshot.RamPercent:0}% | GPU {gpuLoad} | DISK {snapshot.DiskPercent:0}% | {hardwareState} | Procesos {snapshot.Processes.Count} | Uptime {snapshot.Uptime}");
         }
 
         RefreshSummary();
@@ -2045,7 +2081,29 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         if (_allLogs.Count > 300)
             _allLogs.RemoveAt(_allLogs.Count - 1);
 
-        _logStore.TryAppend(row);
+        if (_logStore.TryAppend(row))
+        {
+            _lastLogPersistenceError = null;
+            LogPersistenceStatusText = "LOG STORE: OK";
+        }
+        else
+        {
+            var error = _logStore.LastWriteError ?? "Fallo de escritura sin detalle.";
+            LogPersistenceStatusText = $"LOG STORE: ERROR · {error}";
+            if (!string.Equals(error, _lastLogPersistenceError, StringComparison.Ordinal))
+            {
+                _lastLogPersistenceError = error;
+                _allLogs.Insert(0, new LogRow(
+                    DateTime.Now.ToString("HH:mm:ss"),
+                    "MonixLogStore",
+                    "ERROR",
+                    "LOG-WRITE",
+                    $"No se pudo persistir el registro: {error}"));
+                if (_allLogs.Count > 300)
+                    _allLogs.RemoveAt(_allLogs.Count - 1);
+            }
+        }
+
         RefreshErrorCounts();
         RefreshSummary();
         if (!IsPaused)

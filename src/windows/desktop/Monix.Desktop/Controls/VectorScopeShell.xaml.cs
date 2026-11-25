@@ -74,7 +74,7 @@ public partial class VectorScopeShell : UserControl
             "WindowsEvents" => "WINDOWS EVENTS / EVENT LEDGER",
             "Network" => "NETWORK / INTERFACE CONTROL",
             "Settings" => "SYSTEM CONFIGURATION",
-            _ => "SYSTEM OVERVIEW / LIVE TELEMETRY"
+            _ => "ANALYZER / MULTICHANNEL ACQUISITION"
         };
     }
 

@@ -1,9 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- The overlay artwork is the geometry authority. This dictionary only supplies the live phosphor layer. -->
-    <FontFamily x:Key="GridlineDisplayFont">pack://application:,,,/Assets/Fonts/#Ac437 SperryPC 8x16</FontFamily>
-    <FontFamily x:Key="GridlineDataFont">pack://application:,,,/Assets/Fonts/#Ac437 Acer710 Mono</FontFamily>
-    <FontFamily x:Key="GridlineAccentFont">pack://application:,,,/Assets/Fonts/#Ac437 ApricotXenC</FontFamily>
+    <FontFamily x:Key="GridlineDisplayFont">Lucida Console</FontFamily>
+    <FontFamily x:Key="GridlineDataFont">Consolas</FontFamily>
+    <FontFamily x:Key="GridlineAccentFont">Tahoma</FontFamily>
 
     <SolidColorBrush x:Key="GridlineBlack" Color="#000000" />
     <SolidColorBrush x:Key="GridlineGreen" Color="#30F149" />
@@ -20,15 +20,15 @@
     <SolidColorBrush x:Key="GridlineGrid" Color="#244C2A" />
     <SolidColorBrush x:Key="GridlineScanline" Color="#26000000" />
 
-    <DropShadowEffect x:Key="GridlineGlow" Color="#30F149" BlurRadius="4.5" ShadowDepth="0" Opacity="0.42" />
-    <DropShadowEffect x:Key="GridlineSoftGlow" Color="#30F149" BlurRadius="2" ShadowDepth="0" Opacity="0.25" />
+    <DropShadowEffect x:Key="GridlineGlow" Color="#30F149" BlurRadius="1.8" ShadowDepth="0" Opacity="0.18" />
+    <DropShadowEffect x:Key="GridlineSoftGlow" Color="#30F149" BlurRadius="1" ShadowDepth="0" Opacity="0.10" />
 
     <Style TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineDataFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
-        <Setter Property="FontSize" Value="16" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -37,10 +37,10 @@
     <Style x:Key="GridlineDisplay" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineDisplayFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
-        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontSize" Value="24" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
         <Setter Property="Effect" Value="{StaticResource GridlineGlow}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -48,12 +48,12 @@
     </Style>
 
     <Style x:Key="GridlineSection" TargetType="{x:Type TextBlock}">
-        <Setter Property="FontFamily" Value="{StaticResource GridlineAccentFont}" />
+        <Setter Property="FontFamily" Value="{StaticResource GridlineDisplayFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineGreen}" />
-        <Setter Property="FontSize" Value="18" />
+        <Setter Property="FontSize" Value="19" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
         <Setter Property="Effect" Value="{StaticResource GridlineSoftGlow}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -63,9 +63,9 @@
     <Style x:Key="GridlineMeta" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineAccentFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineDim}" />
-        <Setter Property="FontSize" Value="15" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -74,10 +74,10 @@
     <Style x:Key="GridlineNumeric" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineDataFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
-        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontSize" Value="31" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
         <Setter Property="Effect" Value="{StaticResource GridlineSoftGlow}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -87,7 +87,7 @@
     <Style x:Key="GridlineTableHeader" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineAccentFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineGreen}" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="17" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Margin" Value="7,5" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -97,7 +97,7 @@
     <Style x:Key="GridlineTableCell" TargetType="{x:Type TextBlock}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineDataFont}" />
         <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="17" />
         <Setter Property="Margin" Value="7,4" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -264,7 +264,7 @@
 
     <Style x:Key="Gridline86CheckBox" TargetType="{x:Type CheckBox}">
         <Setter Property="FontFamily" Value="{StaticResource GridlineDataFont}" />
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontSize" Value="17" />
         <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
         <Setter Property="Margin" Value="5,6" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />

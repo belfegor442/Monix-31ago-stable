@@ -39,6 +39,12 @@
             <Image Source="pack://application:,,,/Assets/Reference/Monix-Gridline86-Overlay.png"
                    Width="1672" Height="941" Stretch="Fill"
                    IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality" />
+            <!-- Replace the bitmap's pre-drawn button wells with one continuous text menu. -->
+            <Border Canvas.Left="8" Canvas.Top="152" Width="244" Height="695"
+                    Background="#000000" IsHitTestVisible="False" />
+            <!-- Replace framed raster window symbols with compact text-only commands. -->
+            <Border Canvas.Left="1517" Canvas.Top="11" Width="120" Height="46"
+                    Background="#000000" IsHitTestVisible="False" />
 
             <!-- Header values occupy the clear areas of the original title strip. -->
             <StackPanel Canvas.Left="1090" Canvas.Top="16" Width="420" Height="37"
@@ -54,13 +60,13 @@
             </StackPanel>
 
             <!-- Transparent hit targets are placed over the three original window symbols. -->
-            <Button Canvas.Left="1522" Canvas.Top="16" Width="36" Height="42"
+            <Button Canvas.Left="1522" Canvas.Top="16" Width="36" Height="42" Content="-" Style="{StaticResource GridlineChromeButton}"
                     Background="Transparent" BorderThickness="0" Click="Minimize_Click"
                     AutomationProperties.Name="Minimize Monix" />
-            <Button Canvas.Left="1559" Canvas.Top="16" Width="35" Height="42"
+            <Button Canvas.Left="1559" Canvas.Top="16" Width="35" Height="42" Content="+" Style="{StaticResource GridlineChromeButton}"
                     Background="Transparent" BorderThickness="0" Click="Maximize_Click"
                     AutomationProperties.Name="Maximize Monix" />
-            <Button Canvas.Left="1594" Canvas.Top="16" Width="36" Height="42"
+            <Button Canvas.Left="1594" Canvas.Top="16" Width="36" Height="42" Content="x" Style="{StaticResource GridlineChromeButton}"
                     Background="Transparent" BorderThickness="0" Click="Close_Click"
                     AutomationProperties.Name="Close Monix" />
 
@@ -74,28 +80,28 @@
             <Canvas x:Name="NavigationPanel">
                 <Button Canvas.Left="15" Canvas.Top="157" Width="225" Height="76"
                         Content="01   OVERVIEW" Tag="Overview" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="242" Width="225" Height="82"
                         Content="02   HARDWARE" Tag="Hardware" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="332" Width="225" Height="82"
                         Content="03   TASKS" Tag="Processes" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="420" Width="225" Height="80"
                         Content="04   TRACE" Tag="Performance" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="507" Width="225" Height="76"
                         Content="05   LOG" Tag="Log" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="592" Width="225" Height="77"
                         Content="06   EVENTS" Tag="WindowsEvents" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="677" Width="225" Height="78"
                         Content="07   NETWORK" Tag="Network" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
                 <Button Canvas.Left="15" Canvas.Top="764" Width="225" Height="77"
                         Content="08   SETTINGS" Tag="Settings" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" />
+                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
             </Canvas>
 
             <!-- Two original upper data wells. Their outer green frame comes from the PNG. -->
@@ -703,12 +709,12 @@
                                 <TextBlock Text="SELECT THE ACTIVE INTERFACE" Style="{StaticResource GridlineMeta}" />
                             </StackPanel>
                             <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                                <Button Content="CRT CLASSIC / ORIGINAL" Style="{StaticResource GridlineActionButton}"
-                                        Click="ThemeClassic_Click" Margin="3,7" Height="47" />
-                                <Button Content="VECTORSCOPE / INSTRUMENT" Style="{StaticResource GridlineActionButton}"
-                                        Click="ThemeVectorScope_Click" Margin="3,7" Height="47" />
-                                <Button Content="GRIDLINE 86 / NEW OVERLAY" Style="{StaticResource GridlineActionButton}"
-                                        Click="ThemeGridline86_Click" Margin="3,7" Height="47" />
+                                <Button x:Name="ClassicThemeButton" Content="CRT CLASSIC / ORIGINAL" Style="{StaticResource GridlineActionButton}"
+                                        Click="ThemeClassic_Click" Margin="3,4" Height="39" HorizontalContentAlignment="Left" />
+                                <Button x:Name="VectorThemeButton" Content="VECTORSCOPE / INSTRUMENT" Style="{StaticResource GridlineActionButton}"
+                                        Click="ThemeVectorScope_Click" Margin="3,4" Height="39" HorizontalContentAlignment="Left" />
+                                <Button x:Name="GridlineThemeButton" Content="GRIDLINE 86 / NEW OVERLAY" Style="{StaticResource GridlineActionButton}"
+                                        Click="ThemeGridline86_Click" Margin="3,4" Height="39" HorizontalContentAlignment="Left" />
                             </StackPanel>
                             <TextBlock Grid.Row="2" Text="{Binding HardwareProviderStatusText}" Style="{StaticResource GridlineMeta}"
                                        TextWrapping="Wrap" />

@@ -9,8 +9,6 @@ namespace Monix.Desktop.Controls;
 
 public partial class Gridline86Shell : UserControl
 {
-    private static readonly Brush SelectedNavigationBrush = CreateBrush(Color.FromArgb(0x42, 0x30, 0xF1, 0x49));
-    private static readonly Brush SelectedNavigationBorder = CreateBrush(Color.FromRgb(0x30, 0xF1, 0x49));
     private DashboardViewModel? _viewModel;
 
     public Gridline86Shell()
@@ -34,6 +32,7 @@ public partial class Gridline86Shell : UserControl
         {
             UpdatePageHeading();
             UpdateNavigationSelection();
+            UpdateThemeSelection();
             return;
         }
 
@@ -47,6 +46,7 @@ public partial class Gridline86Shell : UserControl
 
         UpdatePageHeading();
         UpdateNavigationSelection();
+        UpdateThemeSelection();
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -57,8 +57,13 @@ public partial class Gridline86Shell : UserControl
             Dispatcher.BeginInvoke(UpdatePageHeading);
             Dispatcher.BeginInvoke(UpdateNavigationSelection);
         }
-    }
 
+        if (string.IsNullOrEmpty(e.PropertyName) ||
+            e.PropertyName == nameof(DashboardViewModel.ThemeName))
+        {
+            Dispatcher.BeginInvoke(UpdateThemeSelection);
+        }
+    }
     private void UpdatePageHeading()
     {
         if (_viewModel is null || PageHeading is null)
@@ -89,13 +94,40 @@ public partial class Gridline86Shell : UserControl
                 _viewModel.SelectedPage,
                 StringComparison.Ordinal);
 
-            button.Background = selected ? SelectedNavigationBrush : Brushes.Transparent;
-            button.BorderBrush = selected ? SelectedNavigationBorder : Brushes.Transparent;
-            button.Foreground = selected ? Brushes.White : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
-            button.BorderThickness = selected ? new Thickness(1) : new Thickness(0);
+            var label = Convert.ToString(button.Content) ?? string.Empty;
+            label = label.TrimStart(' ', '>');
+            button.Content = selected ? $"> {label}" : $"  {label}";
+            button.Background = Brushes.Transparent;
+            button.BorderBrush = Brushes.Transparent;
+            button.BorderThickness = new Thickness(0);
+            button.Foreground = selected
+                ? new SolidColorBrush(Color.FromRgb(0xB8, 0xFF, 0xC0))
+                : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
+            button.FontWeight = selected ? FontWeights.Bold : FontWeights.Normal;
         }
     }
 
+    private void UpdateThemeSelection()
+    {
+        if (_viewModel is null)
+            return;
+
+        SetThemeButton(ClassicThemeButton, "CRT CLASSIC / ORIGINAL",
+            string.Equals(_viewModel.ThemeName, "CrtClassic", StringComparison.Ordinal));
+        SetThemeButton(VectorThemeButton, "VECTORSCOPE / INSTRUMENT",
+            string.Equals(_viewModel.ThemeName, "VectorScope", StringComparison.Ordinal));
+        SetThemeButton(GridlineThemeButton, "GRIDLINE 86 / NEW OVERLAY",
+            string.Equals(_viewModel.ThemeName, "Gridline86", StringComparison.Ordinal));
+    }
+
+    private static void SetThemeButton(Button button, string label, bool selected)
+    {
+        button.Content = $"{(selected ? "[X]" : "[ ]")}  {label}";
+        button.Foreground = selected
+            ? new SolidColorBrush(Color.FromRgb(0xB8, 0xFF, 0xC0))
+            : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
+        button.FontWeight = selected ? FontWeights.Bold : FontWeights.Normal;
+    }
     private void Navigation_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string page } &&

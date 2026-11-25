@@ -103,37 +103,73 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
-    <Style x:Key="GridlineNavButton" TargetType="{x:Type Button}">
+    <Style x:Key="GridlineChromeButton" TargetType="{x:Type Button}">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{StaticResource GridlineDim}" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource GridlineDisplayFont}" />
         <Setter Property="FontSize" Value="20" />
-        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Padding" Value="2,0" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
-                    <Border x:Name="NavFrame" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                    <Border x:Name="ChromeWash" Background="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="NavFrame" Property="Background" Value="#2426A83A" />
-                            <Setter TargetName="NavFrame" Property="BorderBrush" Value="{StaticResource GridlineGreen}" />
+                            <Setter TargetName="ChromeWash" Property="Background" Value="#1830F149" />
                             <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="NavFrame" Property="Background" Value="#5030F149" />
+                            <Setter Property="Foreground" Value="{StaticResource GridlineGreen}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="GridlineNavButton" TargetType="{x:Type Button}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontFamily" Value="{StaticResource GridlineDisplayFont}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Grid ClipToBounds="True">
+                        <Border x:Name="NavWash" Background="{TemplateBinding Background}" />
+                        <Border x:Name="NavCursor" Width="3" HorizontalAlignment="Left"
+                                Background="{StaticResource GridlineGreen}" Visibility="Collapsed" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
+                                          RecognizesAccessKey="True" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="NavWash" Property="Background" Value="Transparent" />
+                            <Setter TargetName="NavCursor" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="NavWash" Property="Background" Value="Transparent" />
                             <Setter Property="Foreground" Value="{StaticResource GridlineBlack}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="NavCursor" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="NavWash" Property="Background" Value="Transparent" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -145,34 +181,57 @@
     </Style>
 
     <Style x:Key="GridlineActionButton" TargetType="{x:Type Button}">
-        <Setter Property="Background" Value="#080F09" />
-        <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
-        <Setter Property="BorderBrush" Value="{StaticResource GridlineGreen}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource GridlineAccentFont}" />
-        <Setter Property="FontSize" Value="16" />
-        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="FontSize" Value="17" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Padding" Value="8,5" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
-                    <Border x:Name="ActionFrame" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    <Grid ClipToBounds="True">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="ActionWash" Grid.ColumnSpan="2" Background="{TemplateBinding Background}" />
+                        <Border x:Name="ActionRule" Grid.ColumnSpan="2" Height="1" VerticalAlignment="Bottom"
+                                Background="{StaticResource GridlineLine}" Opacity="0" />
+                        <TextBlock x:Name="ActionPointer" Grid.Column="0" Text=">"
+                                   Foreground="{StaticResource GridlineGreen}"
+                                   FontFamily="{StaticResource GridlineDisplayFont}" FontSize="18"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center"
+                                   Visibility="Collapsed" />
+                        <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          TextElement.Foreground="{TemplateBinding Foreground}" />
-                    </Border>
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
+                                          RecognizesAccessKey="True" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ActionFrame" Property="Background" Value="#183A20" />
+                            <Setter TargetName="ActionWash" Property="Background" Value="#1830F149" />
+                            <Setter TargetName="ActionRule" Property="Background" Value="{StaticResource GridlineBright}" />
+                            <Setter TargetName="ActionRule" Property="Opacity" Value="0.9" />
+                            <Setter TargetName="ActionPointer" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="ActionFrame" Property="Background" Value="{StaticResource GridlineGreen}" />
+                            <Setter TargetName="ActionWash" Property="Background" Value="#5030F149" />
                             <Setter Property="Foreground" Value="{StaticResource GridlineBlack}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ActionPointer" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="ActionRule" Property="Background" Value="{StaticResource GridlineBright}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -208,37 +267,36 @@
         <Setter Property="FontSize" Value="16" />
         <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
         <Setter Property="Margin" Value="5,6" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type CheckBox}">
-                    <Grid MinHeight="24">
+                    <Grid MinHeight="25">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="38" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="CheckFrame" Width="15" Height="15"
-                                Background="#020602" BorderBrush="{StaticResource GridlineGreen}"
-                                BorderThickness="1" HorizontalAlignment="Left"
-                                VerticalAlignment="Center">
-                            <Path x:Name="CheckMark" Data="M 2,7 L 6,11 13,3"
-                                  Stroke="{StaticResource GridlineBright}" StrokeThickness="2"
-                                  StrokeStartLineCap="Square" StrokeEndLineCap="Square"
-                                  Visibility="Collapsed" />
-                        </Border>
-                        <ContentPresenter Grid.Column="1" Margin="4,0,0,0"
+                        <TextBlock x:Name="CheckGlyph" Text="[ ]"
+                                   FontFamily="{StaticResource GridlineDataFont}"
+                                   Foreground="{StaticResource GridlineDim}" FontSize="16"
+                                   VerticalAlignment="Center" />
+                        <ContentPresenter Grid.Column="1" Margin="1,0,0,0"
                                           VerticalAlignment="Center"
                                           HorizontalAlignment="Left"
                                           RecognizesAccessKey="True" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="CheckFrame" Property="Background" Value="#143B1B" />
-                            <Setter TargetName="CheckFrame" Property="BorderBrush" Value="{StaticResource GridlineBright}" />
-                            <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="CheckGlyph" Property="Text" Value="[X]" />
+                            <Setter TargetName="CheckGlyph" Property="Foreground" Value="{StaticResource GridlineBright}" />
+                            <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="CheckFrame" Property="BorderBrush" Value="{StaticResource GridlineBright}" />
+                            <Setter TargetName="CheckGlyph" Property="Foreground" Value="{StaticResource GridlineGreen}" />
+                            <Setter Property="Foreground" Value="{StaticResource GridlineBright}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="CheckGlyph" Property="Foreground" Value="{StaticResource GridlineBright}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
@@ -252,11 +310,11 @@
     <Style x:Key="Gridline86SliderFill" TargetType="{x:Type RepeatButton}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="Height" Value="5" />
+        <Setter Property="Height" Value="2" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RepeatButton}">
-                    <Border Height="5" Background="{StaticResource GridlineGreen}"
+                    <Border Height="2" Background="{StaticResource GridlineGreen}"
                             BorderBrush="{StaticResource GridlineLine}" BorderThickness="0.5"
                             VerticalAlignment="Center" />
                 </ControlTemplate>
@@ -267,11 +325,11 @@
     <Style x:Key="Gridline86SliderEmpty" TargetType="{x:Type RepeatButton}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="Height" Value="5" />
+        <Setter Property="Height" Value="2" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RepeatButton}">
-                    <Border Height="5" Background="#0B1A0E"
+                    <Border Height="2" Background="#0B1A0E"
                             BorderBrush="{StaticResource GridlineLine}" BorderThickness="0.5"
                             VerticalAlignment="Center" />
                 </ControlTemplate>
@@ -280,22 +338,22 @@
     </Style>
 
     <Style x:Key="Gridline86SliderThumb" TargetType="{x:Type Thumb}">
-        <Setter Property="Width" Value="15" />
-        <Setter Property="Height" Value="20" />
+        <Setter Property="Width" Value="7" />
+        <Setter Property="Height" Value="15" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Thumb}">
-                    <Border x:Name="ThumbFrame" Background="{StaticResource GridlineGreen}"
-                            BorderBrush="{StaticResource GridlineBright}" BorderThickness="1"
-                            SnapsToDevicePixels="True">
+                    <Border x:Name="ThumbFrame" Width="5" Height="13"
+                            Background="{StaticResource GridlineBright}"
+                            BorderThickness="0" SnapsToDevicePixels="True">
                         <Border.Effect>
-                            <DropShadowEffect Color="#30F149" BlurRadius="4" ShadowDepth="0" Opacity="0.35" />
+                            <DropShadowEffect Color="#30F149" BlurRadius="3" ShadowDepth="0" Opacity="0.3" />
                         </Border.Effect>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ThumbFrame" Property="Background" Value="{StaticResource GridlineBright}" />
+                            <Setter TargetName="ThumbFrame" Property="Background" Value="{StaticResource GridlineGreen}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -308,12 +366,13 @@
     <Style TargetType="{x:Type Slider}">
         <Setter Property="Foreground" Value="{StaticResource GridlineGreen}" />
         <Setter Property="Margin" Value="8,8" />
-        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="IsMoveToPointEnabled" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Slider}">
-                    <Grid Height="26" VerticalAlignment="Center">
+                    <Grid Height="22" VerticalAlignment="Center">
                         <Track x:Name="PART_Track"
                                Minimum="{TemplateBinding Minimum}"
                                Maximum="{TemplateBinding Maximum}"
@@ -336,6 +395,9 @@
                         </Track>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Opacity" Value="1" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
                         </Trigger>

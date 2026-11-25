@@ -17,8 +17,9 @@ public sealed class CrtScreenEffects : FrameworkElement
         3, 3, new Rect(1.24, 0, 0.52, 3), Color.FromArgb(0x10, 0x00, 0x00, 0x00));
     private static readonly Brush Vignette = CreateVignetteBrush();
     private static readonly Brush GlassReflection = CreateGlassReflectionBrush();
-    private static readonly Brush BeamTrail = CreateBeamTrailBrush();
-    private static readonly Pen BeamPen = CreatePen(Color.FromArgb(0x14, 0x91, 0xFF, 0x78), 0.85);
+    private Brush? _beamTrail;
+    private Pen? _beamPen;
+    private Color _beamColor;
     private static readonly Brush[] ScreenFlickerFrames =
     [
         CreateBrush(Color.FromArgb(0x02, 0, 0, 0)),
@@ -28,6 +29,21 @@ public sealed class CrtScreenEffects : FrameworkElement
         CreateBrush(Color.FromArgb(0x07, 0, 0, 0)),
         CreateBrush(Color.FromArgb(0x09, 0, 0, 0))
     ];
+
+    public static readonly DependencyProperty PhosphorColorProperty =
+        DependencyProperty.Register(
+            nameof(PhosphorColor),
+            typeof(Color),
+            typeof(CrtScreenEffects),
+            new FrameworkPropertyMetadata(
+                Color.FromRgb(0x91, 0xFF, 0x78),
+                FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public Color PhosphorColor
+    {
+        get => (Color)GetValue(PhosphorColorProperty);
+        set => SetValue(PhosphorColorProperty, value);
+    }
 
     private readonly DispatcherTimer _timer;
     private DateTime _animationStartedUtc;
@@ -118,7 +134,13 @@ public sealed class CrtScreenEffects : FrameworkElement
 
         var elapsed = _hasStarted ? (DateTime.UtcNow - _animationStartedUtc).TotalSeconds : 0;
         DrawScreenFlicker(drawingContext, bounds, elapsed);
-        DrawRefreshPass(drawingContext, width, height, elapsed);
+        if (_beamTrail is null || _beamPen is null || _beamColor != PhosphorColor)
+        {
+            _beamColor = PhosphorColor;
+            _beamTrail = CreateBeamTrailBrush(_beamColor);
+            _beamPen = CreatePen(Color.FromArgb(0x24, _beamColor.R, _beamColor.G, _beamColor.B), 0.85);
+        }
+        DrawRefreshPass(drawingContext, width, height, elapsed, _beamTrail, _beamPen);
     }
 
     private static void DrawScreenFlicker(DrawingContext context, Rect bounds, double elapsed)
@@ -138,7 +160,7 @@ public sealed class CrtScreenEffects : FrameworkElement
         context.DrawRectangle(ScreenFlickerFrames[frame], null, bounds);
     }
 
-    private static void DrawRefreshPass(DrawingContext context, double width, double height, double elapsed)
+    private static void DrawRefreshPass(DrawingContext context, double width, double height, double elapsed, Brush beamTrail, Pen beamPen)
     {
         const double refreshPeriod = 10.2;
         var y = (elapsed % refreshPeriod) / refreshPeriod * height;
@@ -147,9 +169,9 @@ public sealed class CrtScreenEffects : FrameworkElement
         var trailBottom = Math.Min(height, y + 1.5);
 
         if (trailBottom > trailTop)
-            context.DrawRectangle(BeamTrail, null, new Rect(0, trailTop, width, trailBottom - trailTop));
+            context.DrawRectangle(beamTrail, null, new Rect(0, trailTop, width, trailBottom - trailTop));
 
-        context.DrawLine(BeamPen, new Point(0, y), new Point(width, y));
+        context.DrawLine(beamPen, new Point(0, y), new Point(width, y));
     }
 
     private static Brush CreatePatternBrush(double tileWidth, double tileHeight, Rect mark, Color color)
@@ -207,7 +229,7 @@ public sealed class CrtScreenEffects : FrameworkElement
         return brush;
     }
 
-    private static Brush CreateBeamTrailBrush()
+    private static Brush CreateBeamTrailBrush(Color color)
     {
         var brush = new LinearGradientBrush
         {
@@ -215,9 +237,9 @@ public sealed class CrtScreenEffects : FrameworkElement
             EndPoint = new Point(0, 1),
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0x91, 0xFF, 0x78), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, 0x91, 0xFF, 0x78), 0.58));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0D, 0x91, 0xFF, 0x78), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, color.R, color.G, color.B), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, color.R, color.G, color.B), 0.58));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0D, color.R, color.G, color.B), 1));
         brush.Freeze();
         return brush;
     }

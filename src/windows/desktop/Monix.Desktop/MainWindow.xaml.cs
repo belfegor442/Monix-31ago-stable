@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         _ = _viewModel.RefreshAsync();
         _ = _viewModel.RefreshEventsAsync();
 
-        if (string.Equals(_viewModel.ThemeName, "AmberWorkstation", StringComparison.Ordinal))
+        if (string.Equals(_viewModel.ThemeName, "VectorScope", StringComparison.Ordinal))
         {
             Dispatcher.BeginInvoke(() => WindowState = WindowState.Maximized, DispatcherPriority.ApplicationIdle);
         }
@@ -304,18 +304,18 @@ public partial class MainWindow : Window
     private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
         SelectVisualTheme("CrtClassic");
 
-    private void ThemeAmber_Click(object sender, RoutedEventArgs e) =>
-        SelectVisualTheme("AmberWorkstation");
+    private void ThemeVectorScope_Click(object sender, RoutedEventArgs e) =>
+        SelectVisualTheme("VectorScope");
 
     public void SelectVisualTheme(string theme) =>
         _viewModel.ThemeName = theme;
 
     private void ApplyVisualTheme()
     {
-        var amber = string.Equals(_viewModel.ThemeName, "AmberWorkstation", StringComparison.Ordinal);
-        if (amber)
+        var vectorScope = string.Equals(_viewModel.ThemeName, "VectorScope", StringComparison.Ordinal);
+        if (vectorScope)
         {
-            AmberShell.Visibility = Visibility.Visible;
+            VectorScopeShell.Visibility = Visibility.Visible;
             LegacyShell.Visibility = Visibility.Collapsed;
             ReferenceOverviewSkin.Visibility = Visibility.Collapsed;
             ReferencePageSkin.Visibility = Visibility.Collapsed;
@@ -323,11 +323,11 @@ public partial class MainWindow : Window
             MinWidth = 800;
             MinHeight = 560;
             WindowState = WindowState.Maximized;
-            AppSurface.Background = new SolidColorBrush(Color.FromRgb(16, 13, 8));
+            AppSurface.Background = new SolidColorBrush(Color.FromRgb(3, 11, 17));
         }
         else
         {
-            AmberShell.Visibility = Visibility.Collapsed;
+            VectorScopeShell.Visibility = Visibility.Collapsed;
             LegacyShell.ClearValue(UIElement.VisibilityProperty);
             ReferenceOverviewSkin.ClearValue(UIElement.VisibilityProperty);
             ReferencePageSkin.ClearValue(UIElement.VisibilityProperty);
@@ -341,7 +341,7 @@ public partial class MainWindow : Window
             AppSurface.Background = _classicSurfaceBackground;
         }
 
-        Title = amber ? "Monix | Amber Workstation" : "Monix";
+        Title = vectorScope ? "Monix | VectorScope" : "Monix";
         UpdateNavigationSelection();
     }
 

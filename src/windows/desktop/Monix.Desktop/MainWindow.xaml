@@ -922,7 +922,7 @@
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center"><TextBlock Text="INTERFACE THEME" Foreground="{StaticResource CrtBright}" FontSize="10" FontWeight="SemiBold" /><TextBlock Text="Choose the Monix visual system" Foreground="{StaticResource CrtDim}" FontSize="8" /></StackPanel>
                                     <Button Grid.Column="1" Content="CLASSIC CRT" Click="ThemeClassic_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
-                                    <Button Grid.Column="2" Content="AMBER WORKSTATION" Click="ThemeAmber_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
+                                    <Button Grid.Column="2" Content="VECTORSCOPE" Click="ThemeVectorScope_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
                                 </Grid>
                             </Border>
                             <Border Grid.Row="1" Background="#020602" BorderBrush="{StaticResource CrtDim}" BorderThickness="0.67" Padding="9.33">
@@ -1126,7 +1126,7 @@
             </Border>        </Grid>
             <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
             <controls:ReferencePageView x:Name="ReferencePageSkin" />
-            <controls:AmberShell x:Name="AmberShell" />
+            <controls:VectorScopeShell x:Name="VectorScopeShell" />
         </Grid>
     </Border>
 </Window>

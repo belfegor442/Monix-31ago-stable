@@ -6,19 +6,19 @@ using Monix.Desktop.ViewModels;
 
 namespace Monix.Desktop.Controls;
 
-public partial class AmberShell : UserControl
+public partial class VectorScopeShell : UserControl
 {
     private DashboardViewModel? _viewModel;
 
-    public AmberShell()
+    public VectorScopeShell()
     {
         InitializeComponent();
     }
 
-    private void AmberShell_Loaded(object sender, RoutedEventArgs e) =>
+    private void VectorScopeShell_Loaded(object sender, RoutedEventArgs e) =>
         AttachViewModel(DataContext as DashboardViewModel);
 
-    private void AmberShell_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+    private void VectorScopeShell_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
         AttachViewModel(e.NewValue as DashboardViewModel);
 
     private void AttachViewModel(DashboardViewModel? viewModel)
@@ -87,14 +87,14 @@ public partial class AmberShell : UserControl
         {
             var selected = string.Equals(button.Tag as string, _viewModel.SelectedPage, StringComparison.Ordinal);
             button.Background = selected
-                ? new SolidColorBrush(Color.FromRgb(89, 55, 19))
-                : new SolidColorBrush(Color.FromRgb(23, 17, 8));
+                ? new SolidColorBrush(Color.FromRgb(14, 53, 64))
+                : new SolidColorBrush(Color.FromRgb(4, 16, 25));
             button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(255, 224, 160))
-                : new SolidColorBrush(Color.FromRgb(167, 123, 54));
+                ? new SolidColorBrush(Color.FromRgb(210, 250, 252))
+                : new SolidColorBrush(Color.FromRgb(78, 153, 167));
             button.BorderBrush = selected
-                ? new SolidColorBrush(Color.FromRgb(242, 184, 75))
-                : new SolidColorBrush(Color.FromRgb(73, 55, 28));
+                ? new SolidColorBrush(Color.FromRgb(83, 216, 230))
+                : new SolidColorBrush(Color.FromRgb(23, 65, 75));
         }
     }
 
@@ -107,14 +107,14 @@ public partial class AmberShell : UserControl
         {
             var selected = string.Equals(button.Tag as string, _viewModel.SelectedSettingsTab, StringComparison.Ordinal);
             button.Background = selected
-                ? new SolidColorBrush(Color.FromRgb(89, 55, 19))
-                : new SolidColorBrush(Color.FromRgb(23, 17, 8));
+                ? new SolidColorBrush(Color.FromRgb(14, 53, 64))
+                : new SolidColorBrush(Color.FromRgb(4, 16, 25));
             button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(255, 224, 160))
-                : new SolidColorBrush(Color.FromRgb(167, 123, 54));
+                ? new SolidColorBrush(Color.FromRgb(210, 250, 252))
+                : new SolidColorBrush(Color.FromRgb(78, 153, 167));
             button.BorderBrush = selected
-                ? new SolidColorBrush(Color.FromRgb(242, 184, 75))
-                : new SolidColorBrush(Color.FromRgb(73, 55, 28));
+                ? new SolidColorBrush(Color.FromRgb(83, 216, 230))
+                : new SolidColorBrush(Color.FromRgb(23, 65, 75));
         }
     }
 
@@ -138,8 +138,8 @@ public partial class AmberShell : UserControl
     private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
         SelectTheme("CrtClassic");
 
-    private void ThemeAmber_Click(object sender, RoutedEventArgs e) =>
-        SelectTheme("AmberWorkstation");
+    private void ThemeVectorScope_Click(object sender, RoutedEventArgs e) =>
+        SelectTheme("VectorScope");
 
     private void SelectTheme(string theme)
     {

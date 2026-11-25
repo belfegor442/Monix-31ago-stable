@@ -13,7 +13,8 @@ public sealed record MonixSettings(
     bool StartWithWindows = false,
     bool MinimizeOnStart = false,
     bool KeepInBackground = false,
-    string Theme = "VectorScope");
+    string Theme = "CrtClassic",
+    int ThemePreferenceVersion = 1);
 
 public static class MonixSettingsStore
 {
@@ -37,8 +38,30 @@ public static class MonixSettingsStore
                 return new MonixSettings();
 
             var json = File.ReadAllText(SettingsPath, Encoding.UTF8);
-            var loaded = JsonSerializer.Deserialize<MonixSettings>(json);
-            return Normalize(loaded ?? new MonixSettings());
+            var loaded = JsonSerializer.Deserialize<MonixSettings>(json) ?? new MonixSettings();
+
+            // Settings written before the flat CRT surface did not carry a theme preference version.
+            // Migrate those profiles to the Classic CRT once; subsequent explicit theme choices persist.
+            var themePreferenceVersion = 0;
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty(nameof(MonixSettings.ThemePreferenceVersion), out var versionElement) &&
+                    versionElement.TryGetInt32(out var parsedVersion))
+                {
+                    themePreferenceVersion = parsedVersion;
+                }
+            }
+
+            if (themePreferenceVersion < 1)
+            {
+                loaded = loaded with { Theme = "CrtClassic", ThemePreferenceVersion = 1 };
+                var migrated = Normalize(loaded);
+                Save(migrated);
+                return migrated;
+            }
+
+            return Normalize(loaded);
         }
         catch (IOException)
         {
@@ -129,7 +152,8 @@ public static class MonixSettingsStore
         settings.KeepInBackground,
         string.Equals(settings.Theme, "CrtClassic", StringComparison.OrdinalIgnoreCase)
             ? "CrtClassic"
-            : "VectorScope");
+            : "VectorScope",
+        1);
 
     private static void TryDeleteTemporaryFile(string path)
     {

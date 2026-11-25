@@ -334,24 +334,7 @@
         <Grid Width="1536" Height="1024" ClipToBounds="True">
             <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference.png"
                    Width="1536" Height="1024" Stretch="Fill" IsHitTestVisible="False" />
-            <Viewport3D x:Name="CrtSurfaceViewport" ClipToBounds="True" IsHitTestVisible="True">
-                <Viewport3D.Camera>
-                    <OrthographicCamera Position="0,0,2400" LookDirection="0,0,-2400"
-                                        UpDirection="0,1,0" Width="1536" />
-                </Viewport3D.Camera>
-                <ModelVisual3D>
-                    <ModelVisual3D.Content>
-                        <AmbientLight Color="#FFFFFFFF" />
-                    </ModelVisual3D.Content>
-                </ModelVisual3D>
-                <Viewport2DVisual3D x:Name="CrtOverlaySurface">
-                    <Viewport2DVisual3D.Geometry>
-                        <MeshGeometry3D />
-                    </Viewport2DVisual3D.Geometry>
-                    <Viewport2DVisual3D.Material>
-                        <DiffuseMaterial Viewport2DVisual3D.IsVisualHostMaterial="True" Brush="White" />
-                    </Viewport2DVisual3D.Material>
-                    <Canvas Width="1536" Height="1024" Background="Transparent"
+            <Canvas ClipToBounds="True" Width="1536" Height="1024" Background="Transparent"
                             Effect="{StaticResource CrtSurfaceSoftFocus}">
 
             <!-- Shared CRT title strip and live clock. -->
@@ -988,8 +971,6 @@
             <!-- Match Overview's phosphor, glass and CRT mask treatment on every page. -->
             <controls:CrtScreenEffects Canvas.Left="0" Canvas.Top="0" Width="1536" Height="1024" />
                     </Canvas>
-                </Viewport2DVisual3D>
-            </Viewport3D>
         </Grid>
     </Viewbox>
 </UserControl>

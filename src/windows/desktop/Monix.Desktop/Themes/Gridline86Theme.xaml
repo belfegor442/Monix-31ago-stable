@@ -4,6 +4,7 @@
     <FontFamily x:Key="GridlineDisplayFont">Lucida Console</FontFamily>
     <FontFamily x:Key="GridlineDataFont">Consolas</FontFamily>
     <FontFamily x:Key="GridlineAccentFont">Tahoma</FontFamily>
+    <FontFamily x:Key="GridlineButtonFont">Tahoma</FontFamily>
 
     <SolidColorBrush x:Key="GridlineBlack" Color="#000000" />
     <SolidColorBrush x:Key="GridlineGreen" Color="#30F149" />
@@ -107,8 +108,8 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource GridlineDim}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FontFamily" Value="{StaticResource GridlineDisplayFont}" />
-        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontFamily" Value="{StaticResource GridlineButtonFont}" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="Padding" Value="2,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -116,8 +117,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
                     <Border x:Name="ChromeWash" Background="Transparent">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          TextElement.Foreground="{TemplateBinding Foreground}" />
+                        <TextBlock Text="{TemplateBinding Content}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontFamily="{StaticResource GridlineButtonFont}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -136,9 +141,9 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FontFamily" Value="{StaticResource GridlineDisplayFont}" />
-        <Setter Property="FontSize" Value="20" />
-        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontFamily" Value="{StaticResource GridlineButtonFont}" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="12,4" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -151,11 +156,15 @@
                         <Border x:Name="NavWash" Background="{TemplateBinding Background}" />
                         <Border x:Name="NavCursor" Width="3" HorizontalAlignment="Left"
                                 Background="{StaticResource GridlineGreen}" Visibility="Collapsed" />
-                        <ContentPresenter Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          TextElement.Foreground="{TemplateBinding Foreground}"
-                                          RecognizesAccessKey="True" />
+                        <TextBlock Text="{TemplateBinding Content}"
+                                   Margin="{TemplateBinding Padding}"
+                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                   FontFamily="{StaticResource GridlineButtonFont}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   FontWeight="{TemplateBinding FontWeight}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   TextTrimming="CharacterEllipsis" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -184,9 +193,9 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource GridlineText}" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FontFamily" Value="{StaticResource GridlineAccentFont}" />
-        <Setter Property="FontSize" Value="17" />
-        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="FontFamily" Value="{StaticResource GridlineButtonFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Padding" Value="8,5" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -205,14 +214,18 @@
                                 Background="{StaticResource GridlineLine}" Opacity="0" />
                         <TextBlock x:Name="ActionPointer" Grid.Column="0" Text=">"
                                    Foreground="{StaticResource GridlineGreen}"
-                                   FontFamily="{StaticResource GridlineDisplayFont}" FontSize="18"
+                                   FontFamily="{StaticResource GridlineButtonFont}" FontSize="18"
                                    VerticalAlignment="Center" HorizontalAlignment="Center"
                                    Visibility="Collapsed" />
-                        <ContentPresenter Grid.Column="1" Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          TextElement.Foreground="{TemplateBinding Foreground}"
-                                          RecognizesAccessKey="True" />
+                        <TextBlock Grid.Column="1" Text="{TemplateBinding Content}"
+                                   Margin="{TemplateBinding Padding}"
+                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                   FontFamily="{StaticResource GridlineButtonFont}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   FontWeight="{TemplateBinding FontWeight}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   TextTrimming="CharacterEllipsis" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

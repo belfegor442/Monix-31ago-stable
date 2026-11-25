@@ -103,7 +103,8 @@ public partial class Gridline86Shell : UserControl
             button.Foreground = selected
                 ? new SolidColorBrush(Color.FromRgb(0xB8, 0xFF, 0xC0))
                 : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
-            button.FontWeight = selected ? FontWeights.Bold : FontWeights.Normal;
+            button.FontFamily = new FontFamily("Tahoma");
+            button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
         }
     }
 
@@ -123,10 +124,11 @@ public partial class Gridline86Shell : UserControl
     private static void SetThemeButton(Button button, string label, bool selected)
     {
         button.Content = $"{(selected ? "[X]" : "[ ]")}  {label}";
+        button.FontFamily = new FontFamily("Tahoma");
+        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
         button.Foreground = selected
             ? new SolidColorBrush(Color.FromRgb(0xB8, 0xFF, 0xC0))
             : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
-        button.FontWeight = selected ? FontWeights.Bold : FontWeights.Normal;
     }
     private void Navigation_Click(object sender, RoutedEventArgs e)
     {

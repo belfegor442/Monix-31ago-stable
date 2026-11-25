@@ -1127,6 +1127,7 @@
             <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
             <controls:ReferencePageView x:Name="ReferencePageSkin" />
             <controls:VectorScopeShell x:Name="VectorScopeShell" />
+            <controls:Gridline86Shell x:Name="Gridline86Shell" />
         </Grid>
     </Border>
 </Window>

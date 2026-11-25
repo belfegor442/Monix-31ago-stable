@@ -298,9 +298,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         get => _themeName;
         set
         {
-            var normalized = string.Equals(value, "CrtClassic", StringComparison.OrdinalIgnoreCase)
-                ? "CrtClassic"
-                : "VectorScope";
+            var normalized = value switch
+            {
+                var theme when string.Equals(theme, "CrtClassic", StringComparison.OrdinalIgnoreCase) => "CrtClassic",
+                var theme when string.Equals(theme, "Gridline86", StringComparison.OrdinalIgnoreCase) => "Gridline86",
+                _ => "VectorScope"
+            };
             if (SetField(ref _themeName, normalized))
                 PersistSettings();
         }

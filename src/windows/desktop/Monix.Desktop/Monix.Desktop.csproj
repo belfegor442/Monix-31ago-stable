@@ -28,6 +28,7 @@
     <Resource Include="Assets\Monix.ico" />
     <Content Include="Assets\Monix.ico" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets\Reference\Monix-CRT-Reference.png" />
+    <Resource Include="Assets\Reference\Monix-Gridline86-Overlay.png" />
 
     <Resource Include="Assets\Extracted\Reference\*.png" />
   </ItemGroup>

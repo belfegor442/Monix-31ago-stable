@@ -307,9 +307,42 @@ public partial class MainWindow : Window
 
     private void ApplyVisualTheme()
     {
+        var gridline86 = string.Equals(_viewModel.ThemeName, "Gridline86", StringComparison.Ordinal);
         var vectorScope = string.Equals(_viewModel.ThemeName, "VectorScope", StringComparison.Ordinal);
-        if (vectorScope)
+
+        if (gridline86)
         {
+            Gridline86Shell.Visibility = Visibility.Visible;
+            VectorScopeShell.Visibility = Visibility.Collapsed;
+            LegacyShell.Visibility = Visibility.Collapsed;
+            ReferenceOverviewSkin.Visibility = Visibility.Collapsed;
+            ReferencePageSkin.Visibility = Visibility.Collapsed;
+
+            MinWidth = 960;
+            MinHeight = 540;
+            var workArea = SystemParameters.WorkArea;
+            var designRatio = 1672d / 941d;
+            var targetWidth = Math.Min(1280d, workArea.Width * 0.92);
+            var targetHeight = targetWidth / designRatio;
+            var maximumHeight = workArea.Height * 0.92;
+            if (targetHeight > maximumHeight)
+            {
+                targetHeight = maximumHeight;
+                targetWidth = targetHeight * designRatio;
+            }
+
+            if (WindowState != WindowState.Maximized)
+            {
+                WindowState = WindowState.Normal;
+                Width = targetWidth;
+                Height = targetHeight;
+            }
+
+            AppSurface.Background = Brushes.Black;
+        }
+        else if (vectorScope)
+        {
+            Gridline86Shell.Visibility = Visibility.Collapsed;
             VectorScopeShell.Visibility = Visibility.Visible;
             LegacyShell.Visibility = Visibility.Collapsed;
             ReferenceOverviewSkin.Visibility = Visibility.Collapsed;
@@ -321,6 +354,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            Gridline86Shell.Visibility = Visibility.Collapsed;
             VectorScopeShell.Visibility = Visibility.Collapsed;
             LegacyShell.ClearValue(UIElement.VisibilityProperty);
             ReferenceOverviewSkin.ClearValue(UIElement.VisibilityProperty);
@@ -335,10 +369,11 @@ public partial class MainWindow : Window
             AppSurface.Background = _classicSurfaceBackground;
         }
 
-        Title = vectorScope ? "Monix | VectorScope" : "Monix";
+        Title = gridline86
+            ? "Monix | Gridline 86"
+            : vectorScope ? "Monix | VectorScope" : "Monix";
         UpdateNavigationSelection();
     }
-
     private void WindowMinimize_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel.KeepInBackground)

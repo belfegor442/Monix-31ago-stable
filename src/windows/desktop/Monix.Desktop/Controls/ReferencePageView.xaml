@@ -896,6 +896,7 @@
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                                 <Button Content="CLASSIC CRT" Style="{StaticResource PageButton}" Click="ThemeClassic_Click" Width="170" Margin="0,0,8,0" />
                                 <Button Content="VECTORSCOPE / INSTRUMENT DECK" Style="{StaticResource PageButton}" Click="ThemeVectorScope_Click" Width="220" />
+                                <Button Content="GRIDLINE 86 / OVERLAY" Style="{StaticResource PageButton}" Click="ThemeGridline86_Click" Width="205" Margin="8,0,0,0" />
                             </StackPanel>
                             <TextBlock Text="DISPLAY / TYPEFACE" Style="{StaticResource PageHeaderText}" />
                             <TextBlock Text="GREEN PHOSPHOR CRT · SPERRY PC 8x16" FontSize="17" Foreground="#9BC68F" Margin="0,12,0,0" />

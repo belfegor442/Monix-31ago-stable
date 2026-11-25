@@ -13,7 +13,7 @@ public sealed record MonixSettings(
     bool StartWithWindows = false,
     bool MinimizeOnStart = false,
     bool KeepInBackground = false,
-    string Theme = "CrtClassic",
+    string Theme = "Gridline86",
     int ThemePreferenceVersion = 1);
 
 public static class MonixSettingsStore
@@ -152,7 +152,9 @@ public static class MonixSettingsStore
         settings.KeepInBackground,
         string.Equals(settings.Theme, "CrtClassic", StringComparison.OrdinalIgnoreCase)
             ? "CrtClassic"
-            : "VectorScope",
+            : string.Equals(settings.Theme, "Gridline86", StringComparison.OrdinalIgnoreCase)
+                ? "Gridline86"
+                : "VectorScope",
         1);
 
     private static void TryDeleteTemporaryFile(string path)

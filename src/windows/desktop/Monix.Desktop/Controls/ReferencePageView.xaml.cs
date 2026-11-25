@@ -258,6 +258,9 @@ public partial class ReferencePageView : UserControl
     private void ThemeVectorScope_Click(object sender, RoutedEventArgs e) =>
         SelectTheme("VectorScope");
 
+    private void ThemeGridline86_Click(object sender, RoutedEventArgs e) =>
+        SelectTheme("Gridline86");
+
     private void SelectTheme(string theme)
     {
         if (Window.GetWindow(this) is Monix.Desktop.MainWindow mainWindow)

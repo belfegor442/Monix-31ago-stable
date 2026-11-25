@@ -730,6 +730,7 @@
                                                        Style="{StaticResource VectorBody}" TextWrapping="Wrap" />
                                             <Button Content="USE VECTORSCOPE / INSTRUMENT DECK" Style="{StaticResource VectorActionButton}" Click="ThemeVectorScope_Click" HorizontalAlignment="Left" Margin="0,14,0,0" />
                                             <Button Content="RESTORE CLASSIC CRT" Style="{StaticResource VectorActionButton}" Click="ThemeClassic_Click" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                                            <Button Content="USE GRIDLINE 86 / OVERLAY" Style="{StaticResource VectorActionButton}" Click="ThemeGridline86_Click" HorizontalAlignment="Left" Margin="0,6,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <Border Grid.Column="1" Style="{StaticResource VectorPanelFrame}">

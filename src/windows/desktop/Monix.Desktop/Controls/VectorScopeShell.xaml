@@ -27,9 +27,10 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource VectorBackground}" BorderBrush="{StaticResource VectorBorder}"
-            BorderThickness="1" Padding="7">
-        <Grid ClipToBounds="True">
+    <Viewbox x:Name="SurfaceViewbox" Stretch="Fill" StretchDirection="Both">
+        <Border x:Name="SurfaceBorder" Width="1400" Height="920" Background="{StaticResource VectorBackground}"
+                BorderBrush="{StaticResource VectorBorder}" BorderThickness="1" Padding="7">
+            <Grid x:Name="SurfaceGrid" Width="1386" Height="906" ClipToBounds="True">
             <Grid.RowDefinitions>
                 <RowDefinition Height="43" />
                 <RowDefinition Height="43" />
@@ -109,156 +110,251 @@
             </Style.Triggers>
         </Style>
     </Grid.Style>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="0,0,0,5">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="270" />
-                <RowDefinition Height="194" />
-                <RowDefinition Height="205" />
-            </Grid.RowDefinitions>
+
+    <Grid Margin="3,0,3,3">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="30" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="186" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="286" />
-                <ColumnDefinition Width="1.25*" />
-                <ColumnDefinition Width="1.0*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="ANALYZER  /  " Foreground="{StaticResource VectorMain}" FontWeight="Bold" />
+                <TextBlock Text="MULTICHANNEL ACQUISITION" Foreground="{StaticResource VectorBright}" FontWeight="Bold" />
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding HardwareProviderCompactStatusText}"
+                       Style="{StaticResource VectorLabel}" />
+            <Border VerticalAlignment="Bottom" Height="1" Background="{StaticResource VectorBorder}" />
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,3,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="226" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="264" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource VectorPanelFrame}"
-                    Background="{StaticResource VectorPanelRaised}">
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="MASTER CHANNEL / CPU" Style="{StaticResource VectorPanelTitle}" />
-                        <TextBlock Text="PROCESSOR LOAD / 0–100 %" Style="{StaticResource VectorLabel}" />
-                    </StackPanel>
-                    <Grid Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <controls:VectorDial Width="202" Height="202"
-                            Value="{Binding CpuPercent}"
-                            TrackBrush="{StaticResource VectorGrid}"
-                            ValueBrush="{StaticResource VectorMain}"
-                            NeedleBrush="{StaticResource VectorBright}" />
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30,0,0">
-                            <TextBlock Text="{Binding CpuPercentText}" Foreground="{StaticResource VectorBright}"
-                                       FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"
-                                       Effect="{StaticResource VectorPhosphorGlow}" />
-                            <TextBlock Text="CPU / LOAD" Foreground="{StaticResource VectorDim}"
-                                       FontSize="9" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
-                    <Grid Grid.Row="2" Margin="0,0,0,2">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding CpuClockText}" Style="{StaticResource VectorBody}" />
-                        <TextBlock Grid.Column="1" Text="{Binding CpuTemperatureText}" Style="{StaticResource VectorBody}"
-                                   HorizontalAlignment="Right" />
-                    </Grid>
-                </Grid>
-            </Border>
-
-            <Grid Grid.Row="0" Grid.Column="1">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border Grid.Column="0" Style="{StaticResource VectorPanelFrame}">
-                    <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <TextBlock Text="CH.02 / MEMORY" Style="{StaticResource VectorPanelTitle}" />
-                        <Grid Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <controls:VectorDial Width="132" Height="132"
-                                Value="{Binding RamPercent}"
-                                TrackBrush="{StaticResource VectorGrid}"
-                                ValueBrush="{StaticResource VectorMain}"
-                                NeedleBrush="{StaticResource VectorBright}" />
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,19,0,0">
-                                <TextBlock Text="{Binding RamPercentText}" Foreground="{StaticResource VectorBright}"
-                                           FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                                <TextBlock Text="USED" Foreground="{StaticResource VectorDim}"
-                                           FontSize="8" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Grid>
-                        <StackPanel Grid.Row="2">
-                            <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource VectorBody}" />
-                            <TextBlock Text="{Binding MemoryCapacityText}" Style="{StaticResource VectorBody}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-                <Border Grid.Column="1" Style="{StaticResource VectorPanelFrame}">
-                    <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <TextBlock Text="CH.03 / GRAPHICS" Style="{StaticResource VectorPanelTitle}" />
-                        <Grid Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <controls:VectorDial Width="132" Height="132"
-                                Value="{Binding GpuPercent}"
-                                TrackBrush="{StaticResource VectorGrid}"
-                                ValueBrush="{StaticResource VectorWarning}"
-                                NeedleBrush="{StaticResource VectorBright}" />
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,19,0,0">
-                                <TextBlock Text="{Binding GpuPercentText}" Foreground="{StaticResource VectorBright}"
-                                           FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                                <TextBlock Text="GPU / LOAD" Foreground="{StaticResource VectorDim}"
-                                           FontSize="8" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Grid>
-                        <StackPanel Grid.Row="2">
-                            <TextBlock Text="{Binding GpuTemperatureText}" Style="{StaticResource VectorBody}" />
-                            <TextBlock Text="{Binding GpuMemoryText}" Style="{StaticResource VectorBody}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </Grid>
-
-            <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource VectorPanelFrame}">
+            <Border Grid.Column="0" Background="{StaticResource VectorPanel}" BorderBrush="{StaticResource VectorBorder}"
+                    BorderThickness="1" Margin="0,0,5,0" Padding="9,7">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" /><RowDefinition Height="*" />
-                        <RowDefinition Height="1" /><RowDefinition Height="*" />
+                        <RowDefinition Height="24" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="CH.04 / NETWORK BUS" Style="{StaticResource VectorPanelTitle}" />
-                    <Grid Grid.Row="1" Margin="0,9,0,7">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <TextBlock Text="RX / DOWNLOAD" Style="{StaticResource VectorLabel}" />
-                        <TextBlock Grid.Row="1" Text="{Binding NetworkDownloadText}" Foreground="{StaticResource VectorBright}"
-                                   FontSize="18" FontWeight="Bold" Margin="0,3" />
-                        <TextBlock Grid.Row="2" Text="{Binding NetworkAdapterDisplay}" Style="{StaticResource VectorBody}"
-                                   TextWrapping="Wrap" />
+                    <TextBlock Text="CHANNEL REGISTER" Style="{StaticResource VectorPanelTitle}" />
+
+                    <Grid Grid.Row="1" Margin="0,4,0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="31" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="A" Foreground="{StaticResource VectorMain}" FontWeight="Bold" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="PROCESSOR" Style="{StaticResource VectorLabel}" />
+                            <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" Margin="0,5,7,0" />
+                            <TextBlock Text="{Binding CpuClockText}" Style="{StaticResource VectorBody}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding CpuPercentText}" Foreground="{StaticResource VectorBright}" FontSize="13" FontWeight="Bold" />
                     </Grid>
-                    <Border Grid.Row="2" Background="{StaticResource VectorBorder}" />
-                    <Grid Grid.Row="3" Margin="0,7,0,0">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <TextBlock Text="TX / UPLOAD" Style="{StaticResource VectorLabel}" />
-                        <TextBlock Grid.Row="1" Text="{Binding NetworkUploadText}" Foreground="{StaticResource VectorBright}"
-                                   FontSize="18" FontWeight="Bold" Margin="0,3" />
-                        <TextBlock Grid.Row="2" Text="{Binding DiskCText}" Style="{StaticResource VectorBody}"
-                                   TextWrapping="Wrap" />
+                    <Border Grid.Row="2" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="2" Margin="0,5,0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="31" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="B" Foreground="{StaticResource VectorMain}" FontWeight="Bold" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="MEMORY" Style="{StaticResource VectorLabel}" />
+                            <ProgressBar Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Margin="0,5,7,0" />
+                            <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource VectorBody}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource VectorBright}" FontSize="13" FontWeight="Bold" />
+                    </Grid>
+                    <Border Grid.Row="3" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="3" Margin="0,5,0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="31" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="C" Foreground="{StaticResource VectorWarning}" FontWeight="Bold" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="GRAPHICS" Style="{StaticResource VectorLabel}" />
+                            <ProgressBar Value="{Binding GpuPercent, Mode=OneWay}" Maximum="100" Foreground="{StaticResource VectorWarning}" Margin="0,5,7,0" />
+                            <TextBlock Text="{Binding GpuMemoryText}" Style="{StaticResource VectorBody}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding GpuPercentText}" Foreground="{StaticResource VectorBright}" FontSize="13" FontWeight="Bold" />
+                    </Grid>
+                    <Border Grid.Row="4" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="4" Margin="0,5,0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="31" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="D" Foreground="{StaticResource VectorMain}" FontWeight="Bold" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="STORAGE" Style="{StaticResource VectorLabel}" />
+                            <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" Margin="0,5,7,0" />
+                            <TextBlock Text="{Binding DiskCText}" Style="{StaticResource VectorBody}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding DiskPercent, StringFormat={}{0:F0}%}"
+                                   Foreground="{StaticResource VectorBright}" FontSize="11" FontWeight="Bold" />
+                    </Grid>
+                    <Border Grid.Row="5" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="5" Margin="0,5,0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="31" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="E" Foreground="{StaticResource VectorMain}" FontWeight="Bold" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="NETWORK BUS" Style="{StaticResource VectorLabel}" />
+                            <TextBlock Text="{Binding NetworkDownloadText}" Foreground="{StaticResource VectorBright}" FontSize="14" />
+                            <TextBlock Text="{Binding NetworkUploadText}" Style="{StaticResource VectorBody}" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="6" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="6" Margin="0,5,0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="31" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="F" Foreground="{StaticResource VectorDim}" FontWeight="Bold" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="THERMAL BUS" Style="{StaticResource VectorLabel}" />
+                            <TextBlock Text="{Binding ThermalStatusLine}" Style="{StaticResource VectorBody}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Grid.Row="7" Text="{Binding HardwareProviderStatusText}" Style="{StaticResource VectorLabel}"
+                               TextWrapping="Wrap" Margin="0,5,0,0" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Background="{StaticResource VectorPanelWell}" BorderBrush="{StaticResource VectorBorder}"
+                    BorderThickness="1" Margin="0,0,5,0" Padding="8,7">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="24" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Text="SIGNAL FIELD / PARALLEL TRACES" Style="{StaticResource VectorPanelTitle}" />
+                    <TextBlock Grid.Column="1" Text="60 SEC" Style="{StaticResource VectorLabel}" />
+
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="62" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="CH-A" Foreground="{StaticResource VectorMain}" FontWeight="Bold" />
+                            <TextBlock Text="CPU" Style="{StaticResource VectorLabel}" />
+                        </StackPanel>
+                        <controls:LiveGraph Grid.Column="1" Values="{Binding CpuHistory}"
+                            LineBrush="{StaticResource VectorMain}" AutoScale="True"
+                            PlotBrush="{StaticResource VectorPanelWell}" GridBrush="{StaticResource VectorGrid}"
+                            PlotBorderBrush="{StaticResource VectorBorder}" ScanlineBrush="{StaticResource VectorScanline}" />
+                        <TextBlock Grid.Column="2" Text="{Binding CpuPercentText}" Foreground="{StaticResource VectorBright}"
+                                   FontSize="12" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Border Grid.Row="2" Grid.ColumnSpan="2" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="62" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="CH-B" Foreground="{StaticResource VectorWarning}" FontWeight="Bold" />
+                            <TextBlock Text="GPU" Style="{StaticResource VectorLabel}" />
+                        </StackPanel>
+                        <controls:LiveGraph Grid.Column="1" Values="{Binding GpuHistory}"
+                            LineBrush="{StaticResource VectorWarning}" AutoScale="True"
+                            PlotBrush="{StaticResource VectorPanelWell}" GridBrush="{StaticResource VectorGrid}"
+                            PlotBorderBrush="{StaticResource VectorBorder}" ScanlineBrush="{StaticResource VectorScanline}" />
+                        <TextBlock Grid.Column="2" Text="{Binding GpuPercentText}" Foreground="{StaticResource VectorBright}"
+                                   FontSize="12" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Border Grid.Row="3" Grid.ColumnSpan="2" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="3" Grid.ColumnSpan="2" Margin="0,2">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="62" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="CH-C" Foreground="{StaticResource VectorBright}" FontWeight="Bold" />
+                            <TextBlock Text="RAM" Style="{StaticResource VectorLabel}" />
+                        </StackPanel>
+                        <controls:LiveGraph Grid.Column="1" Values="{Binding RamPercentHistory}"
+                            LineBrush="{StaticResource VectorBright}" AutoScale="True"
+                            PlotBrush="{StaticResource VectorPanelWell}" GridBrush="{StaticResource VectorGrid}"
+                            PlotBorderBrush="{StaticResource VectorBorder}" ScanlineBrush="{StaticResource VectorScanline}" />
+                        <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource VectorBright}"
+                                   FontSize="12" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Border Grid.Row="4" Grid.ColumnSpan="2" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="4" Grid.ColumnSpan="2" Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /><ColumnDefinition Width="62" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="CH-D" Foreground="{StaticResource VectorDim}" FontWeight="Bold" />
+                            <TextBlock Text="RX BUS" Style="{StaticResource VectorLabel}" />
+                        </StackPanel>
+                        <controls:LiveGraph Grid.Column="1" Values="{Binding NetworkDownHistory}"
+                            LineBrush="{StaticResource VectorDim}" AutoScale="True"
+                            PlotBrush="{StaticResource VectorPanelWell}" GridBrush="{StaticResource VectorGrid}"
+                            PlotBorderBrush="{StaticResource VectorBorder}" ScanlineBrush="{StaticResource VectorScanline}" />
+                        <TextBlock Grid.Column="2" Text="{Binding NetworkDownloadText}" Foreground="{StaticResource VectorBright}"
+                                   FontSize="10" HorizontalAlignment="Right" />
                     </Grid>
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource VectorPanelFrame}">
+            <Border Grid.Column="2" Background="{StaticResource VectorPanel}" BorderBrush="{StaticResource VectorBorder}"
+                    BorderThickness="1" Padding="9,7">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="PRIMARY TRACE / CPU HISTORY" Style="{StaticResource VectorPanelTitle}" />
-                    <TextBlock Grid.Column="1" Text="60 SECOND WINDOW" Style="{StaticResource VectorLabel}" />
-                    <controls:LiveGraph Grid.Row="1" Grid.ColumnSpan="2"
-                        Values="{Binding CpuHistory}"
-                        LineBrush="{StaticResource VectorMain}"
-                        AutoScale="True"
-                        PlotBrush="{StaticResource VectorPanelWell}"
-                        GridBrush="{StaticResource VectorGrid}"
-                        PlotBorderBrush="{StaticResource VectorBorder}"
-                        ScanlineBrush="{StaticResource VectorScanline}"
-                        Margin="0,5,0,0" />
+                    <Grid.RowDefinitions><RowDefinition Height="25" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="TRIGGER / BUS CONDITION" Style="{StaticResource VectorPanelTitle}" />
+                    <StackPanel Grid.Row="1" Margin="0,3,0,9">
+                        <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="CPU" Style="{StaticResource VectorLabel}" /><TextBlock Grid.Column="1" Text="{Binding CpuStatusLine}" Style="{StaticResource VectorBody}" />
+                        </Grid>
+                        <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="MEMORY" Style="{StaticResource VectorLabel}" /><TextBlock Grid.Column="1" Text="{Binding MemoryStatusLine}" Style="{StaticResource VectorBody}" />
+                        </Grid>
+                        <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="GPU" Style="{StaticResource VectorLabel}" /><TextBlock Grid.Column="1" Text="{Binding GpuStatusLine}" Style="{StaticResource VectorBody}" />
+                        </Grid>
+                        <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="STORAGE" Style="{StaticResource VectorLabel}" /><TextBlock Grid.Column="1" Text="{Binding StorageStatusLine}" Style="{StaticResource VectorBody}" />
+                        </Grid>
+                        <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="65" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="NETWORK" Style="{StaticResource VectorLabel}" /><TextBlock Grid.Column="1" Text="{Binding NetworkStatusLine}" Style="{StaticResource VectorBody}" />
+                        </Grid>
+                    </StackPanel>
+                    <Border Grid.Row="2" Height="1" Background="{StaticResource VectorBorder}" VerticalAlignment="Top" />
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock Text="EVENT RECEIVER / LIVE" Style="{StaticResource VectorLabel}" />
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,5,0,0">
+                            <ItemsControl ItemsSource="{Binding RecentEvents}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="57" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding TimeText}" Style="{StaticResource VectorLabel}" FontSize="8" />
+                                            <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{StaticResource VectorWarning}" FontSize="8" />
+                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Message}" Style="{StaticResource VectorBody}"
+                                                       TextWrapping="Wrap" MaxHeight="38" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                    <Button Grid.Row="3" Content="OPEN EVENT REGISTER" Style="{StaticResource VectorActionButton}"
+                            Click="OpenEvents_Click" Margin="0,7,0,0" />
                 </Grid>
             </Border>
+        </Grid>
 
-            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource VectorPanelFrame}">
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.85*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{StaticResource VectorPanel}" BorderBrush="{StaticResource VectorBorder}"
+                    BorderThickness="1" Margin="0,0,5,0" Padding="9,6">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="23" /><RowDefinition Height="18" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="PROCESS BUS / TOP CONSUMERS" Style="{StaticResource VectorPanelTitle}" />
+                    <TextBlock Text="PROCESS LEDGER / RESOURCE ORDER" Style="{StaticResource VectorPanelTitle}" />
                     <TextBlock Grid.Column="1" Text="{Binding ProcessInventoryCompactText}" Style="{StaticResource VectorLabel}" />
                     <Grid Grid.Row="1">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="58" /><ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="72" /><ColumnDefinition Width="88" />
-                        </Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="72" /><ColumnDefinition Width="88" /></Grid.ColumnDefinitions>
                         <TextBlock Text="PID" Style="{StaticResource VectorTableHeader}" />
                         <TextBlock Grid.Column="1" Text="IMAGE" Style="{StaticResource VectorTableHeader}" />
                         <TextBlock Grid.Column="2" Text="CPU" Style="{StaticResource VectorTableHeader}" />
@@ -268,11 +364,9 @@
                         <ItemsControl ItemsSource="{Binding OverviewProcesses}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid MinHeight="24">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="58" /><ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="72" /><ColumnDefinition Width="88" />
-                                        </Grid.ColumnDefinitions>
+                                    <Grid MinHeight="22">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="72" /><ColumnDefinition Width="88" /></Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Pid}" Style="{StaticResource VectorTableCell}" />
                                         <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource VectorTableCell}" />
                                         <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource VectorTableCell}" />
@@ -285,34 +379,31 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource VectorPanelFrame}">
+            <Border Grid.Column="1" Background="{StaticResource VectorPanel}" BorderBrush="{StaticResource VectorBorder}"
+                    BorderThickness="1" Padding="9,6">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                    <TextBlock Text="EVENT TAPE / RECENT" Style="{StaticResource VectorPanelTitle}" />
+                    <Grid.RowDefinitions><RowDefinition Height="23" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="EVENT TAPE / LAST SIGNALS" Style="{StaticResource VectorPanelTitle}" />
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding RecentEvents}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource VectorFlatButton}" Click="EventRow_Click" Padding="2,4">
-                                        <Grid>
-                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="62" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource VectorDim}" FontSize="8" />
-                                            <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{StaticResource VectorWarning}" FontSize="8" />
-                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Message}" Style="{StaticResource VectorBody}"
-                                                       TextWrapping="Wrap" MaxHeight="34" />
-                                        </Grid>
-                                    </Button>
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="57" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding TimeText}" Style="{StaticResource VectorLabel}" FontSize="8" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Message}" Style="{StaticResource VectorBody}"
+                                                   TextWrapping="Wrap" MaxHeight="28" />
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
                     <Button Grid.Row="2" Content="OPEN EVENT REGISTER" Style="{StaticResource VectorActionButton}"
-                            Click="OpenEvents_Click" Margin="0,5,0,0" />
+                            Click="OpenEvents_Click" Margin="0,4,0,0" />
                 </Grid>
             </Border>
         </Grid>
-    </ScrollViewer>
+    </Grid>
 </Grid>
 
                         <!-- 02 HARDWARE -->
@@ -696,6 +787,7 @@
             </Grid>
 
             <controls:CrtScreenEffects Grid.RowSpan="5" Panel.ZIndex="100" PhosphorColor="#53D8E6" />
-        </Grid>
-    </Border>
+            </Grid>
+        </Border>
+    </Viewbox>
 </UserControl>

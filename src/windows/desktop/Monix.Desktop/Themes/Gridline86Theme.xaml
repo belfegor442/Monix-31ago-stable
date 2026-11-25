@@ -4,7 +4,7 @@
     <FontFamily x:Key="GridlineDisplayFont">Lucida Console</FontFamily>
     <FontFamily x:Key="GridlineDataFont">Consolas</FontFamily>
     <FontFamily x:Key="GridlineAccentFont">Tahoma</FontFamily>
-    <FontFamily x:Key="GridlineButtonFont">MS Sans Serif Bold</FontFamily>
+    <FontFamily x:Key="GridlineButtonFont">pack://application:,,,/Monix.Desktop;component/Assets/Fonts/TerminusTTF-4.46.0.ttf#Terminus</FontFamily>
 
     <SolidColorBrush x:Key="GridlineBlack" Color="#000000" />
     <SolidColorBrush x:Key="GridlineGreen" Color="#30F149" />

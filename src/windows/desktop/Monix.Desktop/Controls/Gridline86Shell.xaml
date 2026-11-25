@@ -22,8 +22,8 @@
             </Style>
 
             <Style x:Key="GridlinePageHeading" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource GridlineDisplay}">
-                <Setter Property="FontSize" Value="24" />
-                <Setter Property="Margin" Value="0,0,0,7" />
+                <Setter Property="FontSize" Value="17" />
+                <Setter Property="Margin" Value="0,0,0,5" />
             </Style>
 
             <Style x:Key="GridlineDivider" TargetType="{x:Type Border}">
@@ -35,141 +35,69 @@
 
     <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Canvas Width="1672" Height="941" Background="#000000" ClipToBounds="True">
-            <!-- Exact user-provided overlay. No crop, redraw, perspective warp or recolour. -->
-            <Image Source="pack://application:,,,/Assets/Reference/Monix-Gridline86-Overlay.png"
-                   Width="1672" Height="941" Stretch="Fill"
-                   IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality" />
-            <!-- Replace the bitmap's pre-drawn button wells with one continuous text menu. -->
-            <Border Canvas.Left="8" Canvas.Top="152" Width="244" Height="695"
-                    Background="#000000" IsHitTestVisible="False" />
-            <!-- Replace framed raster window symbols with compact text-only commands. -->
-            <Border Canvas.Left="1517" Canvas.Top="11" Width="120" Height="46"
-                    Background="#000000" IsHitTestVisible="False" />
+            <!-- CRT glass surround: one continuous phosphor surface, not a dashboard bitmap. -->
+            <Border Canvas.Left="7" Canvas.Top="7" Width="1658" Height="927"
+                    CornerRadius="22" Background="#000000" BorderBrush="#173B23"
+                    BorderThickness="7" IsHitTestVisible="False" />
+            <Border Canvas.Left="11" Canvas.Top="11" Width="1650" Height="919"
+                    CornerRadius="19" Background="Transparent" BorderBrush="#315C39"
+                    BorderThickness="1" IsHitTestVisible="False" />
 
-            <!-- Header values occupy the clear areas of the original title strip. -->
-            <StackPanel Canvas.Left="1090" Canvas.Top="16" Width="420" Height="37"
-                        Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+            <TextBlock Canvas.Left="27" Canvas.Top="15" Width="590" Height="31"
+                       Text="MONIX / SYSTEM MONITOR" Style="{StaticResource GridlineDisplay}"
+                       FontSize="20" />
+            <StackPanel Canvas.Left="825" Canvas.Top="16" Width="710" Height="29"
+                        Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="CPU " Style="{StaticResource GridlineMeta}" />
                 <TextBlock Text="{Binding CpuPercentText}" Foreground="{StaticResource GridlineBright}"
-                           FontFamily="{StaticResource GridlineDataFont}" FontSize="17" Margin="0,0,18,0" />
+                           FontFamily="{StaticResource GridlineDataFont}" FontSize="13" Margin="0,0,18,0" />
                 <TextBlock Text="RAM " Style="{StaticResource GridlineMeta}" />
                 <TextBlock Text="{Binding RamPercentText}" Foreground="{StaticResource GridlineBright}"
-                           FontFamily="{StaticResource GridlineDataFont}" FontSize="17" Margin="0,0,18,0" />
+                           FontFamily="{StaticResource GridlineDataFont}" FontSize="13" Margin="0,0,18,0" />
+                <TextBlock Text="GPU " Style="{StaticResource GridlineMeta}" />
+                <TextBlock Text="{Binding GpuPercentText}" Foreground="{StaticResource GridlineBright}"
+                           FontFamily="{StaticResource GridlineDataFont}" FontSize="13" Margin="0,0,18,0" />
                 <TextBlock Text="{Binding CurrentClock}" Foreground="{StaticResource GridlineBright}"
-                           FontFamily="{StaticResource GridlineDataFont}" FontSize="16" />
+                           FontFamily="{StaticResource GridlineDataFont}" FontSize="13" />
             </StackPanel>
 
-            <!-- Transparent hit targets are placed over the three original window symbols. -->
-            <Button Canvas.Left="1522" Canvas.Top="16" Width="36" Height="42" Content="-" Style="{StaticResource GridlineChromeButton}"
-                    Background="Transparent" BorderThickness="0" Click="Minimize_Click"
+            <Button Canvas.Left="1568" Canvas.Top="14" Width="27" Height="29" Content="_"
+                    Style="{StaticResource GridlineChromeButton}" Click="Minimize_Click"
                     AutomationProperties.Name="Minimize Monix" />
-            <Button Canvas.Left="1559" Canvas.Top="16" Width="35" Height="42" Content="+" Style="{StaticResource GridlineChromeButton}"
-                    Background="Transparent" BorderThickness="0" Click="Maximize_Click"
+            <Button Canvas.Left="1598" Canvas.Top="14" Width="27" Height="29" Content="â–¡"
+                    Style="{StaticResource GridlineChromeButton}" Click="Maximize_Click"
                     AutomationProperties.Name="Maximize Monix" />
-            <Button Canvas.Left="1594" Canvas.Top="16" Width="36" Height="42" Content="x" Style="{StaticResource GridlineChromeButton}"
-                    Background="Transparent" BorderThickness="0" Click="Close_Click"
+            <Button Canvas.Left="1628" Canvas.Top="14" Width="27" Height="29" Content="X"
+                    Style="{StaticResource GridlineChromeButton}" Click="Close_Click"
                     AutomationProperties.Name="Close Monix" />
-
-            <!-- Nine bitmap compartments: one live status cell and eight real Monix pages. -->
-            <StackPanel Canvas.Left="25" Canvas.Top="87" Width="208" Height="55">
-                <TextBlock Text="SYSTEM READY" Style="{StaticResource GridlineSection}" FontSize="18" />
-                <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Style="{StaticResource GridlineMeta}"
-                           FontSize="14" TextTrimming="CharacterEllipsis" />
+            <!-- Function-key navigation: compact text commands instead of oversized tiles. -->
+            <StackPanel x:Name="NavigationPanel" Canvas.Left="18" Canvas.Top="57"
+                        Width="1636" Height="32" Orientation="Horizontal">
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F1  SYSTEM"
+                        Tag="Overview" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F2  HARDWARE"
+                        Tag="Hardware" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F3  TASKS"
+                        Tag="Processes" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F4  TRACE"
+                        Tag="Performance" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F5  JOURNAL"
+                        Tag="Log" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F6  EVENTS"
+                        Tag="WindowsEvents" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Margin="0,0,5,0" Content="F7  NETWORK"
+                        Tag="Network" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
+                <Button Width="198" Height="30" Content="F8  SETUP"
+                        Tag="Settings" Click="Navigation_Click" Style="{StaticResource GridlineNavButton}" />
             </StackPanel>
-
-            <Canvas x:Name="NavigationPanel">
-                <Button Canvas.Left="15" Canvas.Top="157" Width="225" Height="76"
-                        Content="01   OVERVIEW" Tag="Overview" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="242" Width="225" Height="82"
-                        Content="02   HARDWARE" Tag="Hardware" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="332" Width="225" Height="82"
-                        Content="03   TASKS" Tag="Processes" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="420" Width="225" Height="80"
-                        Content="04   TRACE" Tag="Performance" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="507" Width="225" Height="76"
-                        Content="05   LOG" Tag="Log" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="592" Width="225" Height="77"
-                        Content="06   EVENTS" Tag="WindowsEvents" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="677" Width="225" Height="78"
-                        Content="07   NETWORK" Tag="Network" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-                <Button Canvas.Left="15" Canvas.Top="764" Width="225" Height="77"
-                        Content="08   SETTINGS" Tag="Settings" Click="Navigation_Click"
-                        Style="{StaticResource GridlineNavButton}" HorizontalContentAlignment="Left" />
-            </Canvas>
-
-            <!-- Two original upper data wells. Their outer green frame comes from the PNG. -->
-            <Grid Canvas.Left="270" Canvas.Top="83" Width="565" Height="64">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="12,0,8,0" VerticalAlignment="Center">
-                    <TextBlock Text="CPU / CORE" Style="{StaticResource GridlineMeta}" />
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding CpuPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="24" />
-                        <TextBlock Text="{Binding CpuClockText}" Style="{StaticResource GridlineMeta}" Margin="10,7,0,0" />
-                    </StackPanel>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
-                    <TextBlock Text="MEMORY / RAM" Style="{StaticResource GridlineMeta}" />
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding RamPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="24" />
-                        <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource GridlineMeta}" Margin="10,7,0,0" />
-                    </StackPanel>
-                </StackPanel>
-                <StackPanel Grid.Column="2" Margin="12,0,8,0" VerticalAlignment="Center">
-                    <TextBlock Text="GPU / LOAD" Style="{StaticResource GridlineMeta}" />
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding GpuPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="24" />
-                        <TextBlock Text="{Binding GpuTemperatureText}" Style="{StaticResource GridlineMeta}" Margin="10,7,0,0" />
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
-
-            <Grid Canvas.Left="866" Canvas.Top="83" Width="752" Height="64">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.1*" />
-                    <ColumnDefinition Width="1.1*" />
-                    <ColumnDefinition Width="2.3*" />
-                    <ColumnDefinition Width="1.2*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="11,0,4,0" VerticalAlignment="Center">
-                    <TextBlock Text="RX / DOWN" Style="{StaticResource GridlineMeta}" />
-                    <TextBlock Text="{Binding NetworkDownloadText}" Foreground="{StaticResource GridlineBright}"
-                               FontFamily="{StaticResource GridlineDataFont}" FontSize="20" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="11,0,4,0" VerticalAlignment="Center">
-                    <TextBlock Text="TX / UP" Style="{StaticResource GridlineMeta}" />
-                    <TextBlock Text="{Binding NetworkUploadText}" Foreground="{StaticResource GridlineBright}"
-                               FontFamily="{StaticResource GridlineDataFont}" FontSize="20" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Margin="11,0,4,0" VerticalAlignment="Center">
-                    <TextBlock Text="ACTIVE INTERFACE" Style="{StaticResource GridlineMeta}" />
-                    <TextBlock Text="{Binding NetworkAdapter}" Foreground="{StaticResource GridlineText}" FontFamily="{StaticResource GridlineAccentFont}" FontSize="15" TextWrapping="Wrap" TextTrimming="None" MaxHeight="38" ToolTip="{Binding NetworkAdapter}" />
-                </StackPanel>
-                <StackPanel Grid.Column="3" Margin="11,0,4,0" VerticalAlignment="Center">
-                    <TextBlock Text="UPTIME" Style="{StaticResource GridlineMeta}" />
-                    <TextBlock Text="{Binding Uptime}" Foreground="{StaticResource GridlineBright}"
-                               FontFamily="{StaticResource GridlineDataFont}" FontSize="18" />
-                </StackPanel>
-            </Grid>
-
-            <TextBlock x:Name="PageHeading" Canvas.Left="278" Canvas.Top="178" Width="1040" Height="31"
+            <!-- Metrics are kept live in the header; page space is reserved for terminal output. -->            <TextBlock x:Name="PageHeading" Canvas.Left="23" Canvas.Top="101" Width="1180" Height="30"
                        Text="SYSTEM OVERVIEW / LIVE TELEMETRY" Style="{StaticResource GridlinePageHeading}" />
-            <TextBlock Canvas.Left="1390" Canvas.Top="181" Width="222" Height="27"
-                       Text="GRIDLINE 86" Style="{StaticResource GridlineMeta}"
+            <TextBlock Canvas.Left="1270" Canvas.Top="104" Width="360" Height="24"
+                       Text="SESSION 01  //  PHOSPHOR CONSOLE" Style="{StaticResource GridlineMeta}"
                        TextAlignment="Right" />
 
-            <!-- Main workspace: the original large rectangular bay is the page viewport. -->
-            <Grid Canvas.Left="270" Canvas.Top="216" Width="1350" Height="618" ClipToBounds="True">
+            <!-- Main terminal workspace: two continuous panes separated by one phosphor rule. -->            <!-- Main workspace: the original large rectangular bay is the page viewport. -->
+            <Grid Canvas.Left="18" Canvas.Top="143" Width="1636" Height="726" ClipToBounds="True">
 
                 <!-- 01 / OVERVIEW -->
                 <Grid x:Name="OverviewPage">
@@ -183,164 +111,292 @@
                             </Style.Triggers>
                         </Style>
                     </Grid.Style>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="116" />
-                        <RowDefinition Height="245" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.03*" />
+                        <ColumnDefinition Width="0.97*" />
+                    </Grid.ColumnDefinitions>
 
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="13,4,16,4">
-                            <TextBlock Text="PROCESSOR LOAD" Style="{StaticResource GridlineMeta}" />
-                            <TextBlock Text="{Binding CpuPercentText}" Style="{StaticResource GridlineNumeric}" />
-                            <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" />
-                            <TextBlock Text="{Binding CpuClockText}" Style="{StaticResource GridlineMeta}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Margin="13,4,16,4">
-                            <TextBlock Text="PHYSICAL MEMORY" Style="{StaticResource GridlineMeta}" />
-                            <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource GridlineNumeric}" FontSize="27" />
-                            <ProgressBar Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" />
-                            <TextBlock Text="{Binding MemoryCapacityText}" Style="{StaticResource GridlineMeta}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Margin="13,4,16,4">
-                            <TextBlock Text="GRAPHICS LOAD" Style="{StaticResource GridlineMeta}" />
-                            <TextBlock Text="{Binding GpuPercentText}" Style="{StaticResource GridlineNumeric}" />
-                            <ProgressBar Value="{Binding GpuPercent, Mode=OneWay}" Maximum="100" />
-                            <TextBlock Text="{Binding GpuMemoryText}" Style="{StaticResource GridlineMeta}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="3" Margin="13,4,16,4">
-                            <TextBlock Text="SYSTEM STORAGE" Style="{StaticResource GridlineMeta}" />
-                            <TextBlock Text="{Binding DiskPercentText}" Style="{StaticResource GridlineNumeric}" />
-                            <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" />
-                            <TextBlock Text="{Binding DiskCText}" Style="{StaticResource GridlineMeta}" />
-                        </StackPanel>
-                    </Grid>
+                    <!-- LEFT TERMINAL: live machine telemetry, graph history and process table. -->
+                    <Grid Grid.Column="0" Margin="12,7,14,7">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="112" />
+                            <RowDefinition Height="130" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="1" Margin="0,4,0,7">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.28*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" BorderBrush="{StaticResource GridlineLine}" BorderThickness="1" Padding="10,7" Margin="3">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="29" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                <Grid>
-                                    <TextBlock Text="CPU / 60 SECOND HISTORY" Style="{StaticResource GridlineSection}" />
-                                    <TextBlock Text="{Binding CpuPercentText}" Style="{StaticResource GridlineNumeric}"
-                                               FontSize="24" HorizontalAlignment="Right" />
-                                </Grid>
-                                <controls:LiveGraph Grid.Row="1" Values="{Binding CpuHistory}"
-                                    LineBrush="{StaticResource GridlineGreen}" AutoScale="True"
-                                    PlotBrush="{StaticResource GridlinePlot}" GridBrush="{StaticResource GridlineGrid}"
-                                    PlotBorderBrush="{StaticResource GridlineLine}" ScanlineBrush="{StaticResource GridlineScanline}" />
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="4,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="CPU LOAD" Style="{StaticResource GridlineMeta}" />
+                                <TextBlock Text="{Binding CpuPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="25" />
+                                <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}" Maximum="100" Height="4" />
+                                <TextBlock Text="{Binding CpuClockText}" Style="{StaticResource GridlineMeta}" FontSize="11" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="MEMORY" Style="{StaticResource GridlineMeta}" />
+                                <TextBlock Text="{Binding RamPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="25" />
+                                <ProgressBar Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Height="4" />
+                                <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource GridlineMeta}" FontSize="11" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="4,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="GRAPHICS" Style="{StaticResource GridlineMeta}" />
+                                <TextBlock Text="{Binding GpuPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="25" />
+                                <ProgressBar Value="{Binding GpuPercent, Mode=OneWay}" Maximum="100" Height="4" />
+                                <TextBlock Text="{Binding GpuMemoryText}" Style="{StaticResource GridlineMeta}" FontSize="11" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Margin="4,0,4,0" VerticalAlignment="Center">
+                                <TextBlock Text="STORAGE" Style="{StaticResource GridlineMeta}" />
+                                <TextBlock Text="{Binding DiskPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="25" />
+                                <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" Height="4" />
+                                <TextBlock Text="{Binding DiskCText}" Style="{StaticResource GridlineMeta}" FontSize="11"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding DiskCText}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="3,7,3,9">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="23" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="HOST PROFILE / LIVE DEVICE REGISTER" Style="{StaticResource GridlineSection}" />
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,18,0">
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="CPU" Foreground="{StaticResource GridlineYellow}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding ProcessorName}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
+                                    </Grid>
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="CLOCK" Foreground="{StaticResource GridlineYellow}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding CpuClockText}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11" />
+                                    </Grid>
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="MAINBOARD" Foreground="{StaticResource GridlineYellow}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding MotherboardModelText}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding MotherboardModelText}" />
+                                    </Grid>
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="BIOS" Foreground="{StaticResource GridlineYellow}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding BiosVersionText}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding BiosVersionText}" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="GRAPHICS" Foreground="{StaticResource GridlineCyan}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding GraphicsAdapterName}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
+                                    </Grid>
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="GPU MEMORY" Foreground="{StaticResource GridlineCyan}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding GpuMemoryText}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11" />
+                                    </Grid>
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="RAM" Foreground="{StaticResource GridlineCyan}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding MemoryCapacityText}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11" />
+                                    </Grid>
+                                    <Grid MinHeight="25">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="92" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="SYSTEM DISK" Foreground="{StaticResource GridlineCyan}" FontSize="10" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SystemDiskModelText}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding SystemDiskModelText}" />
+                                    </Grid>
+                                </StackPanel>
                             </Grid>
-                        </Border>
-                        <Grid Grid.Column="1" Margin="3">
-                            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <Border BorderBrush="{StaticResource GridlineLine}" BorderThickness="1" Padding="9,5" Margin="0,0,0,3">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="105" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="MEMORY" Style="{StaticResource GridlineSection}" />
-                                        <TextBlock Text="{Binding RamPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="23" />
-                                    </StackPanel>
-                                    <controls:LiveGraph Grid.Column="1" Values="{Binding RamPercentHistory}"
-                                        LineBrush="{StaticResource GridlineBright}" AutoScale="True"
-                                        PlotBrush="{StaticResource GridlinePlot}" GridBrush="{StaticResource GridlineGrid}"
-                                        PlotBorderBrush="{StaticResource GridlineLine}" ScanlineBrush="{StaticResource GridlineScanline}" />
-                                </Grid>
-                            </Border>
-                            <Border Grid.Row="1" BorderBrush="{StaticResource GridlineLine}" BorderThickness="1" Padding="9,5" Margin="0,3,0,0">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="105" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="GRAPHICS" Style="{StaticResource GridlineSection}" />
-                                        <TextBlock Text="{Binding GpuPercentText}" Style="{StaticResource GridlineNumeric}" FontSize="23" />
-                                    </StackPanel>
-                                    <controls:LiveGraph Grid.Column="1" Values="{Binding GpuHistory}"
-                                        LineBrush="{StaticResource GridlineWarning}" AutoScale="True"
-                                        PlotBrush="{StaticResource GridlinePlot}" GridBrush="{StaticResource GridlineGrid}"
-                                        PlotBorderBrush="{StaticResource GridlineLine}" ScanlineBrush="{StaticResource GridlineScanline}" />
-                                </Grid>
-                            </Border>
+                        </Grid>
+
+                        <Grid Grid.Row="2" Margin="3,2,3,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="25" />
+                                <RowDefinition Height="22" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <TextBlock Text="PROCESS INVENTORY / ACTIVE TASKS" Style="{StaticResource GridlineSection}" />
+                                <TextBlock Text="{Binding ProcessSummaryText}" Style="{StaticResource GridlineMeta}"
+                                           HorizontalAlignment="Right" FontSize="11" />
+                            </Grid>
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="100" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="PID" Style="{StaticResource GridlineTableHeader}" />
+                                <TextBlock Grid.Column="1" Text="IMAGE" Style="{StaticResource GridlineTableHeader}" />
+                                <TextBlock Grid.Column="2" Text="CPU" Style="{StaticResource GridlineTableHeader}" />
+                                <TextBlock Grid.Column="3" Text="MEMORY" Style="{StaticResource GridlineTableHeader}" />
+                            </Grid>
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Processes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid MinHeight="22">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="72" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="100" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Pid}" Style="{StaticResource GridlineTableCell}" FontSize="11" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource GridlineTableCell}"
+                                                           FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource GridlineTableCell}" FontSize="11" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Memory}" Style="{StaticResource GridlineTableCell}" FontSize="11" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
                         </Grid>
                     </Grid>
 
-                    <Grid Grid.Row="2" Margin="0,3,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.34*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" BorderBrush="{StaticResource GridlineLine}" BorderThickness="1" Padding="9,5" Margin="3">
+                    <!-- RIGHT TERMINAL: live event stream and machine/network state. -->
+                    <Border Grid.Column="1" BorderBrush="#315C39" BorderThickness="1,0,0,0">
+                        <Grid Margin="14,7,10,7">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="28" />
+                                <RowDefinition Height="1.1*" />
+                                <RowDefinition Height="1.1*" />
+                                <RowDefinition Height="105" />
+                            </Grid.RowDefinitions>
                             <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="30" /><RowDefinition Height="26" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                <Grid>
-                                    <TextBlock Text="TOP PROCESSES / RESOURCE ORDER" Style="{StaticResource GridlineSection}" />
-                                    <TextBlock Text="{Binding OverviewProcessSummaryText}" Style="{StaticResource GridlineMeta}"
-                                               HorizontalAlignment="Right" />
-                                </Grid>
-                                <Grid Grid.Row="1">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="112" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="PID" Style="{StaticResource GridlineTableHeader}" />
-                                    <TextBlock Grid.Column="1" Text="IMAGE" Style="{StaticResource GridlineTableHeader}" />
-                                    <TextBlock Grid.Column="2" Text="CPU" Style="{StaticResource GridlineTableHeader}" />
-                                    <TextBlock Grid.Column="3" Text="MEMORY" Style="{StaticResource GridlineTableHeader}" />
-                                </Grid>
-                                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding OverviewProcesses}">
+                                <TextBlock Text="SYSTEM EVENT TRACE / LIVE" Style="{StaticResource GridlineSection}" />
+                                <TextBlock Text="{Binding EventSourceStatusText}" Style="{StaticResource GridlineMeta}"
+                                           HorizontalAlignment="Right" FontSize="10"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding EventSourceStatusText}" />
+                            </Grid>
+                            <Border Grid.Row="1" BorderBrush="#244B30" BorderThickness="0,1,0,1" Padding="0,4">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding RecentEvents}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Grid MinHeight="29">
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="76" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="112" /></Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Pid}" Style="{StaticResource GridlineTableCell}" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource GridlineTableCell}" ToolTip="{Binding Name}" />
-                                                    <TextBlock Grid.Column="2" Text="{Binding Cpu}" Style="{StaticResource GridlineTableCell}" />
-                                                    <TextBlock Grid.Column="3" Text="{Binding Memory}" Style="{StaticResource GridlineTableCell}" />
+                                                <Grid MinHeight="27" Margin="0,1">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="76" />
+                                                        <ColumnDefinition Width="62" />
+                                                        <ColumnDefinition Width="132" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding TimeText}" Style="{StaticResource GridlineMeta}" FontSize="10" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{Binding LevelBrush}"
+                                                               FontFamily="{StaticResource GridlineDataFont}" FontSize="10" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Provider}" Foreground="#B99BE8"
+                                                               FontFamily="{StaticResource GridlineDataFont}" FontSize="10"
+                                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Provider}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding Message}" Foreground="{StaticResource GridlineBright}"
+                                                               FontFamily="{StaticResource GridlineDataFont}" FontSize="10"
+                                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </ScrollViewer>
-                            </Grid>
-                        </Border>
-                        <Border Grid.Column="1" BorderBrush="{StaticResource GridlineLine}" BorderThickness="1" Padding="9,5" Margin="3">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="30" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            </Border>
+                            <Border Grid.Row="2" BorderBrush="#244B30" BorderThickness="0,0,0,1" Padding="0,4">
                                 <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="21" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="WINDOWS EVENT LOG / SYSTEM + APPLICATION"
+                                               Style="{StaticResource GridlineSection}" FontSize="12" />
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding Events}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid MinHeight="20">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="82" />
+                                                            <ColumnDefinition Width="68" />
+                                                            <ColumnDefinition Width="62" />
+                                                            <ColumnDefinition Width="150" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding TimeText}" Foreground="{StaticResource GridlineDim}"
+                                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="9" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Channel}" Foreground="{StaticResource GridlineYellow}"
+                                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="9"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding Id}" Foreground="{StaticResource GridlineCyan}"
+                                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="9" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding Provider}" Foreground="{StaticResource GridlinePurple}"
+                                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="9"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="4" Text="{Binding Message}" Foreground="{StaticResource GridlineBright}"
+                                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="9"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                            <Grid Grid.Row="3" Margin="0,6,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="21" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="MACHINE / INTERFACE STATUS" Style="{StaticResource GridlineSection}" />
+                                <Grid Grid.Row="1">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.25*" />
                                         <ColumnDefinition Width="1*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="RECENT SYSTEM EVENTS"
-                                               Style="{StaticResource GridlineSection}" FontSize="17"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="1" Text="{Binding EventSourceStatusText}"
-                                               Style="{StaticResource GridlineMeta}" FontSize="13"
-                                               TextAlignment="Right" HorizontalAlignment="Stretch"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding EventSourceStatusText}" />
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="PROCESSOR" Style="{StaticResource GridlineMeta}" FontSize="10" />
+                                        <TextBlock Text="{Binding ProcessorName}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
+                                        <TextBlock Text="GRAPHICS" Style="{StaticResource GridlineMeta}" FontSize="10" Margin="0,4,0,0" />
+                                        <TextBlock Text="{Binding GraphicsAdapterName}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
+                                        <TextBlock Text="{Binding HardwareProviderCompactStatusText}" Style="{StaticResource GridlineMeta}"
+                                                   FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding HardwareProviderStatusText}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="NETWORK" Style="{StaticResource GridlineMeta}" FontSize="10" />
+                                        <TextBlock Text="{Binding NetworkAdapter}" Foreground="{StaticResource GridlineCyan}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding NetworkAdapter}" />
+                                        <TextBlock Text="{Binding NetworkIpv4Display}" Style="{StaticResource GridlineMeta}" FontSize="10" />
+                                        <TextBlock Text="{Binding NetworkDownloadText, StringFormat=RX  {0}}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11" />
+                                        <TextBlock Text="{Binding NetworkUploadText, StringFormat=TX  {0}}" Foreground="{StaticResource GridlineBright}"
+                                                   FontFamily="{StaticResource GridlineDataFont}" FontSize="11" />
+                                    </StackPanel>
                                 </Grid>
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding RecentEvents}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="2,3" MinHeight="34">
-                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="94" /><ColumnDefinition Width="72" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding TimeText}" Style="{StaticResource GridlineMeta}" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{StaticResource GridlineWarning}"
-                                                               FontFamily="{StaticResource GridlineAccentFont}" FontSize="15" />
-                                                    <StackPanel Grid.Column="2">
-                                                        <TextBlock Text="{Binding Provider}" Style="{StaticResource GridlineTableCell}"
-                                                                   TextWrapping="Wrap" TextTrimming="None" ToolTip="{Binding Message}" />
-                                                        <TextBlock Text="{Binding CategoryTag}" Style="{StaticResource GridlineMeta}" FontSize="14" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
                             </Grid>
-                        </Border>
-                    </Grid>
+                        </Grid>
+                    </Border>
                 </Grid>
-
                 <!-- 02 / HARDWARE -->
                 <Grid x:Name="HardwarePage">
                     <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Hardware"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
@@ -733,21 +789,21 @@
             </Grid>
 
             <!-- Original footer frame: status, uptime and provider remain live. -->
-            <TextBlock Canvas.Left="104" Canvas.Top="867" Width="220" Height="31"
-                       Text="MONIX CORE / RUNNING" Style="{StaticResource GridlineSection}" FontSize="17" />
-            <TextBlock Canvas.Left="380" Canvas.Top="867" Width="350" Height="31"
+            <TextBlock Canvas.Left="25" Canvas.Top="889" Width="240" Height="25"
+                       Text="MONIX CORE / RUNNING" Style="{StaticResource GridlineSection}" FontSize="13" />
+            <TextBlock Canvas.Left="285" Canvas.Top="889" Width="300" Height="25"
                        Text="{Binding Uptime, StringFormat=UPTIME  {0}}" Style="{StaticResource GridlineMeta}" />
-            <TextBlock Canvas.Left="738" Canvas.Top="867" Width="270" Height="31"
+            <TextBlock Canvas.Left="650" Canvas.Top="889" Width="220" Height="25"
                        Text="{Binding AlertCountText}" Style="{StaticResource GridlineMeta}" />
-            <TextBlock Canvas.Left="1010" Canvas.Top="867" Width="260" Height="31"
+            <TextBlock Canvas.Left="900" Canvas.Top="889" Width="220" Height="25"
                        Text="{Binding ErrorCountText}" Style="{StaticResource GridlineMeta}" />
-            <TextBlock Canvas.Left="1285" Canvas.Top="867" Width="245" Height="31"
+            <TextBlock Canvas.Left="1180" Canvas.Top="889" Width="450" Height="25"
                        Text="{Binding HardwareProviderCompactStatusText}" Style="{StaticResource GridlineMeta}"
                        TextAlignment="Right" />
 
             <!-- One flat phosphor treatment over the artwork and all live text. -->
             <controls:CrtScreenEffects Canvas.Left="0" Canvas.Top="0" Width="1672" Height="941"
-                                       PhosphorColor="#30F149" />
+                                       PhosphorColor="#6FE887" />
         </Canvas>
     </Viewbox>
 </UserControl>

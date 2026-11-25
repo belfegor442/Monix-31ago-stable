@@ -12,9 +12,9 @@ namespace Monix.Desktop.Controls;
 public sealed class CrtScreenEffects : FrameworkElement
 {
     private static readonly Brush Scanlines = CreatePatternBrush(
-        1, 3, new Rect(0, 2.0, 1, 1.0), Color.FromArgb(0x22, 0x00, 0x00, 0x00));
+        1, 3, new Rect(0, 2.0, 1, 1.0), Color.FromArgb(0x32, 0x00, 0x00, 0x00));
     private static readonly Brush ApertureGrille = CreatePatternBrush(
-        3, 3, new Rect(1.24, 0, 0.52, 3), Color.FromArgb(0x10, 0x00, 0x00, 0x00));
+        3, 3, new Rect(1.24, 0, 0.52, 3), Color.FromArgb(0x18, 0x00, 0x00, 0x00));
     private static readonly Brush Vignette = CreateVignetteBrush();
     private static readonly Brush GlassReflection = CreateGlassReflectionBrush();
     private Brush? _beamTrail;
@@ -138,7 +138,7 @@ public sealed class CrtScreenEffects : FrameworkElement
         {
             _beamColor = PhosphorColor;
             _beamTrail = CreateBeamTrailBrush(_beamColor);
-            _beamPen = CreatePen(Color.FromArgb(0x24, _beamColor.R, _beamColor.G, _beamColor.B), 0.85);
+            _beamPen = CreatePen(Color.FromArgb(0x40, _beamColor.R, _beamColor.G, _beamColor.B), 0.85);
         }
         DrawRefreshPass(drawingContext, width, height, elapsed, _beamTrail, _beamPen);
     }
@@ -207,7 +207,7 @@ public sealed class CrtScreenEffects : FrameworkElement
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0.48));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x04, 0, 0, 0), 0.70));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x12, 0, 0, 0), 0.88));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x35, 0, 0, 0), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x49, 0, 0, 0), 1));
         brush.Freeze();
         return brush;
     }
@@ -220,7 +220,7 @@ public sealed class CrtScreenEffects : FrameworkElement
             EndPoint = new Point(0.92, 1),
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0A, 0xE8, 0xFF, 0xEB), 0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x12, 0xE8, 0xFF, 0xEB), 0));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x04, 0xB8, 0xFF, 0xD0), 0.15));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.42));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.82));
@@ -239,7 +239,7 @@ public sealed class CrtScreenEffects : FrameworkElement
         };
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, color.R, color.G, color.B), 0));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x05, color.R, color.G, color.B), 0.58));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x0D, color.R, color.G, color.B), 1));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x18, color.R, color.G, color.B), 1));
         brush.Freeze();
         return brush;
     }

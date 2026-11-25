@@ -47,7 +47,6 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="#87AF80" />
             <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
-            <Setter Property="OpacityMask" Value="{StaticResource PageTextRaster}" />
             <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
             <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -335,7 +334,7 @@
             <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference.png"
                    Width="1536" Height="1024" Stretch="Fill" IsHitTestVisible="False" />
             <Canvas ClipToBounds="True" Width="1536" Height="1024" Background="Transparent"
-                            Effect="{StaticResource CrtSurfaceSoftFocus}">
+                            >
 
             <!-- Shared CRT title strip and live clock. -->
             <TextBlock Canvas.Left="219" Canvas.Top="37" Width="150" Height="22"

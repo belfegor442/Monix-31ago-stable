@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <FontFamily x:Key="MonixFont">pack://application:,,,/Assets/Fonts/#Ac437 SperryPC 8x16</FontFamily>
+    <FontFamily x:Key="MonixFont">pack://application:,,,/Monix.Desktop;component/Assets/Fonts/TerminusTTF-4.46.0.ttf#Terminus</FontFamily>
 
 
     <SolidColorBrush x:Key="CrtBlack" Color="#000200" />
@@ -63,7 +63,6 @@
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
         <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
         <Setter Property="Foreground" Value="{StaticResource CrtGreen}" />
-        <Setter Property="OpacityMask" Value="{StaticResource CrtTextRaster}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -122,7 +121,6 @@
         <Setter Property="FontSize" Value="18" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Margin" Value="8,3,4,0" />
-        <Setter Property="OpacityMask" Value="{StaticResource CrtTextRaster}" />
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
         <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
     </Style>

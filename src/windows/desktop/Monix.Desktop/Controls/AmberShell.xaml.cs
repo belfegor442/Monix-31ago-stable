@@ -6,19 +6,19 @@ using Monix.Desktop.ViewModels;
 
 namespace Monix.Desktop.Controls;
 
-public partial class CarbonShell : UserControl
+public partial class AmberShell : UserControl
 {
     private DashboardViewModel? _viewModel;
 
-    public CarbonShell()
+    public AmberShell()
     {
         InitializeComponent();
     }
 
-    private void CarbonShell_Loaded(object sender, RoutedEventArgs e) =>
+    private void AmberShell_Loaded(object sender, RoutedEventArgs e) =>
         AttachViewModel(DataContext as DashboardViewModel);
 
-    private void CarbonShell_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+    private void AmberShell_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
         AttachViewModel(e.NewValue as DashboardViewModel);
 
     private void AttachViewModel(DashboardViewModel? viewModel)
@@ -27,6 +27,7 @@ public partial class CarbonShell : UserControl
         {
             UpdateNavigationSelection();
             UpdateSettingsSelection();
+            UpdatePageHeading();
             return;
         }
 
@@ -40,14 +41,41 @@ public partial class CarbonShell : UserControl
 
         UpdateNavigationSelection();
         UpdateSettingsSelection();
+        UpdatePageHeading();
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DashboardViewModel.SelectedPage))
-            Dispatcher.BeginInvoke(UpdateNavigationSelection);
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdateNavigationSelection();
+                UpdatePageHeading();
+            });
+        }
         else if (e.PropertyName == nameof(DashboardViewModel.SelectedSettingsTab))
+        {
             Dispatcher.BeginInvoke(UpdateSettingsSelection);
+        }
+    }
+
+    private void UpdatePageHeading()
+    {
+        if (_viewModel is null || PageHeading is null)
+            return;
+
+        PageHeading.Text = _viewModel.SelectedPage switch
+        {
+            "Hardware" => "HARDWARE / SENSOR BUS",
+            "Processes" => "PROCESS CONTROL / TASK TABLE",
+            "Performance" => "PERFORMANCE / HISTORY",
+            "Log" => "SYSTEM LOG / PERSISTENT JOURNAL",
+            "WindowsEvents" => "WINDOWS EVENTS / EVENT LEDGER",
+            "Network" => "NETWORK / INTERFACE CONTROL",
+            "Settings" => "SYSTEM CONFIGURATION",
+            _ => "SYSTEM OVERVIEW / LIVE TELEMETRY"
+        };
     }
 
     private void UpdateNavigationSelection()
@@ -59,14 +87,14 @@ public partial class CarbonShell : UserControl
         {
             var selected = string.Equals(button.Tag as string, _viewModel.SelectedPage, StringComparison.Ordinal);
             button.Background = selected
-                ? new SolidColorBrush(Color.FromRgb(31, 57, 67))
-                : Brushes.Transparent;
+                ? new SolidColorBrush(Color.FromRgb(89, 55, 19))
+                : new SolidColorBrush(Color.FromRgb(23, 17, 8));
             button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(242, 246, 250))
-                : new SolidColorBrush(Color.FromRgb(145, 164, 181));
+                ? new SolidColorBrush(Color.FromRgb(255, 224, 160))
+                : new SolidColorBrush(Color.FromRgb(167, 123, 54));
             button.BorderBrush = selected
-                ? new SolidColorBrush(Color.FromRgb(66, 197, 174))
-                : Brushes.Transparent;
+                ? new SolidColorBrush(Color.FromRgb(242, 184, 75))
+                : new SolidColorBrush(Color.FromRgb(73, 55, 28));
         }
     }
 
@@ -79,14 +107,14 @@ public partial class CarbonShell : UserControl
         {
             var selected = string.Equals(button.Tag as string, _viewModel.SelectedSettingsTab, StringComparison.Ordinal);
             button.Background = selected
-                ? new SolidColorBrush(Color.FromRgb(31, 57, 67))
-                : Brushes.Transparent;
+                ? new SolidColorBrush(Color.FromRgb(89, 55, 19))
+                : new SolidColorBrush(Color.FromRgb(23, 17, 8));
             button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(242, 246, 250))
-                : new SolidColorBrush(Color.FromRgb(145, 164, 181));
+                ? new SolidColorBrush(Color.FromRgb(255, 224, 160))
+                : new SolidColorBrush(Color.FromRgb(167, 123, 54));
             button.BorderBrush = selected
-                ? new SolidColorBrush(Color.FromRgb(66, 197, 174))
-                : Brushes.Transparent;
+                ? new SolidColorBrush(Color.FromRgb(242, 184, 75))
+                : new SolidColorBrush(Color.FromRgb(73, 55, 28));
         }
     }
 
@@ -94,32 +122,29 @@ public partial class CarbonShell : UserControl
     {
         if (sender is FrameworkElement { Tag: string page })
             _viewModel?.SelectMainPage(page);
+
         UpdateNavigationSelection();
+        UpdatePageHeading();
     }
 
     private void SettingsTab_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string tab })
             _viewModel?.SelectSettingsTab(tab);
+
         UpdateSettingsSelection();
     }
 
     private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
         SelectTheme("CrtClassic");
 
-    private void ThemeCarbon_Click(object sender, RoutedEventArgs e) =>
-        SelectTheme("CarbonStudio");
+    private void ThemeAmber_Click(object sender, RoutedEventArgs e) =>
+        SelectTheme("AmberWorkstation");
 
     private void SelectTheme(string theme)
     {
         if (Window.GetWindow(this) is MainWindow mainWindow)
             mainWindow.SelectVisualTheme(theme);
-    }
-
-    private void FontManager_Click(object sender, RoutedEventArgs e)
-    {
-        if (Window.GetWindow(this) is MainWindow mainWindow)
-            mainWindow.ReferenceOpenFontManager();
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e)
@@ -136,4 +161,34 @@ public partial class CarbonShell : UserControl
 
     private void Close_Click(object sender, RoutedEventArgs e) =>
         Window.GetWindow(this)?.Close();
+
+    private async void RefreshProcesses_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null)
+            await _viewModel.RefreshAsync();
+    }
+
+    private async void RefreshEvents_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null)
+            await _viewModel.RefreshEventsAsync();
+    }
+
+    private void EventRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null && sender is FrameworkElement { DataContext: EventRow row })
+            _viewModel.SelectEvent(row);
+    }
+
+    private void OpenEvents_Click(object sender, RoutedEventArgs e) =>
+        _viewModel?.SelectMainPage("WindowsEvents");
+
+    private void LogPause_Click(object sender, RoutedEventArgs e) =>
+        _viewModel?.TogglePause();
+
+    private void FontManager_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow mainWindow)
+            mainWindow.ReferenceOpenFontManager();
+    }
 }

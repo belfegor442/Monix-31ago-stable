@@ -33,6 +33,34 @@ public sealed class LiveGraph : FrameworkElement
             typeof(LiveGraph),
             new FrameworkPropertyMetadata(Brushes.LimeGreen, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty PlotBrushProperty =
+        DependencyProperty.Register(
+            nameof(PlotBrush),
+            typeof(Brush),
+            typeof(LiveGraph),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty GridBrushProperty =
+        DependencyProperty.Register(
+            nameof(GridBrush),
+            typeof(Brush),
+            typeof(LiveGraph),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty PlotBorderBrushProperty =
+        DependencyProperty.Register(
+            nameof(PlotBorderBrush),
+            typeof(Brush),
+            typeof(LiveGraph),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ScanlineBrushProperty =
+        DependencyProperty.Register(
+            nameof(ScanlineBrush),
+            typeof(Brush),
+            typeof(LiveGraph),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty MinimumProperty =
         DependencyProperty.Register(
             nameof(Minimum),
@@ -64,6 +92,30 @@ public sealed class LiveGraph : FrameworkElement
     {
         get => (Brush)GetValue(LineBrushProperty);
         set => SetValue(LineBrushProperty, value);
+    }
+
+    public Brush? PlotBrush
+    {
+        get => (Brush?)GetValue(PlotBrushProperty);
+        set => SetValue(PlotBrushProperty, value);
+    }
+
+    public Brush? GridBrush
+    {
+        get => (Brush?)GetValue(GridBrushProperty);
+        set => SetValue(GridBrushProperty, value);
+    }
+
+    public Brush? PlotBorderBrush
+    {
+        get => (Brush?)GetValue(PlotBorderBrushProperty);
+        set => SetValue(PlotBorderBrushProperty, value);
+    }
+
+    public Brush? ScanlineBrush
+    {
+        get => (Brush?)GetValue(ScanlineBrushProperty);
+        set => SetValue(ScanlineBrushProperty, value);
     }
 
     public double Minimum
@@ -109,23 +161,27 @@ public sealed class LiveGraph : FrameworkElement
         if (width <= 1 || height <= 1)
             return;
 
+        var plotBackground = PlotBrush ?? PlotBackground;
+        var gridPen = GridBrush is null ? GridPen : CreatePen(GridBrush, 0.8, DashStyles.Dot);
+        var borderPen = PlotBorderBrush is null ? BorderPen : CreatePen(PlotBorderBrush, 1);
+        var scanlinePen = ScanlineBrush is null ? ScanlinePen : CreatePen(ScanlineBrush, 0.5);
         var bounds = new Rect(0.5, 0.5, width - 1, height - 1);
-        drawingContext.DrawRectangle(PlotBackground, BorderPen, bounds);
+        drawingContext.DrawRectangle(plotBackground, borderPen, bounds);
 
         for (var row = 1; row <= 3; row++)
         {
             var y = height * row / 4.0;
-            drawingContext.DrawLine(GridPen, new Point(1, y), new Point(width - 1, y));
+            drawingContext.DrawLine(gridPen, new Point(1, y), new Point(width - 1, y));
         }
 
         for (var column = 1; column <= 4; column++)
         {
             var x = Math.Round(width * column / 5.0) + 0.5;
-            drawingContext.DrawLine(GridPen, new Point(x, 1), new Point(x, height - 1));
+            drawingContext.DrawLine(gridPen, new Point(x, 1), new Point(x, height - 1));
         }
 
         for (var y = 2.5; y < height - 1; y += 3)
-            drawingContext.DrawLine(ScanlinePen, new Point(1, y), new Point(width - 1, y));
+            drawingContext.DrawLine(scanlinePen, new Point(1, y), new Point(width - 1, y));
 
         if (Values is null)
             return;
@@ -263,6 +319,16 @@ public sealed class LiveGraph : FrameworkElement
             DashStyle = DashStyles.Dot
         };
         pen.Freeze();
+        return pen;
+    }
+
+    private static Pen CreatePen(Brush brush, double thickness, DashStyle? dashStyle = null)
+    {
+        var pen = new Pen(brush, thickness);
+        if (dashStyle is not null)
+            pen.DashStyle = dashStyle;
+        if (pen.CanFreeze)
+            pen.Freeze();
         return pen;
     }
 

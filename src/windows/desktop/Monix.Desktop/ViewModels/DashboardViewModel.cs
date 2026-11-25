@@ -119,7 +119,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private IReadOnlyList<ProcessMetric> _latestProcessMetrics = Array.Empty<ProcessMetric>();
     private bool _settingsSaveWarningLogged;
     private bool _startWithWindows;
-    private string _themeName = "CarbonStudio";
+    private string _themeName = "AmberWorkstation";
     private bool _minimizeOnStart;
     private bool _keepInBackground;
     private int _refreshInProgress;
@@ -300,7 +300,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         {
             var normalized = string.Equals(value, "CrtClassic", StringComparison.OrdinalIgnoreCase)
                 ? "CrtClassic"
-                : "CarbonStudio";
+                : "AmberWorkstation";
             if (SetField(ref _themeName, normalized))
                 PersistSettings();
         }

@@ -13,7 +13,7 @@ public sealed record MonixSettings(
     bool StartWithWindows = false,
     bool MinimizeOnStart = false,
     bool KeepInBackground = false,
-    string Theme = "CarbonStudio");
+    string Theme = "AmberWorkstation");
 
 public static class MonixSettingsStore
 {
@@ -129,7 +129,7 @@ public static class MonixSettingsStore
         settings.KeepInBackground,
         string.Equals(settings.Theme, "CrtClassic", StringComparison.OrdinalIgnoreCase)
             ? "CrtClassic"
-            : "CarbonStudio");
+            : "AmberWorkstation");
 
     private static void TryDeleteTemporaryFile(string path)
     {

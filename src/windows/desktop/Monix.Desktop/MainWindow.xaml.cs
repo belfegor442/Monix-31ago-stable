@@ -102,6 +102,11 @@ public partial class MainWindow : Window
         _ = _viewModel.RefreshAsync();
         _ = _viewModel.RefreshEventsAsync();
 
+        if (string.Equals(_viewModel.ThemeName, "AmberWorkstation", StringComparison.Ordinal))
+        {
+            Dispatcher.BeginInvoke(() => WindowState = WindowState.Maximized, DispatcherPriority.ApplicationIdle);
+        }
+
         if (_viewModel.MinimizeOnStart)
         {
             Dispatcher.BeginInvoke(() =>
@@ -272,11 +277,9 @@ public partial class MainWindow : Window
 
     private void UpdateNavigationSelection()
     {
-        var carbon = string.Equals(_viewModel.ThemeName, "CarbonStudio", StringComparison.Ordinal);
-        var green = carbon ? new SolidColorBrush(Color.FromRgb(66, 197, 174)) : (Brush)FindResource("CrtGreen");
-        var bright = carbon ? new SolidColorBrush(Color.FromRgb(242, 246, 250)) : (Brush)FindResource("CrtBright");
-        var black = carbon ? new SolidColorBrush(Color.FromRgb(19, 32, 43)) : (Brush)FindResource("CrtBlack");
-        var selectedFill = carbon ? new SolidColorBrush(Color.FromRgb(31, 57, 67)) : bright;
+        var green = (Brush)FindResource("CrtGreen");
+        var bright = (Brush)FindResource("CrtBright");
+        var black = (Brush)FindResource("CrtBlack");
         var transparent = Brushes.Transparent;
 
         foreach (var button in MainNavigationPanel.Children.OfType<Button>())
@@ -286,9 +289,9 @@ public partial class MainWindow : Window
                 _viewModel.SelectedPage,
                 StringComparison.Ordinal);
 
-            button.BorderBrush = selected ? (carbon ? green : bright) : transparent;
-            button.Foreground = selected ? (carbon ? bright : black) : (carbon ? new SolidColorBrush(Color.FromRgb(130, 150, 168)) : green);
-            button.Background = selected ? selectedFill : transparent;
+            button.BorderBrush = selected ? bright : transparent;
+            button.Foreground = selected ? black : green;
+            button.Background = selected ? bright : transparent;
         }
     }
 
@@ -301,32 +304,30 @@ public partial class MainWindow : Window
     private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
         SelectVisualTheme("CrtClassic");
 
-    private void ThemeCarbon_Click(object sender, RoutedEventArgs e) =>
-        SelectVisualTheme("CarbonStudio");
+    private void ThemeAmber_Click(object sender, RoutedEventArgs e) =>
+        SelectVisualTheme("AmberWorkstation");
 
     public void SelectVisualTheme(string theme) =>
         _viewModel.ThemeName = theme;
 
     private void ApplyVisualTheme()
     {
-        var carbon = string.Equals(_viewModel.ThemeName, "CarbonStudio", StringComparison.Ordinal);
-        if (carbon)
+        var amber = string.Equals(_viewModel.ThemeName, "AmberWorkstation", StringComparison.Ordinal);
+        if (amber)
         {
-            CarbonShell.Visibility = Visibility.Visible;
+            AmberShell.Visibility = Visibility.Visible;
             LegacyShell.Visibility = Visibility.Collapsed;
             ReferenceOverviewSkin.Visibility = Visibility.Collapsed;
             ReferencePageSkin.Visibility = Visibility.Collapsed;
-            var workArea = SystemParameters.WorkArea;
-            MinWidth = 980;
-            MinHeight = 650;
-            Width = Math.Min(1440, Math.Max(980, workArea.Width - 64));
-            Height = Math.Min(900, Math.Max(650, workArea.Height - 64));
-            WindowState = WindowState.Normal;
-            AppSurface.Background = new SolidColorBrush(Color.FromRgb(11, 18, 26));
+
+            MinWidth = 800;
+            MinHeight = 560;
+            WindowState = WindowState.Maximized;
+            AppSurface.Background = new SolidColorBrush(Color.FromRgb(16, 13, 8));
         }
         else
         {
-            CarbonShell.Visibility = Visibility.Collapsed;
+            AmberShell.Visibility = Visibility.Collapsed;
             LegacyShell.ClearValue(UIElement.VisibilityProperty);
             ReferenceOverviewSkin.ClearValue(UIElement.VisibilityProperty);
             ReferencePageSkin.ClearValue(UIElement.VisibilityProperty);
@@ -340,7 +341,7 @@ public partial class MainWindow : Window
             AppSurface.Background = _classicSurfaceBackground;
         }
 
-        Title = carbon ? "Monix | Carbon Studio" : "Monix";
+        Title = amber ? "Monix | Amber Workstation" : "Monix";
         UpdateNavigationSelection();
     }
 

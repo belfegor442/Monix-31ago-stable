@@ -20,13 +20,6 @@
     <Border x:Name="AppSurface" BorderBrush="Transparent" BorderThickness="0" CornerRadius="0" Padding="0" Background="{StaticResource CrtPanelTexture}">
         <Grid>
             <Grid x:Name="LegacyShell" Margin="0,20,0,12">
-                <Grid.Resources>
-                    <ResourceDictionary>
-                        <ResourceDictionary.MergedDictionaries>
-                            <ResourceDictionary Source="Themes/CarbonTheme.xaml" />
-                        </ResourceDictionary.MergedDictionaries>
-                    </ResourceDictionary>
-                </Grid.Resources>
                 <Grid.Style>
                     <Style TargetType="{x:Type Grid}">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -929,7 +922,7 @@
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center"><TextBlock Text="INTERFACE THEME" Foreground="{StaticResource CrtBright}" FontSize="10" FontWeight="SemiBold" /><TextBlock Text="Choose the Monix visual system" Foreground="{StaticResource CrtDim}" FontSize="8" /></StackPanel>
                                     <Button Grid.Column="1" Content="CLASSIC CRT" Click="ThemeClassic_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
-                                    <Button Grid.Column="2" Content="CARBON STUDIO" Click="ThemeCarbon_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
+                                    <Button Grid.Column="2" Content="AMBER WORKSTATION" Click="ThemeAmber_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
                                 </Grid>
                             </Border>
                             <Border Grid.Row="1" Background="#020602" BorderBrush="{StaticResource CrtDim}" BorderThickness="0.67" Padding="9.33">
@@ -1133,7 +1126,7 @@
             </Border>        </Grid>
             <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
             <controls:ReferencePageView x:Name="ReferencePageSkin" />
-            <controls:CarbonShell x:Name="CarbonShell" />
+            <controls:AmberShell x:Name="AmberShell" />
         </Grid>
     </Border>
 </Window>

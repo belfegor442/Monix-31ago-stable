@@ -909,10 +909,10 @@
                     <Border Style="{StaticResource PagePanel}" Margin="3" Padding="12">
                         <StackPanel>
                             <TextBlock Text="INTERFACE THEME" Style="{StaticResource PageHeaderText}" />
-                            <TextBlock Text="Choose the visual system used across Monix. The original CRT interface remains available." FontSize="14" TextWrapping="Wrap" Margin="0,8,0,10" />
+                            <TextBlock Text="Choose between the original green CRT and the new amber workstation layout. Both keep their own interface and settings." FontSize="14" TextWrapping="Wrap" Margin="0,8,0,10" />
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                                 <Button Content="CLASSIC CRT" Style="{StaticResource PageButton}" Click="ThemeClassic_Click" Width="170" Margin="0,0,8,0" />
-                                <Button Content="CARBON STUDIO" Style="{StaticResource PageButton}" Click="ThemeCarbon_Click" Width="190" />
+                                <Button Content="AMBER WORKSTATION" Style="{StaticResource PageButton}" Click="ThemeAmber_Click" Width="220" />
                             </StackPanel>
                             <TextBlock Text="DISPLAY / TYPEFACE" Style="{StaticResource PageHeaderText}" />
                             <TextBlock Text="GREEN PHOSPHOR CRT · SPERRY PC 8x16" FontSize="17" Foreground="#9BC68F" Margin="0,12,0,0" />

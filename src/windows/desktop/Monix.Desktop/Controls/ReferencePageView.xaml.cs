@@ -305,8 +305,8 @@ public partial class ReferencePageView : UserControl
     private void ThemeClassic_Click(object sender, RoutedEventArgs e) =>
         SelectTheme("CrtClassic");
 
-    private void ThemeCarbon_Click(object sender, RoutedEventArgs e) =>
-        SelectTheme("CarbonStudio");
+    private void ThemeAmber_Click(object sender, RoutedEventArgs e) =>
+        SelectTheme("AmberWorkstation");
 
     private void SelectTheme(string theme)
     {

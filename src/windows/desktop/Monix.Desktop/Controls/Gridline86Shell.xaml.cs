@@ -117,7 +117,7 @@ public partial class Gridline86Shell : UserControl
             string.Equals(_viewModel.ThemeName, "CrtClassic", StringComparison.Ordinal));
         SetThemeButton(VectorThemeButton, "VECTORSCOPE / INSTRUMENT",
             string.Equals(_viewModel.ThemeName, "VectorScope", StringComparison.Ordinal));
-        SetThemeButton(GridlineThemeButton, "GRIDLINE 86 / NEW OVERLAY",
+        SetThemeButton(GridlineThemeButton, "CRT TERMINAL / ACTIVE THEME",
             string.Equals(_viewModel.ThemeName, "Gridline86", StringComparison.Ordinal));
     }
 

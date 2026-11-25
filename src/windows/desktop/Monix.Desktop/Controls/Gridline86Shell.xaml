@@ -778,7 +778,7 @@
                                         Click="ThemeClassic_Click" Margin="3,4" Height="39" HorizontalContentAlignment="Left" />
                                 <Button x:Name="VectorThemeButton" Content="VECTORSCOPE / INSTRUMENT" Style="{StaticResource GridlineActionButton}"
                                         Click="ThemeVectorScope_Click" Margin="3,4" Height="39" HorizontalContentAlignment="Left" />
-                                <Button x:Name="GridlineThemeButton" Content="GRIDLINE 86 / NEW OVERLAY" Style="{StaticResource GridlineActionButton}"
+                                <Button x:Name="GridlineThemeButton" Content="CRT TERMINAL / ACTIVE THEME" Style="{StaticResource GridlineActionButton}"
                                         Click="ThemeGridline86_Click" Margin="3,4" Height="39" HorizontalContentAlignment="Left" />
                             </StackPanel>
                             <TextBlock Grid.Row="2" Text="{Binding HardwareProviderStatusText}" Style="{StaticResource GridlineMeta}"

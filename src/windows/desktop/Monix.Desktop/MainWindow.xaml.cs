@@ -370,7 +370,7 @@ public partial class MainWindow : Window
         }
 
         Title = gridline86
-            ? "Monix | Gridline 86"
+            ? "Monix"
             : vectorScope ? "Monix | VectorScope" : "Monix";
         UpdateNavigationSelection();
     }

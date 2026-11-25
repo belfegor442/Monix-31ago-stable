@@ -102,11 +102,6 @@ public partial class MainWindow : Window
         _ = _viewModel.RefreshAsync();
         _ = _viewModel.RefreshEventsAsync();
 
-        if (string.Equals(_viewModel.ThemeName, "VectorScope", StringComparison.Ordinal))
-        {
-            Dispatcher.BeginInvoke(() => WindowState = WindowState.Maximized, DispatcherPriority.ApplicationIdle);
-        }
-
         if (_viewModel.MinimizeOnStart)
         {
             Dispatcher.BeginInvoke(() =>
@@ -322,7 +317,6 @@ public partial class MainWindow : Window
 
             MinWidth = 800;
             MinHeight = 560;
-            WindowState = WindowState.Maximized;
             AppSurface.Background = new SolidColorBrush(Color.FromRgb(3, 11, 17));
         }
         else

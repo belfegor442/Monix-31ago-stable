@@ -726,7 +726,7 @@
                                         <StackPanel>
                                             <TextBlock Text="VISUAL SYSTEM" Style="{StaticResource VectorPanelTitle}" />
                                             <TextBlock Text="VECTORSCOPE / INSTRUMENT DECK" Foreground="{StaticResource VectorBright}" FontSize="18" FontWeight="Bold" Margin="0,9,0,5" />
-                                            <TextBlock Text="Late-1980s workstation layout. Vector phosphor palette, vertical module selector, instrument panels and fixed telemetry rail."
+                                            <TextBlock Text="Oscilloscope-style system analyzer: channel register, parallel signal traces, trigger rail, process ledger and event tape."
                                                        Style="{StaticResource VectorBody}" TextWrapping="Wrap" />
                                             <Button Content="USE VECTORSCOPE / INSTRUMENT DECK" Style="{StaticResource VectorActionButton}" Click="ThemeVectorScope_Click" HorizontalAlignment="Left" Margin="0,14,0,0" />
                                             <Button Content="RESTORE CLASSIC CRT" Style="{StaticResource VectorActionButton}" Click="ThemeClassic_Click" HorizontalAlignment="Left" Margin="0,6,0,0" />

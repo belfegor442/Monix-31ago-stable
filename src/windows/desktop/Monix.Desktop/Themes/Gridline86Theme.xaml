@@ -4,7 +4,7 @@
     <FontFamily x:Key="GridlineDisplayFont">Lucida Console</FontFamily>
     <FontFamily x:Key="GridlineDataFont">Consolas</FontFamily>
     <FontFamily x:Key="GridlineAccentFont">Tahoma</FontFamily>
-    <FontFamily x:Key="GridlineButtonFont">Tahoma</FontFamily>
+    <FontFamily x:Key="GridlineButtonFont">MS Sans Serif Bold</FontFamily>
 
     <SolidColorBrush x:Key="GridlineBlack" Color="#000000" />
     <SolidColorBrush x:Key="GridlineGreen" Color="#30F149" />
@@ -121,7 +121,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    FontFamily="{StaticResource GridlineButtonFont}"
                                    FontSize="{TemplateBinding FontSize}"
-                                   FontWeight="SemiBold"
+                                   FontWeight="Normal"
                                    Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -143,7 +143,7 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource GridlineButtonFont}" />
         <Setter Property="FontSize" Value="19" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Padding" Value="12,4" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -164,7 +164,9 @@
                                    FontSize="{TemplateBinding FontSize}"
                                    FontWeight="{TemplateBinding FontWeight}"
                                    Foreground="{TemplateBinding Foreground}"
-                                   TextTrimming="CharacterEllipsis" />
+                                   TextTrimming="CharacterEllipsis"
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="Aliased" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -195,7 +197,7 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource GridlineButtonFont}" />
         <Setter Property="FontSize" Value="16" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Padding" Value="8,5" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -225,7 +227,9 @@
                                    FontSize="{TemplateBinding FontSize}"
                                    FontWeight="{TemplateBinding FontWeight}"
                                    Foreground="{TemplateBinding Foreground}"
-                                   TextTrimming="CharacterEllipsis" />
+                                   TextTrimming="CharacterEllipsis"
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="Aliased" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

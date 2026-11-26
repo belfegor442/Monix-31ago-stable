@@ -331,7 +331,7 @@
     </UserControl.Style>
     <Viewbox Stretch="Uniform" StretchDirection="Both">
         <Grid Width="1536" Height="1024" ClipToBounds="True">
-            <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference.png"
+            <Image Source="pack://application:,,,/Assets/Reference/Monix-CRT-Reference-Seamless.png"
                    Width="1536" Height="1024" Stretch="Fill" IsHitTestVisible="False" />
             <Canvas ClipToBounds="True" Width="1536" Height="1024" Background="Transparent"
                             >

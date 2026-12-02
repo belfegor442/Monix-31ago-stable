@@ -38,3 +38,5 @@ runtime/tools/
 Thumbs.db
 .DS_Store
 .sisyphus/
+
+runtime/release/

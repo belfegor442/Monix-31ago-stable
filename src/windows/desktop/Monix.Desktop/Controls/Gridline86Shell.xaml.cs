@@ -100,9 +100,7 @@ public partial class Gridline86Shell : UserControl
             button.Background = Brushes.Transparent;
             button.BorderBrush = Brushes.Transparent;
             button.BorderThickness = new Thickness(0);
-            button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(0xB8, 0xFF, 0xC0))
-                : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
+            button.Foreground = (Brush)Application.Current.FindResource("MonixFontColor");
             button.FontFamily = new FontFamily("pack://application:,,,/Monix.Desktop;component/Assets/Fonts/TerminusTTF-4.46.0.ttf#Terminus");
             button.FontWeight = selected ? FontWeights.Normal : FontWeights.Normal;
         }
@@ -126,9 +124,7 @@ public partial class Gridline86Shell : UserControl
         button.Content = $"{(selected ? "[X]" : "[ ]")}  {label}";
         button.FontFamily = new FontFamily("pack://application:,,,/Monix.Desktop;component/Assets/Fonts/TerminusTTF-4.46.0.ttf#Terminus");
         button.FontWeight = selected ? FontWeights.Normal : FontWeights.Normal;
-        button.Foreground = selected
-            ? new SolidColorBrush(Color.FromRgb(0xB8, 0xFF, 0xC0))
-            : new SolidColorBrush(Color.FromRgb(0x8E, 0xFF, 0x9D));
+        button.Foreground = (Brush)Application.Current.FindResource("MonixFontColor");
     }
     private void Navigation_Click(object sender, RoutedEventArgs e)
     {

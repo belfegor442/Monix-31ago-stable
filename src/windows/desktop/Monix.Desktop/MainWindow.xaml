@@ -10,6 +10,7 @@
         WindowStyle="None" ResizeMode="CanResize"
         FontFamily="{DynamicResource MonixFont}" FontSize="8" FontWeight="Bold"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale"
         Loaded="Window_OnLoaded">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="34.67" ResizeBorderThickness="6"
@@ -46,15 +47,14 @@
                     <ColumnDefinition Width="25.33" />
                     <ColumnDefinition Width="25.33" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="1" Text="MONIX v1.0" Foreground="{StaticResource CrtBright}"
-                           FontSize="12" Effect="{StaticResource CrtPhosphorGlow}"
+                <TextBlock Grid.Column="1" Text="MONIX v1.0" Foreground="{StaticResource MonixFontColor}"
+                           FontSize="12"
                            HorizontalAlignment="Left" VerticalAlignment="Center" Margin="9.33,0,0,0" />
                 <StackPanel Grid.ColumnSpan="6" Orientation="Horizontal" HorizontalAlignment="Center"
                             VerticalAlignment="Center" IsHitTestVisible="False">
                     <TextBlock Text="*** MONIX CORE SYSTEM MONITOR ***"
-                               Foreground="{StaticResource CrtGreen}" FontSize="9"
-                               Effect="{StaticResource CrtPhosphorGlow}" />
-                    <TextBlock Text="█" Margin="3,0,0,0" Foreground="{StaticResource CrtBright}" FontSize="9">
+                               Foreground="{StaticResource MonixFontColor}" FontSize="9" />
+                    <TextBlock Text="█" Margin="3,0,0,0" Foreground="{StaticResource MonixFontColor}" FontSize="9">
                         <TextBlock.Triggers>
                             <EventTrigger RoutedEvent="FrameworkElement.Loaded">
                                 <BeginStoryboard>
@@ -66,16 +66,16 @@
                         </TextBlock.Triggers>
                     </TextBlock>
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="{Binding CurrentClock}" Foreground="{StaticResource CrtGreen}"
+                <TextBlock Grid.Column="2" Text="{Binding CurrentClock}" Foreground="{StaticResource MonixFontColor}"
                            FontSize="8" VerticalAlignment="Center" Margin="5.33,0,10.67,0" />
                 <Button Grid.Column="3" Click="WindowMinimize_Click" Style="{StaticResource WindowButton}" AutomationProperties.Name="Minimizar">
-                    <TextBlock Text="[-]" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                    <TextBlock Text="[-]" Foreground="{StaticResource MonixFontColor}" FontSize="8" />
                 </Button>
                 <Button Grid.Column="4" Click="WindowMaximize_Click" Style="{StaticResource WindowButton}" AutomationProperties.Name="Maximizar">
-                    <TextBlock Text="[ ]" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                    <TextBlock Text="[ ]" Foreground="{StaticResource MonixFontColor}" FontSize="8" />
                 </Button>
                 <Button Grid.Column="5" Click="WindowClose_Click" Style="{StaticResource WindowButton}" AutomationProperties.Name="Cerrar">
-                    <TextBlock Text="[X]" Foreground="{StaticResource CrtGreen}" FontSize="8" />
+                    <TextBlock Text="[X]" Foreground="{StaticResource MonixFontColor}" FontSize="8" />
                 </Button>
                 <Border VerticalAlignment="Bottom" Height="0.67" Background="{StaticResource CrtGreen}" />
             </Grid>
@@ -107,7 +107,7 @@
                                 <RowDefinition Height="0.67" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <TextBlock Text="MAIN MENU" Foreground="{StaticResource CrtBright}" FontSize="9" Margin="4.67,1.33,0,0" />
+                            <TextBlock Text="MAIN MENU" Foreground="{StaticResource MonixFontColor}" FontSize="9" Margin="4.67,1.33,0,0" />
                             <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                             <StackPanel x:Name="MainNavigationPanel" Grid.Row="2" Margin="0,5.33,0,0">
                                 <Button x:Name="NavOverview" Content=">  OVERVIEW" Tag="Overview" Click="MainMenu_Click" Style="{StaticResource MainNavigationButton}" />
@@ -128,9 +128,9 @@
                                 <RowDefinition Height="15.33" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <TextBlock Text="MONIX CORE" Foreground="{StaticResource CrtGreen}" FontSize="8.4" />
+                            <TextBlock Text="MONIX CORE" Foreground="{StaticResource MonixFontColor}" FontSize="8.4" />
                             <StackPanel Grid.Row="1" Margin="0,2.67,0,0">
-                                <TextBlock Text="ENGINE........ RUNNING" Foreground="{StaticResource CrtBright}" FontSize="8" />
+                                <TextBlock Text="ENGINE........ RUNNING" Foreground="{StaticResource MonixFontColor}" FontSize="8" />
                                 <TextBlock Text="TELEMETRY.... ACTIVE" FontSize="8" />
                                 <TextBlock Text="{Binding HardwareProviderCompactStatusText}" FontSize="8" />
                                 <TextBlock Text="ARCH......... x64" FontSize="8" />
@@ -146,7 +146,7 @@
                                 <RowDefinition Height="15.33" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <TextBlock Text="SYSTEM INFO" Foreground="{StaticResource CrtGreen}" FontSize="8.4" />
+                            <TextBlock Text="SYSTEM INFO" Foreground="{StaticResource MonixFontColor}" FontSize="8.4" />
                             <StackPanel Grid.Row="1" Margin="0,2.67,0,0">
                                 <TextBlock Text="{Binding ProcessorName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" FontSize="8" />
                                 <TextBlock Text="{Binding GraphicsAdapterName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" FontSize="8" />
@@ -162,6 +162,7 @@
                     <Image Source="pack://application:,,,/Assets/Extracted/Reference/14-monix-pixel-mark.png"
                            Width="93.33" Height="74" Stretch="None" Margin="0,0,0,5"
                            RenderOptions.BitmapScalingMode="NearestNeighbor"
+                           Effect="{StaticResource CrtPhosphorGlow}"
                            HorizontalAlignment="Center" VerticalAlignment="Bottom" />
                 </Border>
 
@@ -191,7 +192,7 @@
                                     <RowDefinition Height="0.67" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Text="SYSTEM OVERVIEW" Foreground="{StaticResource CrtBright}"
+                                <TextBlock Text="SYSTEM OVERVIEW" Foreground="{StaticResource MonixFontColor}"
                                            FontSize="12.5" HorizontalAlignment="Center" />
                                 <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                 <Grid Grid.Row="2" Margin="4,3.33,4,2.67">
@@ -209,16 +210,16 @@
                                                 <RowDefinition Height="28" />
                                                 <RowDefinition Height="14" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="CPU" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Text="CPU" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" HorizontalAlignment="Center" />
                                             <TextBlock Grid.Row="1" Text="{Binding CpuPercentText}" FontSize="25" HorizontalAlignment="Center"
-                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" />
+                                                       Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" />
                                             <controls:TerminalBarGraph Grid.Row="2" Values="{Binding CpuHistory}"
                                                                        BarBrush="{StaticResource CrtGreen}" Height="28" />
                                             <Grid Grid.Row="3">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding CpuClockText}" FontSize="8.34" />
                                                 <TextBlock Grid.Column="1" Text="{Binding CpuTemperatureText}" FontSize="8.34"
-                                                           Foreground="{StaticResource CrtBright}" HorizontalAlignment="Right" />
+                                                           Foreground="{StaticResource MonixFontColor}" HorizontalAlignment="Right" />
                                             </Grid>
                                         </Grid>
                                     </Border>
@@ -230,9 +231,9 @@
                                                 <RowDefinition Height="28" />
                                                 <RowDefinition Height="14" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="MEMORY" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Text="MEMORY" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" HorizontalAlignment="Center" />
                                             <TextBlock Grid.Row="1" Text="{Binding MemoryUsedText}" FontSize="19.5" HorizontalAlignment="Center"
-                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" />
                                             <ProgressBar Grid.Row="2" Value="{Binding RamPercent, Mode=OneWay}"
                                                          Maximum="100" Style="{StaticResource CrtProgress}"
@@ -241,7 +242,7 @@
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding MemoryCapacityText}" FontSize="8.34" />
                                                 <TextBlock Grid.Column="1" Text="{Binding RamPercentText}" FontSize="8.34"
-                                                           Foreground="{StaticResource CrtBright}" />
+                                                           Foreground="{StaticResource MonixFontColor}" />
                                             </Grid>
                                         </Grid>
                                     </Border>
@@ -253,13 +254,13 @@
                                                 <RowDefinition Height="28" />
                                                 <RowDefinition Height="14" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="GPU" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Text="GPU" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" HorizontalAlignment="Center" />
                                             <TextBlock Grid.Row="1" Text="{Binding GpuPercentText}" FontSize="25" HorizontalAlignment="Center"
-                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" />
+                                                       Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" />
                                             <controls:TerminalBarGraph Grid.Row="2" Values="{Binding GpuHistory}"
                                                                        BarBrush="{StaticResource CrtGreen}" Height="28" />
                                             <TextBlock Grid.Row="3" Text="{Binding GpuTemperatureText}"
-                                                       FontSize="8.34" Foreground="{StaticResource CrtBright}" />
+                                                       FontSize="8.34" Foreground="{StaticResource MonixFontColor}" />
                                         </Grid>
                                     </Border>
                                     <Border Grid.Column="3" Style="{StaticResource PanelFrame}" Margin="2" Padding="4,3">
@@ -270,14 +271,14 @@
                                                 <RowDefinition Height="28" />
                                                 <RowDefinition Height="14" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="NETWORK" Foreground="{StaticResource CrtGreen}" FontSize="11.66" HorizontalAlignment="Center" />
+                                            <TextBlock Text="NETWORK" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" HorizontalAlignment="Center" />
                                             <TextBlock Grid.Row="1" Text="{Binding NetworkDownloadText}" FontSize="18.5" HorizontalAlignment="Center"
-                                                       Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" />
+                                                       Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" />
                                             <controls:LiveGraph Grid.Row="2" Values="{Binding NetworkDownHistory}"
                                                                 LineBrush="{StaticResource CrtGreen}" Height="28"
                                                                 AutoScale="True" />
                                             <TextBlock Grid.Row="3" Text="{Binding NetworkUploadText}"
-                                                       FontSize="8.34" Foreground="{StaticResource CrtBright}" />
+                                                       FontSize="8.34" Foreground="{StaticResource MonixFontColor}" />
                                         </Grid>
                                     </Border>
                                 </Grid>
@@ -288,8 +289,8 @@
                                 <Grid.RowDefinitions><RowDefinition Height="18" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="PERFORMANCE GRAPH  (60s)" Foreground="{StaticResource CrtBright}" FontSize="12.5" />
-                                    <TextBlock Grid.Column="1" Text="CPU / GPU / RAM / VRAM" Foreground="{StaticResource CrtDim}" FontSize="7.5" />
+                                    <TextBlock Text="PERFORMANCE GRAPH  (60s)" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="CPU / GPU / RAM / VRAM" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                 </Grid>
                                 <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                 <Grid Grid.Row="2" Margin="0,2.67,0,0">
@@ -331,27 +332,27 @@
                                             </Grid.RowDefinitions>
                                             <Grid Grid.Row="0">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="----" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="1" Text="CPU" Foreground="{StaticResource CrtText}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="2" Text="{Binding CpuPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                                <TextBlock Text="----" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="CPU" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding CpuPercentText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                             </Grid>
                                             <Grid Grid.Row="1">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="- - -" Foreground="{StaticResource CrtGreen}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="1" Text="GPU" Foreground="{StaticResource CrtText}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="2" Text="{Binding GpuPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                                <TextBlock Text="- - -" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="GPU" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding GpuPercentText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                             </Grid>
                                             <Grid Grid.Row="2">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="...." Foreground="{StaticResource CrtText}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="1" Text="RAM" Foreground="{StaticResource CrtText}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                                <TextBlock Text="...." Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="RAM" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                             </Grid>
                                             <Grid Grid.Row="3">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="28" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="-.-." Foreground="{StaticResource CrtDim}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="1" Text="VRAM" Foreground="{StaticResource CrtText}" FontSize="7.5" />
-                                                <TextBlock Grid.Column="2" Text="{Binding GpuMemoryPercentText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                                                <TextBlock Text="-.-." Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="1" Text="VRAM" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
+                                                <TextBlock Grid.Column="2" Text="{Binding GpuMemoryPercentText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                             </Grid>
                                         </Grid>
                                     </Grid>
@@ -392,7 +393,7 @@
                                             <RowDefinition Height="*" />
                                             <RowDefinition Height="15.33" />
                                         </Grid.RowDefinitions>
-                                        <TextBlock Text="TOP PROCESSES" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                        <TextBlock Text="TOP PROCESSES" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
                                         <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                         <Grid Grid.Row="2">
                                             <Grid.ColumnDefinitions>
@@ -403,12 +404,12 @@
                                                 <ColumnDefinition Width="35" />
                                                 <ColumnDefinition Width="48" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="PID" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
-                                            <TextBlock Grid.Column="1" Text="PROCESS" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
-                                            <TextBlock Grid.Column="2" Text="CPU %" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
-                                            <TextBlock Grid.Column="3" Text="RAM" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
-                                            <TextBlock Grid.Column="4" Text="GPU%" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
-                                            <TextBlock Grid.Column="5" Text="STATUS" Foreground="{StaticResource CrtGreen}" FontSize="9.16" />
+                                            <TextBlock Text="PID" Foreground="{StaticResource MonixFontColor}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="1" Text="PROCESS" Foreground="{StaticResource MonixFontColor}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="2" Text="CPU %" Foreground="{StaticResource MonixFontColor}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="3" Text="RAM" Foreground="{StaticResource MonixFontColor}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="4" Text="GPU%" Foreground="{StaticResource MonixFontColor}" FontSize="9.16" />
+                                            <TextBlock Grid.Column="5" Text="STATUS" Foreground="{StaticResource MonixFontColor}" FontSize="9.16" />
                                         </Grid>
                                         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                             <ItemsControl ItemsSource="{Binding OverviewProcesses}">
@@ -435,8 +436,8 @@
                                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
                                                                 <TextBlock Grid.Column="2" Text="{Binding Cpu}" FontSize="8.34" />
                                                                 <TextBlock Grid.Column="3" Text="{Binding Memory}" FontSize="8.34" />
-                                                                <TextBlock Grid.Column="4" Text="N/D" FontSize="8.34" Foreground="{StaticResource CrtDim}" />
-                                                                <TextBlock Grid.Column="5" Text="{Binding State}" FontSize="8.34" Foreground="{StaticResource CrtGreen}" />
+                                                                <TextBlock Grid.Column="4" Text="N/D" FontSize="8.34" Foreground="{StaticResource MonixFontColor}" />
+                                                                <TextBlock Grid.Column="5" Text="{Binding State}" FontSize="8.34" Foreground="{StaticResource MonixFontColor}" />
                                                             </Grid>
                                                         </Button>
                                                     </DataTemplate>
@@ -445,7 +446,7 @@
                                         </ScrollViewer>
                                         <Grid Grid.Row="4">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding OverviewProcessSummaryText}" Foreground="{StaticResource CrtDim}" FontSize="7.2" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding OverviewProcessSummaryText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.2" TextTrimming="CharacterEllipsis" />
                                             <Button Grid.Column="1" Content="VIEW ALL (ENTER)" Click="OverviewViewAllProcesses_Click" Style="{StaticResource TinyButton}" Padding="2,0" FontSize="7.2" />
                                         </Grid>
                                     </Grid>
@@ -465,16 +466,16 @@
                                                 <RowDefinition Height="*" />
                                                 <RowDefinition Height="14" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="GPU TELEMETRY" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                            <TextBlock Text="GPU TELEMETRY" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
                                             <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                             <Grid Grid.Row="2">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding GpuTemperatureText}" Foreground="{StaticResource CrtBright}" FontSize="16" />
-                                                <TextBlock Grid.Column="1" Text="{Binding GpuPercentText, StringFormat=LOAD {0}}" Foreground="{StaticResource CrtGreen}" FontSize="8.34" Margin="8,0,0,0" />
-                                                <TextBlock Grid.Column="2" Text="{Binding GpuClockText}" Foreground="{StaticResource CrtGreen}" FontSize="8.34" Margin="8,0,0,0" />
+                                                <TextBlock Text="{Binding GpuTemperatureText}" Foreground="{StaticResource MonixFontColor}" FontSize="16" />
+                                                <TextBlock Grid.Column="1" Text="{Binding GpuPercentText, StringFormat=LOAD {0}}" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" Margin="8,0,0,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding GpuClockText}" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" Margin="8,0,0,0" />
                                             </Grid>
                                             <controls:LiveGraph Grid.Row="3" Values="{Binding GpuHistory}" LineBrush="{StaticResource CrtGreen}" Margin="0,2" Minimum="0" Maximum="100" />
-                                            <TextBlock Grid.Row="4" Text="GPU LOAD HISTORY / LIVE TELEMETRY" Foreground="{StaticResource CrtDim}" FontSize="7.5" />
+                                            <TextBlock Grid.Row="4" Text="GPU LOAD HISTORY / LIVE TELEMETRY" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                         </Grid>
                                     </Border>
                                     <Border Grid.Row="1" Background="{StaticResource CrtGrid}" />
@@ -487,16 +488,16 @@
                                                 <RowDefinition Height="*" />
                                                 <RowDefinition Height="15" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="MEMORY USAGE" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                                            <TextBlock Text="MEMORY USAGE" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
                                             <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                             <Grid Grid.Row="2">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding MemoryUsedText}" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
-                                                <TextBlock Grid.Column="1" Text="{Binding MemoryCapacityText, StringFormat=/ {0}}" Foreground="{StaticResource CrtText}" FontSize="9" Margin="5,0,0,0" />
-                                                <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource CrtGreen}" FontSize="9" Margin="5,0,0,0" />
+                                                <TextBlock Text="{Binding MemoryUsedText}" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
+                                                <TextBlock Grid.Column="1" Text="{Binding MemoryCapacityText, StringFormat=/ {0}}" Foreground="{StaticResource MonixFontColor}" FontSize="9" Margin="5,0,0,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding RamPercentText}" Foreground="{StaticResource MonixFontColor}" FontSize="9" Margin="5,0,0,0" />
                                             </Grid>
                                             <ProgressBar Grid.Row="3" Value="{Binding RamPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" Height="12" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Row="4" Text="{Binding MemoryCapacityText, StringFormat=INSTALLED {0}}" Foreground="{StaticResource CrtDim}" FontSize="8.34" />
+                                            <TextBlock Grid.Row="4" Text="{Binding MemoryCapacityText, StringFormat=INSTALLED {0}}" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
                                         </Grid>
                                     </Border>
                                 </Grid>
@@ -511,29 +512,29 @@
                         <Grid Grid.Row="0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Style="{StaticResource PanelFrame}" Padding="6.67">
-                                <StackPanel><TextBlock Text="PROCESSOR" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding ProcessorName}" FontSize="9" TextWrapping="Wrap" /><TextBlock Text="{Binding CpuClockText}" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding CpuTemperatureText}" /></StackPanel>
+                                <StackPanel><TextBlock Text="PROCESSOR" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding ProcessorName}" FontSize="9" TextWrapping="Wrap" /><TextBlock Text="{Binding CpuClockText}" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding CpuTemperatureText}" /></StackPanel>
                             </Border>
                             <Border Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="6.67">
-                                <StackPanel><TextBlock Text="GRAPHICS" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding GraphicsAdapterName}" FontSize="9" TextWrapping="Wrap" /><TextBlock Text="{Binding GpuMemoryText}" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding GpuTemperatureText}" /></StackPanel>
+                                <StackPanel><TextBlock Text="GRAPHICS" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding GraphicsAdapterName}" FontSize="9" TextWrapping="Wrap" /><TextBlock Text="{Binding GpuMemoryText}" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding GpuTemperatureText}" /></StackPanel>
                             </Border>
                             <Border Grid.Column="2" Style="{StaticResource PanelFrame}" Padding="6.67">
-                                <StackPanel><TextBlock Text="MEMORY" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding MemoryCapacityText}" FontSize="10.8" /><TextBlock Text="{Binding MemoryUsageText}" Foreground="{StaticResource CrtBright}" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel><TextBlock Text="MEMORY" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding MemoryCapacityText}" FontSize="10.8" /><TextBlock Text="{Binding MemoryUsageText}" Foreground="{StaticResource MonixFontColor}" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <Border Grid.Column="3" Style="{StaticResource PanelFrame}" Padding="6.67">
-                                <StackPanel><TextBlock Text="STORAGE" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding DiskCText}" FontSize="7.8" TextWrapping="Wrap" /><TextBlock Text="{Binding DiskIoText}" Foreground="{StaticResource CrtBright}" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel><TextBlock Text="STORAGE" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding DiskCText}" FontSize="7.8" TextWrapping="Wrap" /><TextBlock Text="{Binding DiskIoText}" Foreground="{StaticResource MonixFontColor}" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                         </Grid>
                         <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Padding="6.67">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="20" /><RowDefinition Height="0.67" /><RowDefinition Height="16" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="HARDWARE INVENTORY / LIVE SENSOR MAP" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
-                                    <TextBlock Grid.Column="1" Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="3" Text="{Binding HardwareSensorRowsText}" Foreground="{StaticResource CrtDim}" />
+                                    <TextBlock Text="HARDWARE INVENTORY / LIVE SENSOR MAP" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="3" Text="{Binding HardwareSensorRowsText}" Foreground="{StaticResource MonixFontColor}" />
                                 </Grid>
                                 <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                 <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="HARDWARE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="TYPE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="VALUE" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Text="HARDWARE" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="2" Text="TYPE" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="3" Text="VALUE" Foreground="{StaticResource MonixFontColor}" />
                                 </Grid>
                                 <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
                                     <ItemsControl ItemsSource="{Binding HardwareSensors}">
@@ -543,7 +544,7 @@
                                                     <TextBlock Text="{Binding Hardware}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Hardware}" />
                                                     <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                                     <TextBlock Grid.Column="2" Text="{Binding Type}" />
-                                                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{StaticResource CrtBright}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{StaticResource MonixFontColor}" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -584,8 +585,8 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="PROCESS EXPLORER / LIVE INVENTORY" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
-                                    <TextBlock Grid.Column="1" Text="{Binding ProcessSummaryText}" Foreground="{StaticResource CrtGreen}" FontSize="7.5" />
+                                    <TextBlock Text="PROCESS EXPLORER / LIVE INVENTORY" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ProcessSummaryText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                                 </Grid>
                                 <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                                 <Grid Grid.Row="2" Margin="0,2">
@@ -597,17 +598,17 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="SEARCH" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" Margin="0,0,5.33,0" />
+                                    <TextBlock Text="SEARCH" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" Margin="0,0,5.33,0" />
                                     <TextBox x:Name="ProcessSearchBox" Grid.Column="1"
                                              Text="{Binding ProcessSearch, UpdateSourceTrigger=PropertyChanged}"
-                                             Background="#020602" Foreground="{StaticResource CrtBright}"
+                                             Background="#020602" Foreground="{StaticResource MonixFontColor}"
                                              BorderBrush="{StaticResource CrtGreen}" BorderThickness="0.67"
                                              Padding="3.33,1.33" FontFamily="{DynamicResource MonixFont}" FontSize="8"
                                              VerticalContentAlignment="Center" />
-                                    <TextBlock Grid.Column="2" Text="SORT BY" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" Margin="8,0,5.33,0" />
+                                    <TextBlock Grid.Column="2" Text="SORT BY" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" Margin="8,0,5.33,0" />
                                     <ComboBox x:Name="ProcessSortCombo" Grid.Column="3" SelectedIndex="0"
                                               SelectionChanged="ProcessSortCombo_SelectionChanged"
-                                              Background="#020602" Foreground="{StaticResource CrtBright}"
+                                              Background="#020602" Foreground="{StaticResource MonixFontColor}"
                                               BorderBrush="{StaticResource CrtGreen}" FontFamily="{DynamicResource MonixFont}"
                                               FontSize="8" Padding="2.67,1.33">
                                         <ComboBoxItem Content="CPU" Tag="CPU" />
@@ -616,7 +617,7 @@
                                         <ComboBoxItem Content="PID" Tag="PID" />
                                     </ComboBox>
                                     <TextBlock Grid.Column="4" Text="LIVE PROCESS SNAPSHOT · MAX 512"
-                                               Foreground="{StaticResource CrtDim}" FontSize="7.5"
+                                               Foreground="{StaticResource MonixFontColor}" FontSize="7.5"
                                                VerticalAlignment="Center" HorizontalAlignment="Right" />
                                     <Button Grid.Column="5" Content="REFRESH" Click="ProcessRefresh_Click"
                                             Style="{StaticResource TinyButton}" Margin="6.67,0,0,0" />
@@ -631,13 +632,13 @@
                                         <ColumnDefinition Width="46.67" />
                                         <ColumnDefinition Width="50" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="PID" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="1" Text="IMAGE NAME" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="2" Text="CPU %" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="3" Text="WORKING SET" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="4" Text="THREADS" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="5" Text="HANDLES" Foreground="{StaticResource CrtGreen}" />
-                                    <TextBlock Grid.Column="6" Text="STATE" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Text="PID" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="1" Text="IMAGE NAME" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="2" Text="CPU %" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="3" Text="WORKING SET" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="4" Text="THREADS" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="5" Text="HANDLES" Foreground="{StaticResource MonixFontColor}" />
+                                    <TextBlock Grid.Column="6" Text="STATE" Foreground="{StaticResource MonixFontColor}" />
                                 </Grid>
                                 <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding Processes}">
@@ -668,7 +669,7 @@
                                                         <TextBlock Grid.Column="3" Text="{Binding Memory}" />
                                                         <TextBlock Grid.Column="4" Text="{Binding Threads}" />
                                                         <TextBlock Grid.Column="5" Text="{Binding Handles}" />
-                                                        <TextBlock Grid.Column="6" Text="{Binding State}" Foreground="{StaticResource CrtGreen}" />
+                                                        <TextBlock Grid.Column="6" Text="{Binding State}" Foreground="{StaticResource MonixFontColor}" />
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
@@ -687,8 +688,8 @@
                                     <ColumnDefinition Width="96.67" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="SELECTED PROCESS" Foreground="{StaticResource CrtGreen}" FontSize="8" />
-                                    <TextBlock Text="{Binding SelectedProcessName}" Foreground="{StaticResource CrtYellow}" FontSize="10.8" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedProcessName}" />
+                                    <TextBlock Text="SELECTED PROCESS" Foreground="{StaticResource MonixFontColor}" FontSize="8" />
+                                    <TextBlock Text="{Binding SelectedProcessName}" Foreground="{StaticResource MonixFontColor}" FontSize="10.8" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectedProcessName}" />
                                     <TextBlock Text="{Binding SelectedProcessPidText}" />
                                     <TextBlock Text="{Binding SelectedProcessDescription}" TextWrapping="Wrap" FontSize="7.5" />
                                 </StackPanel>
@@ -711,7 +712,7 @@
                                             BorderBrush="{StaticResource CrtYellow}" />
                                     <Button Content="FORCE EXIT" Click="ProcessForceExit_Click"
                                             Style="{StaticResource TinyButton}" Height="18" Margin="0,0.67"
-                                            Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtRed}" />
+                                            Foreground="{StaticResource MonixFontColor}" BorderBrush="{StaticResource CrtRed}" />
                                     <Button Content="COPY PID" Click="ProcessCopyPid_Click"
                                             Style="{StaticResource TinyButton}" Height="18" Margin="0,0.67" />
                                 </StackPanel>
@@ -726,40 +727,58 @@
                             <RowDefinition Height="25.33" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <TextBlock Text="PERFORMANCE / LIVE TELEMETRY" Foreground="{StaticResource CrtGreen}"
+                        <TextBlock Text="PERFORMANCE / LIVE TELEMETRY" Foreground="{StaticResource MonixFontColor}"
                                    FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
                         <UniformGrid Grid.Row="1" Rows="3" Columns="2">
-                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding CpuCurrentText}" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding CpuHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
-                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding MemoryCurrentText}" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding RamPercentHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
-                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding GpuSensorSummary}" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding GpuHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
-                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="DISK I/O  /  MB PER SECOND" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding DiskIoHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
-                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="NETWORK DOWNLOAD  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
-                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="NETWORK UPLOAD  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding CpuCurrentText}" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding CpuHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding MemoryCurrentText}" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding RamPercentHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="{Binding GpuSensorSummary}" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding GpuHistory}" LineBrush="{StaticResource CrtGreen}" Minimum="0" Maximum="100" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="DISK I/O  /  MB PER SECOND" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding DiskIoHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="NETWORK DOWNLOAD  /  MBPS" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
+                            <Border Style="{StaticResource PanelFrame}" Padding="6"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="NETWORK UPLOAD  /  MBPS" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><controls:LiveGraph Grid.Row="1" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" /></Grid></Border>
                         </UniformGrid>
                     </Grid>
 
                     <!-- 05 LOG -->
                     <Grid>
                         <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Log"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
-                        <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="28" /><RowDefinition Height="*" /><RowDefinition Height="74.67" /></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="LOG CONSOLE / SESSION HISTORY" Foreground="{StaticResource CrtGreen}"
+                        <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="28" /><RowDefinition Height="31.33" /><RowDefinition Height="*" /><RowDefinition Height="74.67" /></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="ACTIVITY LOG / SESSION HISTORY" Foreground="#80BA73"
                                    FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="SEARCH" Click="LogSearchButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
+                            <Button Content="SEARCH" Click="LogSearchButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" Foreground="#80BA73" />
                             <TextBox x:Name="LogSearchBox" Width="140" Visibility="Collapsed" TextChanged="LogSearchBox_TextChanged"
-                                     Background="#020602" Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtGreen}"
+                                     Background="#020602" Foreground="#80BA73" BorderBrush="#80BA73"
                                      FontFamily="{DynamicResource MonixFont}" Margin="0,0,3.33,0" />
-                            <Button Content="{Binding LogFilterText}" Click="LogFilterButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
-                            <Button Content="{Binding PauseButtonText}" Click="LogPauseButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
-                            <Button Content="CLEAR" Click="LogClearButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
-                            <Button Content="EXPORT VIEW" Click="LogExportButton_Click" Style="{StaticResource TinyButton}" />
-                            <TextBlock Text="{Binding LogResultsText}" Foreground="{StaticResource CrtDim}"
+                            <Button Content="{Binding LogFilterText}" Click="LogFilterButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" Foreground="#80BA73" />
+                            <Button Content="{Binding PauseButtonText}" Click="LogPauseButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" Foreground="#80BA73" />
+                            <Button Content="CLEAR" Click="LogClearButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" Foreground="#80BA73" />
+                            <Button Content="COPY / EXPORT" Click="LogTransferButton_Click" Style="{StaticResource TinyButton}" Foreground="#80BA73" />
+                            <TextBlock Text="{Binding LogResultsText}" Foreground="#80BA73"
                                        FontSize="7.5" VerticalAlignment="Center" Margin="8,0,0,0" />
                         </StackPanel>
-                        <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0" Padding="5.33">
+                        <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0,0,0,2.67" Padding="4,2.67">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding CaptureHealthSummaryText}"
+                                           Foreground="#80BA73" FontSize="7.5"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding CaptureHealthDetailsText}"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding LogPersistenceStatusText}"
+                                           Foreground="#80BA73" FontSize="7.5"
+                                           Margin="8,0,0,0" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding LogPersistenceStatusText}" />
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Margin="0" Padding="5.33">
                             <Grid><Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="113.33" /><ColumnDefinition Width="60" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="TIME" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="SOURCE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="ID" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="4" Text="MESSAGE" Foreground="{StaticResource CrtGreen}" />
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="126" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="TIME" Foreground="#80BA73" /><TextBlock Grid.Column="1" Text="AREA" Foreground="#80BA73" /><TextBlock Grid.Column="2" Text="LEVEL" Foreground="#80BA73" /><TextBlock Grid.Column="3" Text="EVENT" Foreground="#80BA73" /><TextBlock Grid.Column="4" Text="SUMMARY" Foreground="#80BA73" />
                                 </Grid>
                                 <Border Grid.Row="1" Background="{StaticResource CrtDim}" />
                                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -768,8 +787,8 @@
                                             <DataTemplate>
                                                 <Button Height="18" Background="{Binding RowBackground}" BorderThickness="0" Click="LogRow_Click" HorizontalContentAlignment="Stretch">
                                                     <Button.Template><ControlTemplate TargetType="{x:Type Button}"><ContentPresenter /></ControlTemplate></Button.Template>
-                                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="113.33" /><ColumnDefinition Width="60" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Time}" /><TextBlock Grid.Column="1" Text="{Binding Source}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" /><TextBlock Grid.Column="3" Text="{Binding Id}" /><TextBlock Grid.Column="4" Text="{Binding Message}" TextTrimming="CharacterEllipsis" />
+                                                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="100" /><ColumnDefinition Width="70" /><ColumnDefinition Width="126" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding TimeDisplayText}" Foreground="#A1B99A" /><TextBlock Grid.Column="1" Text="{Binding SystemTagDisplayText}" Foreground="{Binding AreaBrush}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding LevelTagDisplayText}" Foreground="{Binding LevelBrush}" /><TextBlock Grid.Column="3" Text="{Binding EventIdDisplayText}" Foreground="{Binding AreaBrush}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="4" Text="{Binding MessageDisplayText}" Foreground="#80BA73" TextTrimming="CharacterEllipsis" />
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
@@ -778,8 +797,8 @@
                                 </ScrollViewer>
                             </Grid>
                         </Border>
-                        <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Margin="0" Padding="6">
-                            <StackPanel><TextBlock Text="LOG ENTRY DETAIL" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding LogDetailsTimeText}" /><TextBlock Text="{Binding LogDetailsSourceText}" /><TextBlock Text="{Binding LogDetailsLevelText}" /><TextBlock Text="{Binding LogDetailsIdText}" /><TextBlock Text="{Binding LogDetailsMessageText}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" /></StackPanel>
+                        <Border Grid.Row="4" Style="{StaticResource PanelFrame}" Margin="0" Padding="6">
+                            <StackPanel><TextBlock Text="EVENT DETAILS" Foreground="#80BA73" /><TextBlock Text="{Binding LogDetailsTimeText}" Foreground="#80BA73" /><TextBlock Text="{Binding LogDetailsSourceText}" Foreground="#80BA73" /><TextBlock Text="{Binding LogDetailsLevelText}" Foreground="#80BA73" /><TextBlock Text="{Binding LogDetailsIdText}" Foreground="#80BA73" /><TextBlock Text="{Binding LogDetailsMessageText}" Foreground="#80BA73" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" /></StackPanel>
                         </Border>
                     </Grid>
 
@@ -787,7 +806,7 @@
                     <Grid>
                         <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="WindowsEvents"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                         <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="28" /><RowDefinition Height="*" /><RowDefinition Height="86.67" /></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="WINDOWS EVENT LOG / SYSTEM + APPLICATION" Foreground="{StaticResource CrtGreen}"
+                        <TextBlock Grid.Row="0" Text="WINDOWS EVENT LOG / SYSTEM + APPLICATION" Foreground="{StaticResource MonixFontColor}"
                                    FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
                         <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Content="REFRESH" Click="EventsRefreshButton_Click" Style="{StaticResource TinyButton}" Margin="0,0,3.33,0" />
@@ -797,7 +816,7 @@
                         <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="0" Padding="5.33">
                             <Grid><Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="83.33" /><ColumnDefinition Width="56.67" /><ColumnDefinition Width="73.33" /><ColumnDefinition Width="103.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="CHANNEL" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="ID" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="TIMESTAMP" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="4" Text="PROVIDER" Foreground="{StaticResource CrtGreen}" />
+                                    <TextBlock Text="CHANNEL" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="1" Text="ID" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="3" Text="TIMESTAMP" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="4" Text="PROVIDER" Foreground="{StaticResource MonixFontColor}" />
                                 </Grid>
                                 <Border Grid.Row="1" Background="{StaticResource CrtDim}" />
                                 <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -807,7 +826,7 @@
                                                 <Button Height="19.33" Background="{Binding RowBackground}" BorderThickness="0" Click="EventRow_Click" HorizontalContentAlignment="Stretch">
                                                     <Button.Template><ControlTemplate TargetType="{x:Type Button}"><ContentPresenter /></ControlTemplate></Button.Template>
                                                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="83.33" /><ColumnDefinition Width="56.67" /><ColumnDefinition Width="73.33" /><ColumnDefinition Width="103.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Channel}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="1" Text="{Binding Id}" /><TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{Binding LevelBrush}" /><TextBlock Grid.Column="3" Text="{Binding Timestamp}" /><TextBlock Grid.Column="4" Text="{Binding Provider}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Channel}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="1" Text="{Binding Id}" /><TextBlock Grid.Column="2" Text="{Binding Level}" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="3" Text="{Binding Timestamp}" /><TextBlock Grid.Column="4" Text="{Binding Provider}" TextTrimming="CharacterEllipsis" />
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
@@ -817,7 +836,7 @@
                             </Grid>
                         </Border>
                         <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Margin="0" Padding="6">
-                            <StackPanel><TextBlock Text="SELECTED EVENT" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding EventDetailsChannel}" /><TextBlock Text="{Binding EventDetailsIdLevel}" /><TextBlock Text="{Binding EventDetailsMessage}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" /></StackPanel>
+                            <StackPanel><TextBlock Text="SELECTED EVENT" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding EventDetailsChannel}" /><TextBlock Text="{Binding EventDetailsIdLevel}" /><TextBlock Text="{Binding EventDetailsMessage}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" /></StackPanel>
                         </Border>
                     </Grid>
 
@@ -825,29 +844,29 @@
                     <Grid>
                         <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Network"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                         <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="80" /><RowDefinition Height="*" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Text="NETWORK / LINK TELEMETRY" Foreground="{StaticResource CrtGreen}"
+                        <TextBlock Grid.Row="0" Text="NETWORK / LINK TELEMETRY" Foreground="{StaticResource MonixFontColor}"
                                    FontSize="12.5" VerticalAlignment="Center" Margin="5.33,0" />
                         <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Padding="8">
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <StackPanel><TextBlock Text="ACTIVE ADAPTER" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding NetworkAdapter}" FontSize="10.2" TextWrapping="Wrap" /><TextBlock Text="{Binding NetworkIpv4Display}" /><TextBlock Text="{Binding NetworkDnsDisplay}" /></StackPanel>
-                                <StackPanel Grid.Column="1"><TextBlock Text="DOWNLOAD" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding NetworkDownloadText}" FontSize="14.4" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding NetworkDownloadMaxText}" /></StackPanel>
-                                <StackPanel Grid.Column="2"><TextBlock Text="UPLOAD" Foreground="{StaticResource CrtGreen}" /><TextBlock Text="{Binding NetworkUploadText}" FontSize="14.4" Foreground="{StaticResource CrtBright}" /><TextBlock Text="{Binding NetworkUploadMaxText}" /></StackPanel>
+                                <StackPanel><TextBlock Text="ACTIVE ADAPTER" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding NetworkAdapter}" FontSize="10.2" TextWrapping="Wrap" /><TextBlock Text="{Binding NetworkIpv4Display}" /><TextBlock Text="{Binding NetworkDnsDisplay}" /></StackPanel>
+                                <StackPanel Grid.Column="1"><TextBlock Text="DOWNLOAD" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding NetworkDownloadText}" FontSize="14.4" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding NetworkDownloadMaxText}" /></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock Text="UPLOAD" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding NetworkUploadText}" FontSize="14.4" Foreground="{StaticResource MonixFontColor}" /><TextBlock Text="{Binding NetworkUploadMaxText}" /></StackPanel>
                             </Grid>
                         </Border>
                         <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Padding="8">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /><RowDefinition Height="18" /></Grid.RowDefinitions>
-                                <TextBlock Text="DOWNLOAD TRAFFIC  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
+                                <TextBlock Text="DOWNLOAD TRAFFIC  /  MBPS" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" />
                                 <controls:LiveGraph Grid.Row="1" Values="{Binding NetworkDownHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" Margin="0,2" />
-                                <TextBlock Grid.Row="2" Text="{Binding NetworkLatencyText}" Foreground="{StaticResource CrtGreen}" FontSize="10" />
+                                <TextBlock Grid.Row="2" Text="{Binding NetworkLatencyText}" Foreground="{StaticResource MonixFontColor}" FontSize="10" />
                             </Grid>
                         </Border>
                         <Border Grid.Row="3" Style="{StaticResource PanelFrame}" Padding="8">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="*" /><RowDefinition Height="18" /></Grid.RowDefinitions>
-                                <TextBlock Text="UPLOAD TRAFFIC  /  MBPS" Foreground="{StaticResource CrtGreen}" FontSize="12.5" />
+                                <TextBlock Text="UPLOAD TRAFFIC  /  MBPS" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" />
                                 <controls:LiveGraph Grid.Row="1" Values="{Binding NetworkUpHistory}" LineBrush="{StaticResource CrtGreen}" AutoScale="True" Margin="0,2" />
-                                <TextBlock Grid.Row="2" Text="{Binding NetworkTotalsText}" Foreground="{StaticResource CrtGreen}" FontSize="10" />
+                                <TextBlock Grid.Row="2" Text="{Binding NetworkTotalsText}" Foreground="{StaticResource MonixFontColor}" FontSize="10" />
                             </Grid>
                         </Border>
                     </Grid>
@@ -869,14 +888,14 @@
                             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource PanelFrame}" Padding="9.33">
-                                <StackPanel><TextBlock Text="STARTUP &amp; SESSION" Foreground="{StaticResource CrtGreen}" FontSize="12.5" /><CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,8,0,0" /><CheckBox Content="Minimize on startup" IsChecked="{Binding MinimizeOnStart}" /><CheckBox Content="Keep running in background" IsChecked="{Binding KeepInBackground}" /></StackPanel>
+                                <StackPanel><TextBlock Text="STARTUP &amp; SESSION" Foreground="{StaticResource MonixFontColor}" FontSize="12.5" /><CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" Margin="0,8,0,0" /><CheckBox Content="Minimize on startup" IsChecked="{Binding MinimizeOnStart}" /><CheckBox Content="Keep running in background" IsChecked="{Binding KeepInBackground}" /></StackPanel>
                             </Border>
                             <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
-                                <StackPanel><TextBlock Text="ACTIVE SOURCES" Foreground="{StaticResource CrtGreen}" FontSize="12" /><TextBlock Text="{Binding IsProcessSourceActive, StringFormat=PROCESSES: {0}}" Margin="0,6.67,0,0" /><TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" /><TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" /><TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel><TextBlock Text="ACTIVE SOURCES" Foreground="{StaticResource MonixFontColor}" FontSize="12" /><TextBlock Text="{Binding IsProcessSourceActive, StringFormat=PROCESSES: {0}}" Margin="0,6.67,0,0" /><TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" /><TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" /><TextBlock Text="{Binding NetworkAdapterDisplay}" TextWrapping="Wrap" /></StackPanel>
                             </Border>
                             <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource PanelFrame}" Padding="9.33">
                                 <StackPanel>
-                                    <TextBlock Text="SYSTEM PROFILE" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                                    <TextBlock Text="SYSTEM PROFILE" Foreground="{StaticResource MonixFontColor}" FontSize="12" />
                                     <TextBlock Text="{Binding ProcessorName}" Margin="0,6.67,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
                                     <TextBlock Text="{Binding GraphicsAdapterName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding GraphicsAdapterName}" />
                                     <TextBlock Text="{Binding MemoryCapacityText, StringFormat=MEMORY: {0}}" />
@@ -885,7 +904,7 @@
                             </Border>
                             <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
                                 <StackPanel>
-                                    <TextBlock Text="TELEMETRY STATUS" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                                    <TextBlock Text="TELEMETRY STATUS" Foreground="{StaticResource MonixFontColor}" FontSize="12" />
                                     <TextBlock Text="{Binding HardwareSensorRowsText}" Margin="0,6.67,0,0" />
                                     <TextBlock Text="{Binding HardwareProviderStatusText}" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding EventSourceStatusText}" TextWrapping="Wrap" />
@@ -896,7 +915,7 @@
 
                         <StackPanel Grid.Row="1" Margin="5.33">
                             <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Monitoreo"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                            <TextBlock Text="MONITORING CONFIGURATION" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                            <TextBlock Text="MONITORING CONFIGURATION" Foreground="{StaticResource MonixFontColor}" FontSize="12" />
                             <TextBlock Text="Processes: one-second sampling · Top 10 by CPU and memory" Margin="0,9.33,0,0" />
                             <TextBlock Text="Hardware: LibreHardwareMonitor · one-second polling" />
                             <TextBlock Text="Windows Events: System and Application · latest 50 entries" />
@@ -907,12 +926,12 @@
 
                         <StackPanel Grid.Row="1" Margin="5.33">
                             <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Alertas"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                            <TextBlock Text="ALERT THRESHOLDS" Foreground="{StaticResource CrtGreen}" FontSize="12" />
+                            <TextBlock Text="ALERT THRESHOLDS" Foreground="{StaticResource MonixFontColor}" FontSize="12" />
                             <Grid Margin="0,8,0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="CPU (%)" /><TextBox Grid.Column="1" Text="{Binding CpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Global processor load" Margin="8,0,0,0" /></Grid>
                             <Grid Margin="0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="GPU (%)" /><TextBox Grid.Column="1" Text="{Binding GpuWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Graphics adapter load" Margin="8,0,0,0" /></Grid>
                             <Grid Margin="0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="RAM (%)" /><TextBox Grid.Column="1" Text="{Binding RamWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Physical memory used" Margin="8,0,0,0" /></Grid>
                             <Grid Margin="0,2.67"><Grid.ColumnDefinitions><ColumnDefinition Width="80" /><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="Temperature" /><TextBox Grid.Column="1" Text="{Binding TemperatureWarningThreshold, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ThresholdBox}" /><TextBlock Grid.Column="2" Text="Highest available thermal sensor" Margin="8,0,0,0" /></Grid>
-                            <TextBlock Text="Values are saved when focus leaves the field." Foreground="{StaticResource CrtDim}" Margin="0,8,0,0" />
+                            <TextBlock Text="Values are saved when focus leaves the field." Foreground="{StaticResource MonixFontColor}" Margin="0,8,0,0" />
                         </StackPanel>
 
                         <Grid Grid.Row="1" Margin="5.33">
@@ -920,17 +939,17 @@
                             <Grid.RowDefinitions><RowDefinition Height="50" /><RowDefinition Height="66.67" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                             <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Padding="7">
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center"><TextBlock Text="INTERFACE THEME" Foreground="{StaticResource CrtBright}" FontSize="10" FontWeight="SemiBold" /><TextBlock Text="Choose the Monix visual system" Foreground="{StaticResource CrtDim}" FontSize="8" /></StackPanel>
+                                    <StackPanel VerticalAlignment="Center"><TextBlock Text="INTERFACE THEME" Foreground="{StaticResource MonixFontColor}" FontSize="10" FontWeight="SemiBold" /><TextBlock Text="Choose the Monix visual system" Foreground="{StaticResource MonixFontColor}" FontSize="8" /></StackPanel>
                                     <Button Grid.Column="1" Content="CLASSIC CRT" Click="ThemeClassic_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
                                     <Button Grid.Column="2" Content="VECTORSCOPE" Click="ThemeVectorScope_Click" Style="{StaticResource TinyButton}" Margin="4,0" />
                                 </Grid>
                             </Border>
                             <Border Grid.Row="1" Background="#020602" BorderBrush="{StaticResource CrtDim}" BorderThickness="0.67" Padding="9.33">
                                 <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="53.33" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="Aa" FontSize="25.2" Foreground="{StaticResource CrtRed}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Aa" FontSize="25.2" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" HorizontalAlignment="Center" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-                                        <TextBlock Text="ACTIVE TYPEFACE" Foreground="{StaticResource CrtGreen}" FontSize="8" />
-                                        <TextBlock x:Name="FontDisplayLabel" Text="Sperry PC 8x16" FontSize="12" Foreground="{StaticResource CrtBright}" />
+                                        <TextBlock Text="ACTIVE TYPEFACE" Foreground="{StaticResource MonixFontColor}" FontSize="8" />
+                                        <TextBlock x:Name="FontDisplayLabel" Text="Sperry PC 8x16" FontSize="12" Foreground="{StaticResource MonixFontColor}" />
                                         <TextBlock x:Name="FontPreviewSample" Text="Monix 0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ" FontSize="7.8" />
                                     </StackPanel>
                                 </Grid>
@@ -938,10 +957,10 @@
                             <Grid Grid.Row="2" Margin="0,9.33,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Style="{StaticResource PanelFrame}" Padding="9.33">
-                                    <StackPanel><TextBlock Text="FONT CONTROLS" Foreground="{StaticResource CrtGreen}" FontSize="9.6" /><TextBlock x:Name="FontStatusLabel" Text="FONT 07 / 08 · F9 TO CYCLE" Foreground="{StaticResource CrtDim}" Margin="0,5.33,0,8" /><StackPanel Orientation="Horizontal"><Button Content="PREVIOUS" Click="FontPrevious_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="NEXT" Click="FontNext_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="RESET" Click="FontReset_Click" Style="{StaticResource TinyButton}" /></StackPanel><Button Content="OPEN FONT MANAGER" Click="FontManager_Click" Style="{StaticResource TinyButton}" Height="25.33" Margin="0,12,0,0" Foreground="{StaticResource CrtBright}" BorderBrush="{StaticResource CrtRed}" /></StackPanel>
+                                    <StackPanel><TextBlock Text="FONT CONTROLS" Foreground="{StaticResource MonixFontColor}" FontSize="9.6" /><TextBlock x:Name="FontStatusLabel" Text="FONT 07 / 12 · F9 TO CYCLE" Foreground="{StaticResource MonixFontColor}" Margin="0,5.33,0,8" /><StackPanel Orientation="Horizontal"><Button Content="PREVIOUS" Click="FontPrevious_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="NEXT" Click="FontNext_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="RESET" Click="FontReset_Click" Style="{StaticResource TinyButton}" /></StackPanel><Button Content="OPEN FONT MANAGER" Click="FontManager_Click" Style="{StaticResource TinyButton}" Height="25.33" Margin="0,12,0,0" Foreground="{StaticResource MonixFontColor}" BorderBrush="{StaticResource CrtRed}" /></StackPanel>
                                 </Border>
                                 <Border Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
-                                    <StackPanel><TextBlock Text="RENDERING PROFILE" Foreground="{StaticResource CrtGreen}" FontSize="9.6" /><TextBlock Text="Aliased / pixel-oriented glyph rendering" Margin="0,8,0,0" /><TextBlock Text="8 embedded terminal typefaces" /><TextBlock Text="No global Windows font installation" /><TextBlock Text="F9 cycles to the next installed face" /><TextBlock Text="All changes remain local to Monix" /></StackPanel>
+                                    <StackPanel><TextBlock Text="RENDERING PROFILE" Foreground="{StaticResource MonixFontColor}" FontSize="9.6" /><TextBlock Text="Grayscale antialiasing · ideal text metrics" Margin="0,8,0,0" /><TextBlock Text="12 embedded terminal typefaces" /><TextBlock Text="No global Windows font installation" /><TextBlock Text="F9 cycles to the next installed face" /><TextBlock Text="All changes remain local to Monix" /></StackPanel>
                                 </Border>
                             </Grid>
                         </Grid>
@@ -950,9 +969,9 @@
                             <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Sensores"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                             <Grid.RowDefinitions><RowDefinition Height="20" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="HARDWARE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="2" Text="TYPE" Foreground="{StaticResource CrtGreen}" /><TextBlock Grid.Column="3" Text="VALUE" Foreground="{StaticResource CrtGreen}" />
+                                <TextBlock Text="HARDWARE" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="1" Text="SENSOR" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="2" Text="TYPE" Foreground="{StaticResource MonixFontColor}" /><TextBlock Grid.Column="3" Text="VALUE" Foreground="{StaticResource MonixFontColor}" />
                             </Grid>
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding HardwareSensors}"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="16.67"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Hardware}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding Type}" /><TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{StaticResource CrtBright}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding HardwareSensors}"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="16.67"><Grid.ColumnDefinitions><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="1.8*" /><ColumnDefinition Width="0.9*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Hardware}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" /><TextBlock Grid.Column="2" Text="{Binding Type}" /><TextBlock Grid.Column="3" Text="{Binding ValueText}" Foreground="{StaticResource MonixFontColor}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
                         </Grid>
                     </Grid>
                 </Grid>
@@ -963,7 +982,7 @@
                     <Border Grid.Row="0" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="18.67" /><RowDefinition Height="0.67" /><RowDefinition Height="*" /><RowDefinition Height="15.33" /></Grid.RowDefinitions>
-                            <TextBlock Text="EVENT STREAM [LIVE]" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <TextBlock Text="EVENT STREAM [LIVE]" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
                             <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
                                 <ItemsControl ItemsSource="{Binding RecentEvents}">
@@ -978,8 +997,8 @@
                                                         <ColumnDefinition Width="74" /><ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="{Binding TimeText}" FontSize="8.34" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{Binding LevelBrush}" FontSize="8.34" />
-                                                    <TextBlock Grid.Column="2" Text="{Binding CategoryTag}" Foreground="{StaticResource CrtGreen}"
+                                                    <TextBlock Grid.Column="1" Text="{Binding LevelTag}" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding CategoryTag}" Foreground="{StaticResource MonixFontColor}"
                                                                FontSize="8.34" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="8.34"
                                                                TextTrimming="CharacterEllipsis" />
@@ -995,7 +1014,7 @@
                     <Border Grid.Row="1" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="*" /><RowDefinition Height="16.67" /></Grid.RowDefinitions>
-                            <TextBlock Text="SYSTEM STATUS" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <TextBlock Text="SYSTEM STATUS" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
                             <Grid Grid.Row="1" Margin="0,2">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="*" />
@@ -1012,18 +1031,18 @@
                                 <TextBlock Grid.Row="4" Text="{Binding NetworkStatusLine}" FontSize="8.34" />
                                 <TextBlock Grid.Row="5" Text="{Binding ThermalStatusLine}" FontSize="8.34" />
                             </Grid>
-                            <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="{Binding AlertCountText}" Foreground="{StaticResource CrtGreen}" FontSize="8" /><TextBlock Grid.Column="1" Text="{Binding CriticalCountText}" Foreground="{StaticResource CrtGreen}" FontSize="8" /></Grid>
+                            <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><TextBlock Text="{Binding AlertCountText}" Foreground="{StaticResource MonixFontColor}" FontSize="8" /><TextBlock Grid.Column="1" Text="{Binding CriticalCountText}" Foreground="{StaticResource MonixFontColor}" FontSize="8" /></Grid>
                         </Grid>
                     </Border>
                     <Border Grid.Row="2" Style="{StaticResource PanelFrame}" Margin="4,2.33,4,2.33" Padding="8,5.33,6,5.33">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="16.67" /><RowDefinition Height="*" /><RowDefinition Height="14.67" /></Grid.RowDefinitions>
-                            <TextBlock Text="DISK USAGE" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
+                            <TextBlock Text="DISK USAGE" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
                             <StackPanel Grid.Row="1" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding DiskCText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DiskCText}" />
                                 <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}" Maximum="100" Style="{StaticResource CrtProgress}" Height="11" Margin="0,4,0,0" />
                             </StackPanel>
-                            <TextBlock Grid.Row="2" Text="{Binding DiskIoText}" Foreground="{StaticResource CrtBright}" FontSize="7.5" />
+                            <TextBlock Grid.Row="2" Text="{Binding DiskIoText}" Foreground="{StaticResource MonixFontColor}" FontSize="7.5" />
                         </Grid>
                     </Border>
                 </Grid>
@@ -1041,25 +1060,25 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="LOGS  [ALL]" Foreground="{StaticResource CrtBright}" FontSize="11.66" />
-                            <TextBlock Grid.Column="1" Text="MONIX / SYSTEM LOG" Foreground="{StaticResource CrtDim}" FontSize="8.34"
+                            <TextBlock Text="ACTIVITY LOG" Foreground="{StaticResource MonixFontColor}" FontSize="11.66" />
+                            <TextBlock Grid.Column="1" Text="MONIX / SYSTEM JOURNAL" Foreground="{StaticResource MonixFontColor}" FontSize="8.34"
                                        HorizontalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text="{Binding LogResultsText}" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                            <TextBlock Grid.Column="2" Text="{Binding LogResultsText}" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
                         </Grid>
                         <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="50" />
-                                <ColumnDefinition Width="86.67" />
+                                <ColumnDefinition Width="78" />
                                 <ColumnDefinition Width="48" />
-                                <ColumnDefinition Width="36.67" />
+                                <ColumnDefinition Width="112" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="TIME" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
-                            <TextBlock Grid.Column="1" Text="SOURCE" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
-                            <TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
-                            <TextBlock Grid.Column="3" Text="ID" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
-                            <TextBlock Grid.Column="4" Text="MESSAGE" Foreground="{StaticResource CrtGreen}" FontSize="8.34" />
+                            <TextBlock Text="TIME" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
+                            <TextBlock Grid.Column="1" Text="AREA" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
+                            <TextBlock Grid.Column="2" Text="LEVEL" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
+                            <TextBlock Grid.Column="3" Text="EVENT" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
+                            <TextBlock Grid.Column="4" Text="SUMMARY" Foreground="{StaticResource MonixFontColor}" FontSize="8.34" />
                         </Grid>
                         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{Binding Logs}">
@@ -1075,16 +1094,16 @@
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="50" />
-                                                    <ColumnDefinition Width="86.67" />
+                                                    <ColumnDefinition Width="78" />
                                                     <ColumnDefinition Width="48" />
-                                                    <ColumnDefinition Width="36.67" />
+                                                    <ColumnDefinition Width="112" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Time}" FontSize="8.34" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Source}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="8.34" Foreground="{Binding LevelBrush}" />
-                                                <TextBlock Grid.Column="3" Text="{Binding Id}" FontSize="8.34" />
-                                                <TextBlock Grid.Column="4" Text="{Binding Message}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding TimeDisplayText}" FontSize="8.34" Foreground="#A1B99A" />
+                                                <TextBlock Grid.Column="1" Text="{Binding SystemTagDisplayText}" FontSize="8.34" Foreground="{Binding AreaBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="{Binding LevelTagDisplayText}" FontSize="8.34" Foreground="{Binding LevelBrush}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding EventIdDisplayText}" FontSize="8.34" Foreground="{Binding AreaBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="4" Text="{Binding MessageDisplayText}" FontSize="8.34" TextTrimming="CharacterEllipsis" />
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
@@ -1115,19 +1134,123 @@
                                 </EventTrigger>
                             </Ellipse.Triggers>
                         </Ellipse>
-                        <TextBlock Text="MONIX CORE: RUNNING" Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" FontSize="8" />
+                        <TextBlock Text="MONIX CORE: RUNNING" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" FontSize="8" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding AlertCountText}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
-                    <TextBlock Grid.Column="2" Text="{Binding ErrorCountText}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
-                    <TextBlock Grid.Column="3" Text="{Binding CriticalCountText}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
-                    <TextBlock Grid.Column="4" Text="{Binding Uptime, StringFormat=UPTIME  {0}}" Foreground="{StaticResource CrtGreen}" VerticalAlignment="Center" FontSize="8" />
-                    <TextBlock Grid.Column="5" Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource CrtBright}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="7.5" />
+                    <TextBlock Grid.Column="1" Text="{Binding AlertCountText}" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="2" Text="{Binding ErrorCountText}" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="3" Text="{Binding CriticalCountText}" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="4" Text="{Binding Uptime, StringFormat=UPTIME  {0}}" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" FontSize="8" />
+                    <TextBlock Grid.Column="5" Text="{Binding HardwareProviderCompactStatusText}" Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="7.5" />
                 </Grid>
-            </Border>        </Grid>
+            </Border>
+            </Grid>
             <controls:ReferenceOverview x:Name="ReferenceOverviewSkin" />
             <controls:ReferencePageView x:Name="ReferencePageSkin" />
             <controls:VectorScopeShell x:Name="VectorScopeShell" />
             <controls:Gridline86Shell x:Name="Gridline86Shell" />
+
+            <!-- In-window LOG transfer panel: intentionally stays inside the Monix client area. -->
+            <Grid x:Name="LogTransferOverlay" Panel.ZIndex="9999" Visibility="Collapsed"
+                  Background="#C0000000" MouseDown="LogTransferOverlay_MouseDown">
+                <Border x:Name="LogTransferDialogPanel" Width="590" Height="402"
+                        Background="#030803" BorderBrush="#80BA73" BorderThickness="1"
+                        Padding="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        MouseDown="LogTransferDialogPanel_MouseDown">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="30" />
+                            <RowDefinition Height="1" />
+                            <RowDefinition Height="34" />
+                            <RowDefinition Height="92" />
+                            <RowDefinition Height="58" />
+                            <RowDefinition Height="36" />
+                            <RowDefinition Height="20" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="MONIX / " Foreground="#80BA73" FontSize="10" />
+                                <TextBlock Text="ACTIVITY LOG / COPY &amp; EXPORT" Foreground="#80BA73" FontSize="12" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="[ X ]" Click="LogTransferCloseButton_Click"
+                                    Style="{StaticResource TinyButton}" Foreground="#80BA73" MinWidth="38" />
+                        </Grid>
+                        <Border Grid.Row="1" Background="#80BA73" />
+                        <TextBlock Grid.Row="2" Text="Choose the activity entries and how you want to read or save them."
+                                   Foreground="#80BA73" FontSize="8" VerticalAlignment="Center" />
+
+                        <Grid Grid.Row="3" Margin="0,4,0,8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*" /><ColumnDefinition Width="0.9*" /></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,9,0">
+                                <TextBlock Text="ACTIVITY RANGE" Foreground="#80BA73" FontSize="9" Margin="0,0,0,5" />
+                                <ComboBox x:Name="LogTransferScopeCombo" SelectedIndex="2" Height="28"
+                                          Background="#010501" Foreground="#80BA73" BorderBrush="#80BA73"
+                                          FontFamily="{DynamicResource MonixFont}" FontSize="9"
+                                          SelectionChanged="LogTransferOptions_SelectionChanged">
+                                    <ComboBox.ItemContainerStyle>
+                                        <Style TargetType="{x:Type ComboBoxItem}">
+                                            <Setter Property="Background" Value="#010501" />
+                                            <Setter Property="Foreground" Value="#80BA73" />
+                                            <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
+                                            <Setter Property="FontSize" Value="9" />
+                                            <Setter Property="Padding" Value="5,3" />
+                                        </Style>
+                                    </ComboBox.ItemContainerStyle>
+                                    <ComboBoxItem Content="VISIBLE ENTRIES" Tag="VISIBLE" />
+                                    <ComboBoxItem Content="FILTERED ENTRIES" Tag="FILTERED" />
+                                    <ComboBoxItem Content="SESSION HISTORY" Tag="SESSION" />
+                                    <ComboBoxItem Content="SELECTED EVENT" Tag="SELECTED" />
+                                    <ComboBoxItem Content="7-DAY HISTORY" Tag="ARCHIVE" />
+                                </ComboBox>
+                                <TextBlock x:Name="LogTransferScopeDescription" Text="The complete in-memory session buffer, up to 300 records."
+                                           Foreground="#80BA73" FontSize="7.5" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="9,0,0,0">
+                                <TextBlock Text="OUTPUT FORMAT" Foreground="#80BA73" FontSize="9" Margin="0,0,0,5" />
+                                <ComboBox x:Name="LogTransferFormatCombo" SelectedIndex="0" Height="28"
+                                          Background="#010501" Foreground="#80BA73" BorderBrush="#80BA73"
+                                          FontFamily="{DynamicResource MonixFont}" FontSize="9"
+                                          SelectionChanged="LogTransferOptions_SelectionChanged">
+                                    <ComboBox.ItemContainerStyle>
+                                        <Style TargetType="{x:Type ComboBoxItem}">
+                                            <Setter Property="Background" Value="#010501" />
+                                            <Setter Property="Foreground" Value="#80BA73" />
+                                            <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
+                                            <Setter Property="FontSize" Value="9" />
+                                            <Setter Property="Padding" Value="5,3" />
+                                        </Style>
+                                    </ComboBox.ItemContainerStyle>
+                                    <ComboBoxItem Content="READABLE REPORT / TXT" Tag="TXT" />
+                                    <ComboBoxItem Content="SPREADSHEET / CSV" Tag="CSV" />
+                                    <ComboBoxItem Content="STRUCTURED / JSON" Tag="JSON" />
+                                    <ComboBoxItem Content="STRUCTURED / XML" Tag="XML" />
+                                 </ComboBox>
+                                <TextBlock Text="Readable descriptions are used in every format; CSV, JSON and XML also preserve structured details."
+                                           Foreground="#80BA73" FontSize="7.5" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="COPY ENTRIES" Click="LogTransferCopyButton_Click"
+                                    Style="{StaticResource TinyButton}" Height="34" Margin="0,0,5,0"
+                                    BorderBrush="#80BA73" Foreground="#80BA73" />
+                            <Button Grid.Column="1" Content="SAVE REPORT..." Click="LogTransferExportButton_Click"
+                                    Style="{StaticResource TinyButton}" Height="34" Margin="5,0,0,0"
+                                    BorderBrush="#80BA73" Foreground="#80BA73" />
+                        </Grid>
+
+                        <Border Grid.Row="5" Background="#010501" BorderBrush="#2B8F27" BorderThickness="1"
+                                Padding="7,4" Margin="0,5,0,3">
+                            <TextBlock x:Name="LogTransferStatusText" Text="READY / SELECT A DATA RANGE AND FORMAT."
+                                       Foreground="#80BA73" FontSize="8" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Grid.Row="6" Text="ESC TO CLOSE  /  LOG RETENTION: 7 DAYS"
+                                   Foreground="#80BA73" FontSize="7" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </Window>

@@ -2,6 +2,7 @@ using System.IO;
 using System.Security;
 using System.Text;
 using System.Text.Json;
+using Monix.Desktop.Controls;
 
 namespace Monix.Desktop.Services;
 
@@ -14,7 +15,12 @@ public sealed record MonixSettings(
     bool MinimizeOnStart = false,
     bool KeepInBackground = false,
     string Theme = "Gridline86",
-    int ThemePreferenceVersion = 1);
+    int ThemePreferenceVersion = 1,
+    bool SoundEnabled = true,
+    int SoundVolumePercent = 28,
+    bool MechanicalAmbienceEnabled = false,
+    string RetroShaderPreset = RetroShaderCatalog.DefaultPreset,
+    int RetroShaderIntensity = 72);
 
 public static class MonixSettingsStore
 {
@@ -53,6 +59,24 @@ public static class MonixSettingsStore
                 }
             }
 
+            using (var soundDocument = JsonDocument.Parse(json))
+            {
+                if (soundDocument.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    loaded = loaded with
+                    {
+                        SoundEnabled = soundDocument.RootElement.TryGetProperty(nameof(MonixSettings.SoundEnabled), out _)
+                            ? loaded.SoundEnabled
+                            : true,
+                        SoundVolumePercent = soundDocument.RootElement.TryGetProperty(nameof(MonixSettings.SoundVolumePercent), out _)
+                            ? loaded.SoundVolumePercent
+                            : 28,
+                        MechanicalAmbienceEnabled = soundDocument.RootElement.TryGetProperty(nameof(MonixSettings.MechanicalAmbienceEnabled), out _)
+                            ? loaded.MechanicalAmbienceEnabled
+                            : false
+                    };
+                }
+            }
             if (themePreferenceVersion < 1)
             {
                 loaded = loaded with { Theme = "CrtClassic", ThemePreferenceVersion = 1 };
@@ -155,7 +179,12 @@ public static class MonixSettingsStore
             : string.Equals(settings.Theme, "Gridline86", StringComparison.OrdinalIgnoreCase)
                 ? "Gridline86"
                 : "VectorScope",
-        1);
+        1,
+        settings.SoundEnabled,
+        Math.Clamp(settings.SoundVolumePercent, 0, 100),
+        settings.MechanicalAmbienceEnabled,
+        RetroShaderCatalog.Normalize(settings.RetroShaderPreset),
+        Math.Clamp(settings.RetroShaderIntensity, 0, 100));
 
     private static void TryDeleteTemporaryFile(string path)
     {

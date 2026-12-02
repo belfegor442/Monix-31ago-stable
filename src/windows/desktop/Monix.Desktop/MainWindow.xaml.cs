@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using Monix.Desktop.Services;
+using Monix.Desktop.Services.Audio;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -28,11 +30,16 @@ public partial class MainWindow : Window
         ("NEC APC3 8x16 · 2x", "pack://application:,,,/Assets/Fonts/NEC_APC3_2x/#Ac437 NEC APC3 8x16-2x"),
         ("Rainbow 100 RE 132", "pack://application:,,,/Assets/Fonts/#Ac437 Rainbow100 re.132"),
         ("Sperry PC 8x16", "pack://application:,,,/Assets/Fonts/#Ac437 SperryPC 8x16"),
-        ("HP 150 RE · AC Plus", "pack://application:,,,/Assets/Fonts/#AcPlus HP 150 re.")
+        ("HP 150 RE · AC Plus", "pack://application:,,,/Assets/Fonts/#AcPlus HP 150 re."),
+        ("Blue Screen", "pack://application:,,,/Assets/Fonts/#Blue Screen Personal Use"),
+        ("Dot Matrix", "pack://application:,,,/Assets/Fonts/#Dot Matrix"),
+        ("Fake Receipt", "pack://application:,,,/Assets/Fonts/#Fake Receipt"),
+        ("Pro Display", "pack://application:,,,/Assets/Fonts/#Pro Display tfb")
     ];
 
     private int _fontPresetIndex = 6;
     private readonly DashboardViewModel _viewModel;
+    private readonly MonixSoundService _soundService;
     private readonly Brush? _classicSurfaceBackground;
     private readonly double _classicWindowWidth;
     private readonly double _classicWindowHeight;
@@ -57,8 +64,12 @@ public partial class MainWindow : Window
         AddHandler(Keyboard.PreviewKeyDownEvent, new KeyEventHandler(Window_OnPreviewKeyDown), handledEventsToo: true);
 
         _viewModel = new DashboardViewModel();
+        _soundService = new MonixSoundService(Dispatcher);
+        _soundService.Configure(_viewModel.SoundEnabled, _viewModel.SoundVolumePercent, _viewModel.MechanicalAmbienceEnabled);
+        AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(Window_OnButtonClick), handledEventsToo: true);
         DataContext = _viewModel;
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        _viewModel.LogAdded += ViewModel_LogAdded;
         ApplyVisualTheme();
         UpdateNavigationSelection();
         InitializeTrayIcon();
@@ -81,6 +92,8 @@ public partial class MainWindow : Window
             _telemetryTimer.Stop();
             _eventLogTimer.Stop();
             _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            _viewModel.LogAdded -= ViewModel_LogAdded;
+            _soundService.Dispose();
             if (_trayIcon is not null)
             {
                 _trayIcon.Visible = false;
@@ -97,6 +110,7 @@ public partial class MainWindow : Window
 
 
 
+        _soundService.Play(MonixSoundCue.Startup);
         _telemetryTimer.Start();
         _eventLogTimer.Start();
         _ = _viewModel.RefreshAsync();
@@ -116,6 +130,13 @@ public partial class MainWindow : Window
 
     private void Window_OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (LogTransferOverlay.Visibility == Visibility.Visible && e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            CloseLogTransferDialog();
+            return;
+        }
+
         if (e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None)
             return;
 
@@ -213,6 +234,7 @@ public partial class MainWindow : Window
 
     private void FontManager_Click(object sender, RoutedEventArgs e)
     {
+        _soundService.Play(MonixSoundCue.Open);
         var presets = FontPresets
             .Select((preset, index) => new FontPresetOption(index, preset.DisplayName, preset.ResourceUri))
             .ToArray();
@@ -250,6 +272,8 @@ public partial class MainWindow : Window
         }
     }
 
+    public void PlaySoundCue(MonixSoundCue cue) => _soundService.Play(cue);
+
     public void NavigateToPage(string page)
     {
         _viewModel.SelectMainPage(page);
@@ -262,6 +286,33 @@ public partial class MainWindow : Window
     private void EventStreamViewAll_Click(object sender, RoutedEventArgs e) =>
         NavigateToPage("WindowsEvents");
 
+    private void Window_OnButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (e.Source is not ButtonBase button)
+            return;
+
+        if (button.Name.StartsWith("SoundTest", StringComparison.Ordinal) ||
+            System.Windows.Automation.AutomationProperties.GetName(button) is "Minimizar" or "Maximizar" or "Cerrar")
+            return;
+
+        if (button.Tag is string page &&
+            page is "Overview" or "Hardware" or "Processes" or "Performance" or "Log" or "WindowsEvents" or "Network" or "Settings")
+            return;
+
+        var content = button.Content as string ?? string.Empty;
+        if (content.Contains("OPEN", StringComparison.OrdinalIgnoreCase) ||
+            content.Contains("END TASK", StringComparison.OrdinalIgnoreCase) ||
+            content.Contains("FORCE EXIT", StringComparison.OrdinalIgnoreCase) ||
+            content.Contains("CLEAR", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (content.Contains("EXPORT", StringComparison.OrdinalIgnoreCase) ||
+            content.Contains("PRINT", StringComparison.OrdinalIgnoreCase))
+            _soundService.Play(MonixSoundCue.Print);
+        else
+            _soundService.Play(MonixSoundCue.Button);
+    }
+
     private void MainMenu_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string page })
@@ -272,9 +323,9 @@ public partial class MainWindow : Window
 
     private void UpdateNavigationSelection()
     {
-        var green = (Brush)FindResource("CrtGreen");
+        var fontColor = (Brush)FindResource("MonixFontColor");
         var bright = (Brush)FindResource("CrtBright");
-        var black = (Brush)FindResource("CrtBlack");
+
         var transparent = Brushes.Transparent;
 
         foreach (var button in MainNavigationPanel.Children.OfType<Button>())
@@ -285,7 +336,7 @@ public partial class MainWindow : Window
                 StringComparison.Ordinal);
 
             button.BorderBrush = selected ? bright : transparent;
-            button.Foreground = selected ? black : green;
+            button.Foreground = fontColor;
             button.Background = selected ? bright : transparent;
         }
     }
@@ -376,6 +427,7 @@ public partial class MainWindow : Window
     }
     private void WindowMinimize_Click(object sender, RoutedEventArgs e)
     {
+        _soundService.Play(MonixSoundCue.Close);
         if (_viewModel.KeepInBackground)
             HideToTray();
         else
@@ -385,8 +437,14 @@ public partial class MainWindow : Window
     private void WindowMaximize_Click(object sender, RoutedEventArgs e) =>
         ToggleMaximize();
 
-    private void WindowClose_Click(object sender, RoutedEventArgs e) =>
+    private void WindowClose_Click(object sender, RoutedEventArgs e)
+    {
+        _soundService.Play(_viewModel.KeepInBackground
+            ? MonixSoundCue.Close
+            : MonixSoundCue.Shutdown);
+
         Close();
+    }
 
     private void Window_OnClosing(object? sender, CancelEventArgs e)
     {
@@ -445,6 +503,13 @@ public partial class MainWindow : Window
         _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
     }
 
+    private void ViewModel_LogAdded(LogRow row)
+    {
+        if (row.Level is "CRITICAL" or "FATAL" or "ERROR")
+            _soundService.Play(MonixSoundCue.Error);
+        else if (row.Level == "WARNING")
+            _soundService.Play(MonixSoundCue.Warning);
+    }
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DashboardViewModel.ThemeName))
@@ -453,9 +518,16 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.PropertyName is nameof(DashboardViewModel.SoundEnabled) or nameof(DashboardViewModel.SoundVolumePercent) or nameof(DashboardViewModel.MechanicalAmbienceEnabled))
+        {
+            _soundService.Configure(_viewModel.SoundEnabled, _viewModel.SoundVolumePercent, _viewModel.MechanicalAmbienceEnabled);
+            return;
+        }
+
         if (e.PropertyName == nameof(DashboardViewModel.SelectedPage))
         {
             UpdateNavigationSelection();
+            _soundService.Play(MonixSoundCue.Navigation);
             return;
         }
 
@@ -482,6 +554,7 @@ public partial class MainWindow : Window
 
     private void ShowFromTray()
     {
+        _soundService.Play(MonixSoundCue.Open);
         Show();
         WindowState = WindowState.Normal;
         Activate();
@@ -492,6 +565,7 @@ public partial class MainWindow : Window
 
     private void ExitFromTray()
     {
+        _soundService.Play(MonixSoundCue.Shutdown);
         _allowExit = true;
         if (_trayIcon is not null)
             _trayIcon.Visible = false;
@@ -505,6 +579,7 @@ public partial class MainWindow : Window
 
     private async void ProcessRefresh_Click(object sender, RoutedEventArgs e)
     {
+        _soundService.Play(MonixSoundCue.Processing);
         await _viewModel.RefreshAsync();
     }
 
@@ -521,7 +596,7 @@ public partial class MainWindow : Window
     {
         if (!_viewModel.TryGetSelectedProcessPath(out var executablePath, out var message))
         {
-            MessageBox.Show(this, message, "Monix · Process Explorer",
+            MonixDialog.Show(this, message, "Monix · Process Explorer",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -537,19 +612,20 @@ public partial class MainWindow : Window
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            MessageBox.Show(this, $"No se pudo abrir la ubicación.\n{ex.Message}",
+            MonixDialog.Show(this, $"No se pudo abrir la ubicación.\n{ex.Message}",
                 "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         catch (InvalidOperationException ex)
         {
-            MessageBox.Show(this, $"No se pudo abrir la ubicación.\n{ex.Message}",
+            MonixDialog.Show(this, $"No se pudo abrir la ubicación.\n{ex.Message}",
                 "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void ProcessEndTask_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show(
+        _soundService.Play(MonixSoundCue.Question);
+        var answer = MonixDialog.Show(
             this,
             $"¿Enviar una solicitud de cierre a {_viewModel.SelectedProcessName} ({_viewModel.SelectedProcessId})?\n\nLa aplicación podrá guardar sus datos antes de cerrarse.",
             "Monix · End task",
@@ -560,14 +636,16 @@ public partial class MainWindow : Window
             return;
 
         var succeeded = _viewModel.TryTerminateSelectedProcess(force: false, out var message);
-        MessageBox.Show(this, message, "Monix · Process Explorer",
+        _soundService.Play(succeeded ? MonixSoundCue.Success : MonixSoundCue.Error);
+        MonixDialog.Show(this, message, "Monix · Process Explorer",
             MessageBoxButton.OK,
             succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
     private void ProcessForceExit_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show(
+        _soundService.Play(MonixSoundCue.Question);
+        var answer = MonixDialog.Show(
             this,
             $"FORCE EXIT\n\nSe terminará inmediatamente {_viewModel.SelectedProcessName} ({_viewModel.SelectedProcessId}) y se solicitará el cierre de sus procesos secundarios. Los datos no guardados pueden perderse.\n\n¿Continuar?",
             "Monix · Confirmación de finalización forzada",
@@ -578,7 +656,8 @@ public partial class MainWindow : Window
             return;
 
         var succeeded = _viewModel.TryTerminateSelectedProcess(force: true, out var message);
-        MessageBox.Show(this, message, "Monix · Process Explorer",
+        _soundService.Play(succeeded ? MonixSoundCue.Success : MonixSoundCue.Error);
+        MonixDialog.Show(this, message, "Monix · Process Explorer",
             MessageBoxButton.OK,
             succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
@@ -594,12 +673,12 @@ public partial class MainWindow : Window
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
-            MessageBox.Show(this, "El portapapeles de Windows está ocupado.",
+            MonixDialog.Show(this, "El portapapeles de Windows está ocupado.",
                 "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (InvalidOperationException)
         {
-            MessageBox.Show(this, "No se pudo acceder al portapapeles.",
+            MonixDialog.Show(this, "No se pudo acceder al portapapeles.",
                 "Monix · Process Explorer", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -651,23 +730,259 @@ public partial class MainWindow : Window
 
     private void LogClearButton_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this,
+        _soundService.Play(MonixSoundCue.Question);
+        if (MonixDialog.Show(this,
                 "Clear the logs collected during this session? A new log segment will be started.",
                 "Monix | Clear session log",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             _viewModel.ClearLogs();
+            _soundService.Play(MonixSoundCue.Log);
         }
     }
 
     private void LogExportButton_Click(object sender, RoutedEventArgs e) =>
-        ExportRows(
-            "Monix-log.csv",
-            "logs",
-            _viewModel.ExportableLogs,
-            ["Time", "Source", "Level", "ID", "Message"],
-            row => [row.Time, row.Source, row.Level, row.Id, row.Message]);
+        OpenLogTransferDialog();
+
+    private void LogTransferButton_Click(object sender, RoutedEventArgs e) =>
+        OpenLogTransferDialog();
+
+    private void OpenLogTransferDialog()
+    {
+        _soundService.Play(MonixSoundCue.Open);
+        LogTransferScopeCombo.SelectedIndex = 2;
+        LogTransferFormatCombo.SelectedIndex = 0;
+        LogTransferStatusText.Text = "READY / SELECT A DATA RANGE AND FORMAT.";
+        LogTransferOverlay.Visibility = Visibility.Visible;
+        UpdateLogTransferScopeDescription();
+        LogTransferScopeCombo.Focus();
+    }
+
+    private void LogTransferCloseButton_Click(object sender, RoutedEventArgs e) =>
+        CloseLogTransferDialog();
+
+    private void CloseLogTransferDialog()
+    {
+        LogTransferOverlay.Visibility = Visibility.Collapsed;
+        _soundService.Play(MonixSoundCue.Close);
+    }
+
+    private void LogTransferOverlay_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, LogTransferOverlay))
+            CloseLogTransferDialog();
+    }
+
+    private void LogTransferDialogPanel_MouseDown(object sender, MouseButtonEventArgs e) =>
+        e.Handled = true;
+
+    private void LogTransferOptions_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // WPF can raise SelectionChanged while InitializeComponent is still loading the XAML.
+        // DashboardViewModel is assigned only after that load has completed.
+        if (DataContext is not DashboardViewModel ||
+            LogTransferScopeCombo is null ||
+            LogTransferFormatCombo is null ||
+            LogTransferScopeDescription is null)
+        {
+            return;
+        }
+
+        UpdateLogTransferScopeDescription();
+    }
+
+    private void UpdateLogTransferScopeDescription()
+    {
+        var scope = GetSelectedTag(LogTransferScopeCombo);
+        LogTransferScopeDescription.Text = scope switch
+        {
+            "VISIBLE" => $"Includes the {_viewModel.VisibleLogRows.Count:N0} entries currently shown in the activity list.",
+            "FILTERED" => $"Includes all {_viewModel.ExportableLogs.Count:N0} entries matching the active filters and search.",
+            "SESSION" => $"Includes the current session history ({_viewModel.SessionLogRows.Count:N0} of 300 entries).",
+            "SELECTED" => _viewModel.SelectedLogRow is { } selected
+                ? $"One event: {selected.Time} · {selected.EventName} · {selected.SeverityName}."
+                : "Select an event in the activity list first.",
+            "ARCHIVE" => "Includes the stored 7-day history. Entries are converted into readable descriptions and structured fields.",
+            _ => "Choose which activity entries to copy or save."
+        };
+    }
+
+    private static string GetSelectedTag(ComboBox comboBox) =>
+        comboBox.SelectedItem is ComboBoxItem { Tag: string tag } ? tag : string.Empty;
+
+    private IReadOnlyList<LogRow> GetLogTransferRows(string scope) => scope switch
+    {
+        "VISIBLE" => _viewModel.VisibleLogRows,
+        "FILTERED" => _viewModel.ExportableLogs,
+        "SESSION" => _viewModel.SessionLogRows,
+        "SELECTED" => _viewModel.SelectedLogRow is { } selected ? [selected] : Array.Empty<LogRow>(),
+        "ARCHIVE" => _viewModel.LoadLogArchive(),
+        _ => Array.Empty<LogRow>()
+    };
+
+    private bool TryBuildLogTransferPayload(
+        out string content,
+        out string extension,
+        out int recordCount,
+        out string error)
+    {
+        content = string.Empty;
+        extension = string.Empty;
+        recordCount = 0;
+        error = string.Empty;
+
+        var scope = GetSelectedTag(LogTransferScopeCombo);
+        var format = GetSelectedTag(LogTransferFormatCombo);
+        if (string.IsNullOrWhiteSpace(scope) || string.IsNullOrWhiteSpace(format))
+        {
+            error = "Choose an activity range and an output format.";
+            return false;
+        }
+
+        var rows = GetLogTransferRows(scope);
+        if (rows.Count == 0)
+        {
+            error = scope == "SELECTED"
+                ? "Select an event in the activity list before copying or saving it."
+                : "There are no entries in the selected range.";
+            return false;
+        }
+
+        recordCount = rows.Count;
+        extension = format.ToLowerInvariant();
+        var exportRows = rows.Select(row => new
+        {
+            time = row.Time,
+            area = row.AreaName,
+            eventName = row.EventName,
+            severity = row.SeverityName,
+            source = row.SourceName,
+            description = row.MessageDisplayText,
+            details = row.DetailsDisplayText
+        }).ToArray();
+
+        content = format switch
+        {
+            "CSV" => string.Join(",", new[]
+                     {
+                         "Hora", "Área", "Evento", "Severidad", "Origen", "Descripción", "Detalles"
+                     }.Select(EscapeCsv)) + Environment.NewLine +
+                     string.Join(Environment.NewLine, rows.Select(row =>
+                         string.Join(",", new[]
+                         {
+                             row.Time, row.AreaName, row.EventName, row.SeverityName,
+                             row.SourceName, row.MessageDisplayText, row.DetailsDisplayText
+                         }.Select(EscapeCsv)))),
+            "JSON" => JsonSerializer.Serialize(exportRows, new JsonSerializerOptions { WriteIndented = true }),
+            "XML" => new XDocument(
+                new XElement("monixActivityLog",
+                    rows.Select(row => new XElement("event",
+                        new XElement("time", row.Time),
+                        new XElement("area", row.AreaName),
+                        new XElement("name", row.EventName),
+                        new XElement("severity", row.SeverityName),
+                        new XElement("source", row.SourceName),
+                        new XElement("description", row.MessageDisplayText),
+                        new XElement("details", row.DetailsDisplayText)))))
+                .ToString(),
+            _ => LogPresentation.BuildReadableExport(rows, DateTime.Now)
+        };
+
+        return true;
+    }
+
+    private void LogTransferCopyButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!TryBuildLogTransferPayload(out var content, out var extension, out var recordCount, out var error))
+            {
+                LogTransferStatusText.Text = "COPY NOT COMPLETED / " + error;
+                _soundService.Play(MonixSoundCue.Warning);
+                return;
+            }
+
+            Clipboard.SetText(content, TextDataFormat.UnicodeText);
+            LogTransferStatusText.Text = $"COPIED {recordCount:N0} ENTRIES / {extension.ToUpperInvariant()} FORMAT.";
+            _soundService.Play(MonixSoundCue.Success);
+        }
+        catch (System.Runtime.InteropServices.ExternalException ex)
+        {
+            LogTransferStatusText.Text = "CLIPBOARD ERROR / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+        catch (InvalidOperationException ex)
+        {
+            LogTransferStatusText.Text = "CLIPBOARD UNAVAILABLE / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+        catch (IOException ex)
+        {
+            LogTransferStatusText.Text = "ARCHIVE READ ERROR / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            LogTransferStatusText.Text = "ARCHIVE ACCESS ERROR / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+    }
+
+    private void LogTransferExportButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!TryBuildLogTransferPayload(out var content, out var extension, out var recordCount, out var error))
+            {
+                LogTransferStatusText.Text = "EXPORT NOT COMPLETED / " + error;
+                _soundService.Play(MonixSoundCue.Warning);
+                return;
+            }
+
+            var filter = extension switch
+            {
+                "csv" => "CSV file (*.csv)|*.csv",
+                "json" => "JSON file (*.json)|*.json",
+                "xml" => "XML document (*.xml)|*.xml",
+                _ => "Readable activity report (*.txt)|*.txt"
+            };
+            var dialog = new SaveFileDialog
+            {
+                FileName = $"Monix-log-{DateTime.Now:yyyyMMdd-HHmmss}.{extension}",
+                Filter = filter,
+                FilterIndex = 1,
+                AddExtension = true,
+                DefaultExt = "." + extension,
+                OverwritePrompt = true
+            };
+
+            if (dialog.ShowDialog(this) != true)
+            {
+                LogTransferStatusText.Text = "EXPORT CANCELLED.";
+                return;
+            }
+
+            File.WriteAllText(dialog.FileName, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            LogTransferStatusText.Text = $"SAVED {recordCount:N0} ENTRIES / {extension.ToUpperInvariant()} / {Path.GetFileName(dialog.FileName)}.";
+            _soundService.Play(MonixSoundCue.Print);
+        }
+        catch (IOException ex)
+        {
+            LogTransferStatusText.Text = "FILE WRITE ERROR / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            LogTransferStatusText.Text = "FILE ACCESS ERROR / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+        catch (ArgumentException ex)
+        {
+            LogTransferStatusText.Text = "INVALID EXPORT PATH / " + ex.Message;
+            _soundService.Play(MonixSoundCue.Error);
+        }
+    }
 
     private async void EventsRefreshButton_Click(object sender, RoutedEventArgs e)
     {
@@ -694,7 +1009,7 @@ public partial class MainWindow : Window
     {
         if (rows.Count == 0)
         {
-            MessageBox.Show(this, "No hay registros que exportar.",
+            MonixDialog.Show(this, "No hay registros que exportar.",
                 "Monix · Exportación", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -758,7 +1073,7 @@ public partial class MainWindow : Window
             }
 
             File.WriteAllText(dialog.FileName, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            MessageBox.Show(this,
+            MonixDialog.Show(this,
                 $"Exportación completada: {rows.Count} registros.",
                 "Monix",
                 MessageBoxButton.OK,
@@ -766,7 +1081,7 @@ public partial class MainWindow : Window
         }
         catch (IOException ex)
         {
-            MessageBox.Show(this,
+            MonixDialog.Show(this,
                 "No se pudo guardar el archivo.\n" + ex.Message,
                 "Monix · Error de exportación",
                 MessageBoxButton.OK,
@@ -774,7 +1089,7 @@ public partial class MainWindow : Window
         }
         catch (UnauthorizedAccessException ex)
         {
-            MessageBox.Show(this,
+            MonixDialog.Show(this,
                 "No hay permisos para guardar en esa ubicación.\n" + ex.Message,
                 "Monix · Error de exportación",
                 MessageBoxButton.OK,
@@ -782,7 +1097,7 @@ public partial class MainWindow : Window
         }
         catch (ArgumentException ex)
         {
-            MessageBox.Show(this,
+            MonixDialog.Show(this,
                 "El formato o la ruta de exportación no es válida.\n" + ex.Message,
                 "Monix · Error de exportación",
                 MessageBoxButton.OK,

@@ -19,6 +19,7 @@ public sealed class SystemTelemetryService : IDisposable
     private IReadOnlyList<ProcessMetric> _processMetricsCache = Array.Empty<ProcessMetric>();
     private long _lastProcessRefreshTimestamp;
     private readonly PdhCounterSet _diskCounters = new();
+    private readonly GpuPerformanceCounterReader _gpuPerformanceCounters = new();
     private readonly CancellationTokenSource _shutdown = new();
     private Process? _hardwareProcess;
     private bool _started;
@@ -128,7 +129,13 @@ public sealed class SystemTelemetryService : IDisposable
         var cpuClockMHz = hardware is { CpuClockMHz: > 0 }
             ? hardware.CpuClockMHz
             : _cpuClockMHzCache;
-        double? gpu = hardware is { GpuLoad: >= 0 } ? hardware.GpuLoad : null;
+        // Prefer the vendor GPU Core sensor when available. On this host it is
+        // backed by NVIDIA's driver telemetry and matches nvidia-smi; the Windows
+        // per-process GPU Engine counters are retained as a fallback because they
+        // can under-report adapter-wide load when process instances are incomplete.
+        double? gpu = GpuPerformanceCounterReader.SelectPreferredUtilization(
+            hardware is { GpuLoad: >= 0 } ? hardware.GpuLoad : null,
+            _gpuPerformanceCounters.ReadPercent());
 
         return new SystemTelemetrySnapshot(
             CpuPercent: ClampPercent(cpu),

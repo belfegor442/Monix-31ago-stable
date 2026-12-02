@@ -89,9 +89,7 @@ public partial class VectorScopeShell : UserControl
             button.Background = selected
                 ? new SolidColorBrush(Color.FromRgb(14, 53, 64))
                 : new SolidColorBrush(Color.FromRgb(4, 16, 25));
-            button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(210, 250, 252))
-                : new SolidColorBrush(Color.FromRgb(78, 153, 167));
+            button.Foreground = (Brush)Application.Current.FindResource("MonixFontColor");
             button.BorderBrush = selected
                 ? new SolidColorBrush(Color.FromRgb(83, 216, 230))
                 : new SolidColorBrush(Color.FromRgb(23, 65, 75));
@@ -109,9 +107,7 @@ public partial class VectorScopeShell : UserControl
             button.Background = selected
                 ? new SolidColorBrush(Color.FromRgb(14, 53, 64))
                 : new SolidColorBrush(Color.FromRgb(4, 16, 25));
-            button.Foreground = selected
-                ? new SolidColorBrush(Color.FromRgb(210, 250, 252))
-                : new SolidColorBrush(Color.FromRgb(78, 153, 167));
+            button.Foreground = (Brush)Application.Current.FindResource("MonixFontColor");
             button.BorderBrush = selected
                 ? new SolidColorBrush(Color.FromRgb(83, 216, 230))
                 : new SolidColorBrush(Color.FromRgb(23, 65, 75));

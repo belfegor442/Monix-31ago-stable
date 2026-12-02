@@ -1,11 +1,17 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Threading;
+using System.Threading.Channels;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Monix.Desktop.Services;
+using Monix.Desktop.Services.Detection;
+using Monix.Desktop.Controls;
 
 namespace Monix.Desktop.ViewModels;
 
@@ -13,6 +19,21 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 {
     private const int HistoryLength = 60;
     private readonly SystemTelemetryService _telemetry = new();
+    private readonly DetectionModuleRegistry _detectionRegistry = new();
+    private readonly CaptureHealthRegistry _captureHealthRegistry = new();
+    private readonly DetectionEventDeduplicator _detectionEventDeduplicator = new();
+    private readonly DetectionEventCorrelator _detectionEventCorrelator = new();
+    private readonly CancellationTokenSource _detectionShutdown = new();
+    private readonly ConcurrentQueue<LogRow> _pendingDetectionLogs = new();
+    private readonly Channel<IReadOnlyList<LogRow>> _detectionPersistenceChannel =
+        Channel.CreateUnbounded<IReadOnlyList<LogRow>>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = true,
+            AllowSynchronousContinuations = false
+        });
+    private readonly Task _detectionPersistenceWorker;
+    private int _detectionFlushScheduled;
     private readonly AmdSdkCsvTelemetryReader _amdCpuTelemetryReader;
     private readonly CancellationTokenSource _eventShutdown = new();
     private readonly MonixLogStore _logStore;
@@ -76,7 +97,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _logDetailsTimeText = "Hora: N/D";
     private string _logDetailsSourceText = "Origen: sin selección";
     private string _logDetailsLevelText = "Nivel: N/D";
-    private string _logDetailsIdText = "ID: N/D";
+    private string _logDetailsIdText = "Tipo de evento: N/D";
     private string _logDetailsMessageText = "Mensaje: selecciona una entrada.";
     private LogRow? _selectedLog;
     private string _selectedProcessName = "Monix";
@@ -122,6 +143,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _themeName = "VectorScope";
     private bool _minimizeOnStart;
     private bool _keepInBackground;
+    private bool _soundEnabled = true;
+    private int _soundVolumePercent = 28;
+    private bool _mechanicalAmbienceEnabled;
+    private string _retroShaderPreset = RetroShaderCatalog.DefaultPreset;
+    private int _retroShaderIntensity = 72;
     private int _refreshInProgress;
     private int _eventRefreshInProgress;
     private bool _disposed;
@@ -134,6 +160,20 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private DateTime _selectedProcessDetailsLastReadUtc = DateTime.MinValue;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action<LogRow>? LogAdded;
+
+    /// <summary>Immutable point-in-time health view of every registered capture module.</summary>
+    public IReadOnlyList<CaptureHealthSnapshot> CaptureHealth => _captureHealthRegistry.GetSnapshot();
+
+    /// <summary>Aggregate capture health counters for diagnostics and future UI surfaces.</summary>
+    public string CaptureHealthSummaryText => _captureHealthRegistry.GetSummary();
+    public string CaptureHealthDetailsText => _captureHealthRegistry.GetDetails();
+
+    /// <summary>Conservative native-identity deduplication counters; original records remain in the LOG.</summary>
+    public DetectionDeduplicationStatistics DetectionDeduplicationStatistics => _detectionEventDeduplicator.GetStatistics();
+
+    /// <summary>Cross-detector links for the exact same native Windows event record.</summary>
+    public DetectionCorrelationStatistics DetectionCorrelationStatistics => _detectionEventCorrelator.GetStatistics();
 
     public DashboardViewModel()
     {
@@ -146,6 +186,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         _themeName = settings.Theme;
         _minimizeOnStart = settings.MinimizeOnStart;
         _keepInBackground = settings.KeepInBackground;
+        _soundEnabled = settings.SoundEnabled;
+        _soundVolumePercent = settings.SoundVolumePercent;
+        _mechanicalAmbienceEnabled = settings.MechanicalAmbienceEnabled;
+        _retroShaderPreset = RetroShaderCatalog.Normalize(settings.RetroShaderPreset);
+        _retroShaderIntensity = Math.Clamp(settings.RetroShaderIntensity, 0, 100);
 
         Processes = new ObservableCollection<ProcessRow>();
         OverviewProcesses = new ObservableCollection<ProcessRow>();
@@ -174,7 +219,21 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         _amdCpuTelemetryReader = new AmdSdkCsvTelemetryReader(
             Path.Combine(AppContext.BaseDirectory, "telemetry", "amd"));
         _logStore = new MonixLogStore();
+        _detectionPersistenceWorker = Task.Run(PersistDetectionLogsAsync);
         _allLogs.AddRange(_logStore.LoadRecent(300));
+        var startupPendingBatches = _logStore.PendingBatchCount;
+        var startupQuarantinedBatches = _logStore.QuarantinedBatchCount;
+        var startupSpoolBytes = _logStore.PendingSpoolBytes;
+        if (startupPendingBatches > 0 || startupQuarantinedBatches > 0 ||
+            startupPendingBatches < 0 || startupQuarantinedBatches < 0 || startupSpoolBytes < 0)
+        {
+            LogPersistenceStatusText =
+                $"LOG STORE: RECOVERY REQUIRED · pending={startupPendingBatches} · quarantined={startupQuarantinedBatches} · spool={startupSpoolBytes:N0} bytes";
+        }
+        else if (!string.IsNullOrWhiteSpace(_logStore.LastWriteError))
+        {
+            LogPersistenceStatusText = $"LOG STORE: ERROR · {_logStore.LastWriteError}";
+        }
         _telemetry.Start();
 
         AddLog("Monix.Desktop", "INFO", "BOOT", "Monitor de sistema iniciado.");
@@ -191,8 +250,362 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             _startWithWindows = WindowsStartupRegistration.IsEnabled();
             AddLog("Settings", "WARNING", "STARTUP", $"No se pudo sincronizar el inicio de Windows: {startupError}");
         }
+
+
+        RegisterDetectionModules();
+        _ = StartDetectionModulesAsync();
     }
 
+    private void EnqueueDetectionLog(LogRow row)
+    {
+        _pendingDetectionLogs.Enqueue(row);
+        ScheduleDetectionLogFlush();
+    }
+
+    private void ScheduleDetectionLogFlush()
+    {
+        if (_disposed)
+            return;
+
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            return;
+
+        if (Interlocked.CompareExchange(ref _detectionFlushScheduled, 1, 0) != 0)
+            return;
+
+        try
+        {
+            dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(() =>
+            {
+                Interlocked.Exchange(ref _detectionFlushScheduled, 0);
+                if (_disposed)
+                    return;
+
+                FlushDetectionLogs();
+                if (!_pendingDetectionLogs.IsEmpty)
+                    ScheduleDetectionLogFlush();
+            }));
+        }
+        catch (InvalidOperationException)
+        {
+            Interlocked.Exchange(ref _detectionFlushScheduled, 0);
+        }
+    }
+
+    private async Task PersistDetectionLogsAsync()
+    {
+        await foreach (var batch in _detectionPersistenceChannel.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            _logStore.RecoverPendingBatches();
+            var olderBatchesPending = _logStore.PendingBatchCount;
+            var staged = _logStore.TryStageBatch(batch, out var stagedPath);
+            var succeeded = staged &&
+                            olderBatchesPending == 0 &&
+                            !string.IsNullOrWhiteSpace(stagedPath) &&
+                            _logStore.TryCommitStagedBatch(stagedPath);
+            var pendingBatches = _logStore.PendingBatchCount;
+            var quarantinedBatches = _logStore.QuarantinedBatchCount;
+            var spoolBytes = _logStore.PendingSpoolBytes;
+            var error = quarantinedBatches > 0
+                ? $"{quarantinedBatches} lote(s) corrupto(s) de LOG permanecen en cuarentena para inspección."
+                : quarantinedBatches < 0
+                    ? "No se pudo consultar el número de lotes en cuarentena."
+                    : pendingBatches > 0
+                        ? $"{pendingBatches} lote(s) de LOG siguen pendientes de escritura durable."
+                        : pendingBatches < 0
+                            ? "No se pudo consultar el número de lotes pendientes."
+                            : spoolBytes < 0
+                                ? "No se pudo consultar el espacio ocupado por el spool."
+                                : _logStore.LastWriteError;
+            succeeded &= pendingBatches == 0 && quarantinedBatches == 0 && spoolBytes >= 0;
+            DispatchDetection(() => ApplyDetectionPersistenceResult(succeeded, error));
+        }
+    }
+
+    private void ApplyDetectionPersistenceResult(bool succeeded, string? error)
+    {
+        if (succeeded)
+        {
+            _lastLogPersistenceError = null;
+            LogPersistenceStatusText = "LOG STORE: OK";
+            return;
+        }
+
+        error ??= "Fallo de escritura sin detalle.";
+        LogPersistenceStatusText = $"LOG STORE: ERROR · {error}";
+        if (string.Equals(error, _lastLogPersistenceError, StringComparison.Ordinal))
+            return;
+
+        _lastLogPersistenceError = error;
+        _allLogs.Insert(0, new LogRow(
+            DateTime.Now.ToString("HH:mm:ss"),
+            "MonixLogStore",
+            "ERROR",
+            "LOG-WRITE",
+            $"No se pudo persistir el lote de detección: {error}"));
+        if (_allLogs.Count > 300)
+            _allLogs.RemoveAt(_allLogs.Count - 1);
+
+        RefreshErrorCounts();
+        RefreshSummary();
+        if (!IsPaused)
+            RefreshLogs();
+    }
+    private void RegisterDetectionModules()
+    {
+        var eventHub = new WindowsEventChannelHub(WindowsDetectionCatalog.AllChannels);
+        var modules = new List<IDetectionModule>
+        {
+            new WindowsKernelDetectionModule(eventHub),
+            new ProcessDetectionModule(),
+            new FileSystemDetectionModule(),
+            new NetworkDetectionModule()
+        };
+
+        // Event-channel consumers subscribe before the shared native watcher set starts.
+        // Each channel receives its own EventLogWatcher and persistent bookmark.
+        modules.AddRange(WindowsDetectionCatalog.CreateModules(eventHub));
+
+        modules.Add(new RegistryPersistenceDetectionModule());
+        modules.Add(new ServiceConfigurationDetectionModule());
+        modules.Add(new NetworkConfigurationDetectionModule());
+        modules.Add(new GpuAdapterDetectionModule());
+        modules.Add(new PnpDeviceDetectionModule());
+
+        modules.Add(new ProcessActivityDetectionModule(
+            new DetectionModuleDescriptor(
+                "VIRTUALIZATION",
+                "Virtualization Runtime Monitoring",
+                "VIRTUALIZATION",
+                "Running virtual machine host processes",
+                "activity",
+                "Process API · known VM execution processes",
+                "Detects known host-side VM execution processes. Installed virtualization software, a CPU hypervisor flag or WSL alone do not prove that a guest VM is running.",
+                ["MONITOR", "DETECT", "ACTIVITY"]),
+            [
+                "vmware-vmx",
+                "VirtualBoxVM",
+                "VBoxHeadless",
+                "qemu-system-x86_64",
+                "qemu-system-aarch64",
+                "vmwp",
+                "prl_vm_app"
+            ],
+            "VM",
+            "Se observó un proceso de ejecución de máquina virtual; la presencia del proceso no confirma el estado interno del invitado."));
+
+        modules.Add(new ProcessActivityDetectionModule(
+            new DetectionModuleDescriptor(
+                "SYNC-CLIENTS",
+                "Synchronization Client Monitoring",
+                "SYNC",
+                "Cloud and local synchronization client activity",
+                "activity",
+                "Process API · known synchronization clients",
+                "Detects the start and stop of known sync clients only. It cannot infer whether a file synchronized, completed, failed or was uploaded.",
+                ["MONITOR", "DETECT", "ACTIVITY"]),
+            [
+                "OneDrive",
+                "Dropbox",
+                "GoogleDriveFS",
+                "MEGAsync",
+                "pCloud",
+                "SyncBack",
+                "FreeFileSync"
+            ],
+            "SYNC",
+            "Se observó actividad de un cliente de sincronización; Monix no deduce el resultado de la sincronización."));
+
+        modules.Add(new ProcessActivityDetectionModule(
+            new DetectionModuleDescriptor(
+                "RECOVERY-TOOLS",
+                "Recovery and Restore Utility Monitoring",
+                "RECOVERY",
+                "Backup, restore and system recovery tools",
+                "activity",
+                "Process API · known Windows recovery utilities",
+                "Detects known recovery utility processes. It does not infer that a restore point was deleted or that a backup was erased unless a separate event source confirms it.",
+                ["MONITOR", "DETECT", "INTEGRITY"]),
+            [
+                "wbadmin",
+                "diskshadow",
+                "vssadmin",
+                "rstrui",
+                "reagentc",
+                "bcdboot",
+                "bcdedit",
+                "dism",
+                "wbengine",
+                "sdclt",
+                "RecoveryDrive"
+            ],
+            "RECOVERY",
+            "Se inició una herramienta de copia, restauración o recuperación del sistema.",
+            "WARNING"));
+
+        // The hub is deliberately last: all independent consumers are subscribed
+        // before the first incremental read is taken.
+        modules.Add(new WindowsEventChannelHubModule(eventHub));
+
+        foreach (var module in modules)
+        {
+            _detectionRegistry.Register(module);
+            _captureHealthRegistry.RegisterModule(module.Descriptor, module.State);
+            module.DetectionRaised += record =>
+            {
+                _captureHealthRegistry.RecordDetection(record);
+                DispatchDetection(NotifyCaptureHealthBindings);
+                var deduplication = _detectionEventDeduplicator.Observe(record);
+                var correlation = _detectionEventCorrelator.Observe(record);
+                if (correlation.CorrelationId is not null)
+                    record = record with { CorrelationId = correlation.CorrelationId };
+
+                var metadata =
+                    $"[EVENT_UID={record.EventUid}] [SOURCE_TIMESTAMP_UTC={record.Timestamp.UtcDateTime:O}] " +
+                    $"[CAPTURED_AT_UTC={record.CapturedAtUtc:O}] " +
+                    $"[TIMESTAMP_QUALITY={record.TimestampQuality.ToString().ToUpperInvariant()}] " +
+                    $"[CORRELATION_ID={record.CorrelationId ?? "N/D"}] " +
+                    $"[CORRELATION_TYPE={correlation.CorrelationType}] " +
+                    $"[CORRELATION_DISPOSITION={correlation.Disposition.ToString().ToUpperInvariant()}] " +
+                    $"[CORRELATION_DETECTORS={correlation.DistinctDetectorCount}] " +
+                    $"[RELATED_EVENT_UIDS={string.Join(",", correlation.RelatedEventUids)}] " +
+                    $"[PROCESS_IDENTITY={record.ProcessIdentity ?? "N/D"}] " +
+                    $"[ACTOR_IDENTITY={record.ActorIdentity ?? "N/D"}] " +
+                    $"[NATIVE_EVENT_IDENTITY={record.NativeEventIdentity ?? "N/D"}] " +
+                    $"[NATIVE_CHANNEL={record.NativeEventChannel ?? "N/D"}] " +
+                    $"[NATIVE_PROVIDER={record.NativeEventProvider ?? "N/D"}] " +
+                    $"[NATIVE_EVENT_ID={record.NativeEventId ?? "N/D"}] " +
+                    $"[ACTIVE_SUBSCRIPTIONS={(record.ActiveSubscriptions?.ToString() ?? "N/D")}] " +
+                    $"[EXPECTED_SUBSCRIPTIONS={(record.ExpectedSubscriptions?.ToString() ?? "N/D")}] " +
+                    $"[DROPPED_EVENTS={(record.CumulativeDroppedEvents?.ToString() ?? "N/D")}] " +
+                    $"[CAPTURE_GAPS_ACCUMULATED={(record.CumulativeCaptureGaps?.ToString() ?? "N/D")}] " +
+                    $"[DEDUPLICATION={deduplication.Disposition.ToString().ToUpperInvariant()}] " +
+                    $"[DEDUP_GROUP={deduplication.AggregateId ?? "N/D"}] " +
+                    $"[DEDUP_OCCURRENCES={(deduplication.OccurrenceCount > 0 ? deduplication.OccurrenceCount.ToString() : "N/D")}] " +
+                    $"[MODULE={record.ModuleId}] [CATEGORY={record.Category}] " +
+                    $"[SUBCATEGORY={record.Subcategory}] [NATURE={record.Nature}] " +
+                    $"[CONFIDENCE={record.Confidence}] [SOURCE={record.Source}] " +
+                    $"[REQUIREMENTS={record.Requirements}]";
+                EnqueueDetectionLog(new LogRow(
+                    record.Timestamp.LocalDateTime.ToString("HH:mm:ss"),
+                    record.Category,
+                    record.Severity,
+                    record.Id,
+                    $"{metadata} {record.Message}"));
+            };
+
+            module.StateChanged += (state, detail) =>
+            {
+                _captureHealthRegistry.UpdateModuleState(module.Descriptor.Id, state, detail);
+                DispatchDetection(NotifyCaptureHealthBindings);
+
+                if (state is DetectionModuleState.Starting or DetectionModuleState.Stopped ||
+                    (state == DetectionModuleState.Degraded &&
+                     detail?.StartsWith("Pendiente de la primera", StringComparison.OrdinalIgnoreCase) == true))
+                {
+                    return;
+                }
+
+                var severity = state switch
+                {
+                    DetectionModuleState.Unavailable => "ERROR",
+                    DetectionModuleState.Degraded => "WARNING",
+                    _ => "INFO"
+                };
+                var extra = string.IsNullOrWhiteSpace(detail) ? string.Empty : $" · {detail}";
+                EnqueueDetectionLog(new LogRow(
+                    DateTime.Now.ToString("HH:mm:ss"),
+                    module.Descriptor.Category,
+                    severity,
+                    $"MODULE-{module.Descriptor.Id}-{state.ToString().ToUpperInvariant()}",
+                    $"[MODULE={module.Descriptor.Id}] [CATEGORY={module.Descriptor.Category}] " +
+                    $"[SUBCATEGORY={module.Descriptor.Subcategory}] [NATURE=diagnostics] " +
+                    $"[CONFIDENCE=CONFIRMED] [SOURCE={module.Descriptor.Source}] " +
+                    $"[REQUIREMENTS={module.Descriptor.Requirements}] [STATE={state.ToString().ToUpperInvariant()}] [DETAIL={detail ?? string.Empty}]"));
+            };
+        }
+
+        AddLog(
+            "Monix Detection",
+            "INFO",
+            "DETECTOR-REGISTRY",
+            $"Se han registrado {modules.Count} módulos de detección e infraestructura: " +
+            string.Join(", ", modules.Select(module => module.Descriptor.Id)) + ".");
+    }
+
+    private async Task StartDetectionModulesAsync()
+    {
+        try
+        {
+            await _detectionRegistry.StartAllAsync(_detectionShutdown.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_detectionShutdown.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            DispatchDetection(() => AddLog(
+                "Monix Detection",
+                "ERROR",
+                "DETECTOR-START",
+                $"No se pudo completar el inicio del registro de detectores: {ex.GetType().Name}: {ex.Message}"));
+        }
+    }
+
+    private void FlushDetectionLogs()
+    {
+        var pending = new List<LogRow>(256);
+        while (pending.Count < 5000 && _pendingDetectionLogs.TryDequeue(out var row))
+            pending.Add(row);
+
+        if (pending.Count == 0)
+            return;
+
+        _allLogs.InsertRange(0, pending.AsEnumerable().Reverse());
+        if (_allLogs.Count > 300)
+            _allLogs.RemoveRange(300, _allLogs.Count - 300);
+
+        foreach (var row in pending)
+        {
+            if (row.Level is "WARNING" or "ERROR" or "CRITICAL" or "FATAL")
+                LogAdded?.Invoke(row);
+        }
+
+        // The visible log is updated immediately. Durable disk writes run on the
+        // single-reader background worker and cannot stall WPF rendering.
+        _detectionPersistenceChannel.Writer.TryWrite(pending.ToArray());
+
+        RefreshErrorCounts();
+        RefreshSummary();
+        if (!IsPaused)
+            RefreshLogs();
+    }
+    private void NotifyCaptureHealthBindings()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CaptureHealth)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CaptureHealthSummaryText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CaptureHealthDetailsText)));
+    }
+
+    private void DispatchDetection(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            if (!_disposed)
+                action();
+            return;
+        }
+
+        _ = dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!_disposed)
+                action();
+        }));
+    }
+
+    public IReadOnlyCollection<IDetectionModule> DetectionModules => _detectionRegistry.Modules;
     public ObservableCollection<ProcessRow> Processes { get; }
     public ObservableCollection<ProcessRow> OverviewProcesses { get; }
     public ObservableCollection<LogRow> Logs { get; }
@@ -207,6 +620,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<LogFrequencyRow> LogFrequencyRows { get; } = new();
     public ObservableCollection<string> SelectedProcessTreeRows { get; } = new();
     public IReadOnlyList<LogRow> ExportableLogs => _filteredLogs.ToArray();
+    public IReadOnlyList<LogRow> VisibleLogRows => Logs.ToArray();
+    public IReadOnlyList<LogRow> SessionLogRows => _allLogs.ToArray();
+    public LogRow? SelectedLogRow => _selectedLog;
+    public IReadOnlyList<LogRow> LoadLogArchive() => _logStore.LoadArchive();
     public string LogResultsText { get => _logResultsText; private set => SetField(ref _logResultsText, value); }
     public string LogFilterText => _logFilterMode switch
     {
@@ -293,6 +710,27 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         private set => SetField(ref _selectedSettingsTab, value);
     }
 
+    public string RetroShaderPreset
+    {
+        get => _retroShaderPreset;
+        set
+        {
+            var normalized = RetroShaderCatalog.Normalize(value);
+            if (SetField(ref _retroShaderPreset, normalized))
+                PersistSettings();
+        }
+    }
+
+    public int RetroShaderIntensity
+    {
+        get => _retroShaderIntensity;
+        set
+        {
+            if (SetField(ref _retroShaderIntensity, Math.Clamp(value, 0, 100)))
+                PersistSettings();
+        }
+    }
+
     public string ThemeName
     {
         get => _themeName;
@@ -326,7 +764,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
     public void SelectSettingsTab(string tab)
     {
-        if (tab is "General" or "Monitoreo" or "Alertas" or "Visualización" or "Sensores")
+        if (tab is "General" or "Monitoreo" or "Alertas" or "Visualización" or "Sensores" or "Sounds" or "RetroShaders")
             SelectedSettingsTab = tab;
     }
 
@@ -976,6 +1414,49 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public bool SoundEnabled
+    {
+        get => _soundEnabled;
+        set
+        {
+            if (SetField(ref _soundEnabled, value))
+            {
+                OnPropertyChanged(nameof(SoundEnabledStatusText));
+                PersistSettings();
+            }
+        }
+    }
+
+    public int SoundVolumePercent
+    {
+        get => _soundVolumePercent;
+        set
+        {
+            if (SetField(ref _soundVolumePercent, Math.Clamp(value, 0, 100)))
+            {
+                OnPropertyChanged(nameof(SoundVolumeText));
+                PersistSettings();
+            }
+        }
+    }
+
+    public bool MechanicalAmbienceEnabled
+    {
+        get => _mechanicalAmbienceEnabled;
+        set
+        {
+            if (SetField(ref _mechanicalAmbienceEnabled, value))
+            {
+                OnPropertyChanged(nameof(MechanicalAmbienceStatusText));
+                PersistSettings();
+            }
+        }
+    }
+
+    public string SoundEnabledStatusText => SoundEnabled ? "UI AUDIO: ENABLED" : "UI AUDIO: MUTED";
+    public string SoundVolumeText => $"{SoundVolumePercent}%";
+    public string MechanicalAmbienceStatusText => MechanicalAmbienceEnabled ? "AMBIENCE: RUNNING" : "AMBIENCE: OFF";
+
     public int CpuWarningThreshold { get => _cpuWarningThreshold; set => SetThreshold(ref _cpuWarningThreshold, value, 1, 100); }
     public int GpuWarningThreshold { get => _gpuWarningThreshold; set => SetThreshold(ref _gpuWarningThreshold, value, 1, 100); }
     public int RamWarningThreshold { get => _ramWarningThreshold; set => SetThreshold(ref _ramWarningThreshold, value, 1, 100); }
@@ -997,7 +1478,12 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             StartWithWindows,
             MinimizeOnStart,
             KeepInBackground,
-            ThemeName));
+            ThemeName,
+            SoundEnabled: SoundEnabled,
+            SoundVolumePercent: SoundVolumePercent,
+            MechanicalAmbienceEnabled: MechanicalAmbienceEnabled,
+            RetroShaderPreset: RetroShaderPreset,
+            RetroShaderIntensity: RetroShaderIntensity));
 
         if (saved)
         {
@@ -1207,10 +1693,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         if (snapshot.NetworkUploadMbps >= 0)
             AddHistory(NetworkUpHistory, snapshot.NetworkUploadMbps);
 
-        CheckAlert("CPU", snapshot.CpuPercent >= CpuWarningThreshold, "CPU", $"{CpuPercent}% de uso.");
-        CheckAlert("RAM", snapshot.RamPercent >= RamWarningThreshold, "RAM", $"{RamPercent}% de uso.");
+        CheckAlert("CPU", snapshot.CpuPercent >= CpuWarningThreshold, "CPU", $"{CpuPercent}% de uso.",
+            clearCondition: snapshot.CpuPercent < CpuWarningThreshold - 5);
+        CheckAlert("RAM", snapshot.RamPercent >= RamWarningThreshold, "RAM", $"{RamPercent}% de uso.",
+            clearCondition: snapshot.RamPercent < RamWarningThreshold - 3);
         CheckAlert("GPU", snapshot.GpuPercent.HasValue && snapshot.GpuPercent.Value >= GpuWarningThreshold,
-            "GPU", snapshot.GpuPercent.HasValue ? $"{snapshot.GpuPercent.Value:0}% de uso." : "Sensor de carga no disponible.");
+            "GPU", snapshot.GpuPercent.HasValue ? $"{snapshot.GpuPercent.Value:0}% de uso." : "Sensor de carga no disponible.",
+            clearCondition: snapshot.GpuPercent.HasValue && snapshot.GpuPercent.Value < GpuWarningThreshold - 5);
         var maxTemperature = new double?[]
             {
                 amdCpu is null ? null : amdCpu.PackageTemperatureC,
@@ -1224,7 +1713,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             .Max();
         _maximumTemperatureCelsius = double.IsNaN(maxTemperature) ? null : maxTemperature;
         CheckAlert("TEMP", !double.IsNaN(maxTemperature) && maxTemperature >= TemperatureWarningThreshold,
-            "Thermal", double.IsNaN(maxTemperature) ? "Sin sensores de temperatura válidos." : $"{maxTemperature:0.0} °C.");
+            "Thermal", double.IsNaN(maxTemperature) ? "Sin sensores de temperatura válidos." : $"{maxTemperature:0.0} °C.",
+            clearCondition: !double.IsNaN(maxTemperature) && maxTemperature < TemperatureWarningThreshold - 3);
 
         if (!_hardwareProviderLogged && snapshot.HardwareProviderAvailable)
         {
@@ -1827,22 +2317,26 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             if (!string.IsNullOrWhiteSpace(fileName))
                 SelectedProcessTreeRows.Add($"  └─ {Path.GetFileName(fileName)}");
 
-            try
+            var moduleSnapshot = ProcessModuleSnapshotCollector.Capture(metric.Pid, metric.Name);
+            SelectedProcessTreeRows.Add(
+                $"  Modules: {moduleSnapshot.ModuleCount:N0} [{moduleSnapshot.Status}]");
+
+            foreach (var module in moduleSnapshot.Modules)
             {
-                foreach (ProcessModule module in process.Modules)
+                if (SelectedProcessTreeRows.Count >= 14)
+                    break;
+                if (!string.Equals(module.Path, fileName, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (SelectedProcessTreeRows.Count >= 7)
-                        break;
-                    if (!string.Equals(module.ModuleName, Path.GetFileName(fileName), StringComparison.OrdinalIgnoreCase))
-                        SelectedProcessTreeRows.Add($"      ├─ {module.ModuleName}");
+                    var sizeText = module.ImageSizeBytes.HasValue
+                        ? FormatBytes(module.ImageSizeBytes.Value)
+                        : "size N/D";
+                    SelectedProcessTreeRows.Add(
+                        $"      ├─ {module.Name}  {module.BaseAddressText}  {sizeText}");
                 }
             }
-            catch (System.ComponentModel.Win32Exception)
-            {
-            }
-            catch (InvalidOperationException)
-            {
-            }
+
+            if (!moduleSnapshot.IsComplete)
+                SelectedProcessTreeRows.Add($"  Module capture: {moduleSnapshot.Detail}");
             var description = string.IsNullOrWhiteSpace(fileName)
                 ? null
                 : FileVersionInfo.GetVersionInfo(fileName).FileDescription;
@@ -2008,9 +2502,20 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private void CheckAlert(string key, bool active, string source, string message)
+    private void CheckAlert(
+        string key,
+        bool active,
+        string source,
+        string message,
+        bool? clearCondition = null)
     {
         var wasActive = _activeAlerts.TryGetValue(key, out var previous) && previous;
+
+        // Hysteresis prevents threshold chatter when a live metric oscillates around its limit.
+        // An unavailable sensor must not silently clear an alert that was already active.
+        if (wasActive && clearCondition.HasValue && !clearCondition.Value)
+            return;
+
         if (wasActive == active)
             return;
 
@@ -2197,22 +2702,24 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             LogDetailsTimeText = "Hora: N/D";
             LogDetailsSourceText = "Origen: sin selección";
             LogDetailsLevelText = "Nivel: N/D";
-            LogDetailsIdText = "ID: N/D";
+            LogDetailsIdText = "Tipo de evento: N/D";
             LogDetailsMessageText = "Mensaje: no hay entradas visibles.";
             return;
         }
 
         LogDetailsTimeText = $"Hora: {row.Time}";
-        LogDetailsSourceText = $"Origen: {row.Source}";
-        LogDetailsLevelText = $"Nivel: {row.Level}";
-        LogDetailsIdText = $"ID: {row.Id}";
-        LogDetailsMessageText = $"Mensaje: {row.Message}";
+        LogDetailsSourceText = $"Origen: {row.SourceName} · Área: {row.AreaName}";
+        LogDetailsLevelText = $"Severidad: {row.SeverityName}";
+        LogDetailsIdText = $"Tipo de evento: {row.EventName}";
+        LogDetailsMessageText = row.DetailsDisplayText;
     }
 
     private void AddLog(string source, string level, string id, string message)
     {
         var row = new LogRow(DateTime.Now.ToString("HH:mm:ss"), source, level, id, message);
         _allLogs.Insert(0, row);
+        if (row.Level is "WARNING" or "ERROR" or "CRITICAL" or "FATAL")
+            LogAdded?.Invoke(row);
         if (_allLogs.Count > 300)
             _allLogs.RemoveAt(_allLogs.Count - 1);
 
@@ -2473,8 +2980,26 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
         _disposed = true;
         _eventShutdown.Cancel();
+        _detectionShutdown.Cancel();
+        try
+        {
+            _detectionRegistry.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+        }
+        FlushDetectionLogs();
+        _detectionPersistenceChannel.Writer.TryComplete();
+        try
+        {
+            _detectionPersistenceWorker.GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+        }
         _telemetry.Dispose();
         _eventShutdown.Dispose();
+        _detectionShutdown.Dispose();
     }
 }
 
@@ -2668,18 +3193,40 @@ public sealed class HardwareSensorRow : INotifyPropertyChanged
 
 public sealed record LogRow(string Time, string Source, string Level, string Id, string Message) : INotifyPropertyChanged
 {
+    /// <summary>Stable identity used to make pending-batch recovery idempotent.</summary>
+    public string PersistenceId { get; init; } = Guid.NewGuid().ToString("N");
+
     private static readonly Brush SelectedRowBrush = CreateSelectedRowBrush();
+    private readonly string _areaTag = LogPresentation.AreaTag(Source, Message);
+    private readonly string _areaName = LogPresentation.AreaName(Source, Message);
+    private readonly string _eventName = LogPresentation.EventName(Id, Message);
+    private readonly string _severityTag = LogPresentation.SeverityTag(Level);
+    private readonly string _severityName = LogPresentation.SeverityName(Level);
+    private readonly string _sourceName = LogPresentation.SourceName(Source, Message);
+    private readonly string _summary = LogPresentation.Summary(Source, Level, Id, Message);
+    private readonly string _details = LogPresentation.Details(Source, Level, Id, Message);
+    private readonly Brush _levelBrush = LogPresentation.SeverityBrush(Level);
+    private readonly Brush _areaBrush = LogPresentation.AreaBrush(Source, Message);
     private bool _isSelected;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string AutomationName => $"{Time} {Source} {Level} {Id}";
-    public string TimeDisplayText => $"[{Time}]";
-    public string SystemTagDisplayText => $"[{FrequencyCategory}]";
-    public string EventIdDisplayText => $"[{Id}]";
-    public string LevelTagDisplayText => $"[{LevelTag}]";
-    public string SourceDisplayText => $"[{Source}]";
-    public string MessageDisplayText => $"[{Message}]";
+    public string AutomationName => $"{Time} · {_areaName} · {_eventName} · {_severityName}";
+    public string TimeDisplayText => Time;
+    public string SystemTagDisplayText => _areaTag;
+    public string EventIdDisplayText => _eventName;
+    public string LevelTagDisplayText => _severityTag;
+    public string SourceDisplayText => _sourceName;
+    public string MessageDisplayText => _summary;
+    public string DetailsDisplayText => _details;
+    public string AreaName => _areaName;
+    public string EventName => _eventName;
+    public string SeverityName => _severityName;
+    public string SourceName => _sourceName;
+    public string LevelTag => _severityTag;
+    public Brush LevelBrush => _levelBrush;
+    public Brush AreaBrush => _areaBrush;
+
     public string FrequencyCategory
     {
         get
@@ -2704,15 +3251,7 @@ public sealed record LogRow(string Time, string Source, string Level, string Id,
             return "MNT";
         }
     }
-    public string LevelTag => Level switch
-    {
-        "INFO" => "INF",
-        "NOTICE" => "NTE",
-        "WARNING" => "WRN",
-        "ERROR" => "ERR",
-        "CRITICAL" or "FATAL" => "CRT",
-        _ => Level.Length > 3 ? Level[..3].ToUpperInvariant() : Level.ToUpperInvariant()
-    };
+
     public string SystemTag
     {
         get
@@ -2749,16 +3288,6 @@ public sealed record LogRow(string Time, string Source, string Level, string Id,
     }
 
     public Brush RowBackground => IsSelected ? SelectedRowBrush : Brushes.Transparent;
-
-    public Brush LevelBrush => Level switch
-    {
-        "DEBUG" => Brushes.ForestGreen,
-        "INFO" => Brushes.LimeGreen,
-        "NOTICE" => Brushes.LightGreen,
-        "WARNING" => Brushes.GreenYellow,
-        "ERROR" or "CRITICAL" or "FATAL" => Brushes.PaleGreen,
-        _ => Brushes.LightGreen
-    };
 
     private static Brush CreateSelectedRowBrush()
     {

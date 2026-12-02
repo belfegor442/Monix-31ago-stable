@@ -2,39 +2,23 @@ using System.Collections;
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace Monix.Desktop.Controls;
 
 public sealed class TerminalBarGraph : FrameworkElement
 {
     private static readonly Brush BackgroundBrush = CreateBrush(Color.FromRgb(0x01, 0x04, 0x01));
-    private static readonly Pen GridPen = CreatePen(Color.FromRgb(0x12, 0x37, 0x1B), 0.5);
-    private static readonly Pen BaselinePen = CreatePen(Color.FromRgb(0x26, 0x8C, 0x3D), 0.67);
-    private static readonly DateTime AnimationEpochUtc = DateTime.UtcNow;
-    private readonly DispatcherTimer _animationTimer;
+    private static readonly Pen MinorGridPen = CreatePen(Color.FromArgb(0x35, 0x30, 0x7B, 0x38), 0.5, DashStyles.Dot);
+    private static readonly Pen MajorGridPen = CreatePen(Color.FromArgb(0x58, 0x26, 0x8C, 0x3D), 0.65);
+    private static readonly Pen BaselinePen = CreatePen(Color.FromRgb(0x36, 0xA4, 0x48), 0.8);
     private INotifyCollectionChanged? _observedCollection;
 
     public TerminalBarGraph()
     {
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
         SnapsToDevicePixels = true;
-        _animationTimer = new DispatcherTimer(DispatcherPriority.Render)
-        {
-            Interval = TimeSpan.FromMilliseconds(90)
-        };
-        _animationTimer.Tick += (_, _) => InvalidateVisual();
-        Loaded += (_, _) => UpdateAnimationState();
-        Unloaded += (_, _) => _animationTimer.Stop();
-        IsVisibleChanged += (_, _) => UpdateAnimationState();
-    }
-
-    private void UpdateAnimationState()
-    {
-        if (IsLoaded && IsVisible)
-            _animationTimer.Start();
-        else
-            _animationTimer.Stop();
+        IsHitTestVisible = false;
+        Focusable = false;
     }
 
     public static readonly DependencyProperty ValuesProperty =
@@ -89,60 +73,101 @@ public sealed class TerminalBarGraph : FrameworkElement
         if (width <= 2 || height <= 2)
             return;
 
-        drawingContext.DrawRectangle(BackgroundBrush, null, new Rect(0, 0, width, height));
-        for (var band = 1; band <= 2; band++)
+        var bounds = new Rect(0, 0, width, height);
+        drawingContext.DrawRectangle(BackgroundBrush, null, bounds);
+        drawingContext.PushClip(new RectangleGeometry(bounds));
+
+        // Three calibrated bands keep the miniature graph readable at 28 px high.
+        for (var band = 1; band <= 3; band++)
         {
-            var y = Math.Round(height * band / 3.0) + 0.5;
-            drawingContext.DrawLine(GridPen, new Point(0, y), new Point(width, y));
+            var y = Math.Round(height * band / 4.0) + 0.5;
+            drawingContext.DrawLine(band == 2 ? MajorGridPen : MinorGridPen,
+                new Point(0, y), new Point(width, y));
         }
 
         var samples = ReadValues(Values);
         if (samples.Count == 0)
         {
-            drawingContext.DrawLine(BaselinePen, new Point(0, height - 1), new Point(width, height - 1));
+            drawingContext.DrawLine(BaselinePen,
+                new Point(0, height - 0.5), new Point(width, height - 0.5));
+            drawingContext.Pop();
             return;
         }
 
-        const int maximumBars = 30;
+        const int maximumBars = 32;
         var barCount = Math.Min(maximumBars, samples.Count);
-        var slotWidth = Math.Max(1, width / barCount);
+        var slotWidth = width / barCount;
         var gap = slotWidth >= 5 ? 1.0 : 0.0;
-        var barWidth = Math.Max(1, Math.Floor(slotWidth - gap));
-        var plotHeight = Math.Max(1, height - 3);
-        var brush = BarBrush ?? Brushes.LimeGreen;
+        var barWidth = Math.Max(1.0, Math.Floor(slotWidth - gap));
+        var plotHeight = Math.Max(1.0, height - 3.0);
+        var activeBrush = BarBrush ?? Brushes.LimeGreen;
+        var activeColor = activeBrush is SolidColorBrush solid
+            ? solid.Color
+            : Color.FromRgb(0x43, 0xF6, 0x5B);
+        var dimBrush = activeBrush is SolidColorBrush
+            ? CreateBrush(Color.FromArgb(0xC8, activeColor.R, activeColor.G, activeColor.B))
+            : activeBrush;
+        var peakColor = Color.FromRgb(
+            (byte)Math.Min(255, activeColor.R + (255 - activeColor.R) * 0.38),
+            (byte)Math.Min(255, activeColor.G + (255 - activeColor.G) * 0.38),
+            (byte)Math.Min(255, activeColor.B + (255 - activeColor.B) * 0.38));
+        var peakPen = CreatePen(Color.FromArgb(0xE8, peakColor.R, peakColor.G, peakColor.B), 0.8);
 
         for (var bar = 0; bar < barCount; bar++)
         {
             var start = (int)Math.Floor(bar * samples.Count / (double)barCount);
-            var end = Math.Max(start + 1, (int)Math.Floor((bar + 1) * samples.Count / (double)barCount));
+            var end = Math.Max(start + 1,
+                (int)Math.Floor((bar + 1) * samples.Count / (double)barCount));
             end = Math.Min(end, samples.Count);
-            var sample = samples.Skip(start).Take(end - start).Max();
-            var normalized = Math.Clamp(sample / 100.0, 0, 1);
-            var barHeight = Math.Max(normalized > 0 ? 1 : 0, Math.Round(normalized * plotHeight));
-            if (barHeight <= 0)
+
+            var total = 0.0;
+            var peak = 0.0;
+            var bucketCount = 0;
+            for (var index = start; index < end; index++)
+            {
+                var sample = samples[index];
+                total += sample;
+                peak = Math.Max(peak, sample);
+                bucketCount++;
+            }
+
+            if (bucketCount == 0)
                 continue;
 
+            // The column body is the bucket average; the cap preserves its observed peak.
+            var average = total / bucketCount;
+            var averageHeight = Math.Round(average / 100.0 * plotHeight);
+            var peakHeight = Math.Round(peak / 100.0 * plotHeight);
             var x = Math.Floor(bar * slotWidth);
-            var y = Math.Floor(height - 2 - barHeight);
-            drawingContext.DrawRectangle(brush, null, new Rect(x, y, barWidth, barHeight));
+            var y = height - 2.0 - averageHeight;
+
+            // Two-pixel phosphor cells with one-pixel gaps reproduce segmented VFD bars.
+            const double cellHeight = 2.0;
+            const double cellPitch = 3.0;
+            var cells = (int)Math.Floor(Math.Max(0, averageHeight + 1) / cellPitch);
+            for (var cell = 0; cell < cells; cell++)
+            {
+                var cellY = height - 2.0 - (cell + 1) * cellPitch + 1.0;
+                drawingContext.DrawRectangle(dimBrush, null,
+                    new Rect(x, cellY, barWidth, cellHeight));
+            }
+
+            if (averageHeight > 0 && cells == 0)
+                drawingContext.DrawRectangle(dimBrush, null,
+                    new Rect(x, Math.Max(1, y), barWidth, Math.Min(averageHeight, cellHeight)));
+
+            if (peakHeight > 0)
+            {
+                var peakY = Math.Max(1, height - 2.0 - peakHeight);
+                drawingContext.DrawLine(peakPen,
+                    new Point(x, peakY + 0.5),
+                    new Point(Math.Min(width, x + barWidth), peakY + 0.5));
+            }
         }
 
-        var elapsed = (DateTime.UtcNow - AnimationEpochUtc).TotalSeconds;
-        var phase = (elapsed % 2.1) / 2.1;
-        var sweepX = Math.Clamp(phase * width, 0, width - 1);
-        var phosphor = BarBrush is SolidColorBrush solid
-            ? solid.Color
-            : Color.FromRgb(0x43, 0xF6, 0x5B);
-        var sweepGlow = new Pen(CreateBrush(Color.FromArgb(0x1A, phosphor.R, phosphor.G, phosphor.B)), 2.4);
-        sweepGlow.Freeze();
-        var sweepCore = new Pen(CreateBrush(Color.FromArgb(0x50, phosphor.R, phosphor.G, phosphor.B)), 0.65);
-        sweepCore.Freeze();
-        drawingContext.DrawLine(sweepGlow, new Point(sweepX, 1), new Point(sweepX, height - 1));
-        drawingContext.DrawLine(sweepCore, new Point(sweepX, 1), new Point(sweepX, height - 1));
-
         drawingContext.DrawLine(BaselinePen,
-            new Point(0, height - 0.5),
-            new Point(width, height - 0.5));
+            new Point(0, height - 0.5), new Point(width, height - 0.5));
+        drawingContext.Pop();
     }
 
     private static List<double> ReadValues(IEnumerable? source)
@@ -164,26 +189,14 @@ public sealed class TerminalBarGraph : FrameworkElement
                     if (double.IsFinite(value))
                         values.Add(Math.Clamp(value, 0, 100));
                 }
-                catch (FormatException)
-                {
-                }
-                catch (InvalidCastException)
-                {
-                }
-                catch (OverflowException)
-                {
-                }
+                catch (FormatException) { }
+                catch (InvalidCastException) { }
+                catch (OverflowException) { }
             }
         }
-        catch (InvalidOperationException)
-        {
-        }
-        catch (ArgumentException)
-        {
-        }
-        catch (NotSupportedException)
-        {
-        }
+        catch (InvalidOperationException) { }
+        catch (ArgumentException) { }
+        catch (NotSupportedException) { }
 
         return values;
     }
@@ -195,9 +208,11 @@ public sealed class TerminalBarGraph : FrameworkElement
         return brush;
     }
 
-    private static Pen CreatePen(Color color, double thickness)
+    private static Pen CreatePen(Color color, double thickness, DashStyle? dashStyle = null)
     {
         var pen = new Pen(CreateBrush(color), thickness);
+        if (dashStyle is not null)
+            pen.DashStyle = dashStyle;
         pen.Freeze();
         return pen;
     }

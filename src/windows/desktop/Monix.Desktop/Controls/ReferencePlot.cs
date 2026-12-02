@@ -20,6 +20,8 @@ public sealed class ReferencePlot : FrameworkElement
     {
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
         SnapsToDevicePixels = true;
+        IsHitTestVisible = false;
+        Focusable = false;
     }
 
     public IEnumerable<double>? CpuValues
@@ -79,23 +81,31 @@ public sealed class ReferencePlot : FrameworkElement
         if (width < 4 || height < 4)
             return;
 
-        var gridPen = MakePen(Color.FromArgb(0x75, 0x25, 0x83, 0x2B), 0.7);
-        for (var i = 0; i <= 4; i++)
+        var minorGridPen = MakePen(Color.FromArgb(0x32, 0x25, 0x83, 0x2B), 0.45);
+        var majorGridPen = MakePen(Color.FromArgb(0x68, 0x25, 0x83, 0x2B), 0.65);
+        var centerGridPen = MakePen(Color.FromArgb(0x9A, 0x36, 0xA6, 0x40), 0.8);
+
+        // A 10 x 8 instrument graticule. Major divisions match the external percentage scale.
+        for (var row = 1; row < 8; row++)
         {
-            var y = Math.Round(i * (height - 1) / 4.0) + 0.5;
-            dc.DrawLine(gridPen, new Point(0, y), new Point(width, y));
+            var y = Math.Round(row * (height - 1) / 8.0) + 0.5;
+            var pen = row == 4 ? centerGridPen : row % 2 == 0 ? majorGridPen : minorGridPen;
+            dc.DrawLine(pen, new Point(0, y), new Point(width, y));
         }
 
-        for (var i = 0; i <= 5; i++)
+        for (var column = 1; column < 10; column++)
         {
-            var x = Math.Round(i * (width - 1) / 5.0) + 0.5;
-            dc.DrawLine(gridPen, new Point(x, 0), new Point(x, height));
+            var x = Math.Round(column * (width - 1) / 10.0) + 0.5;
+            var pen = column == 5 ? centerGridPen : column % 2 == 0 ? majorGridPen : minorGridPen;
+            dc.DrawLine(pen, new Point(x, 0), new Point(x, height));
         }
 
+        dc.PushClip(new RectangleGeometry(new Rect(1, 1, width - 2, height - 2)));
         DrawSeries(dc, CpuValues, Color.FromRgb(0x43, 0xF4, 0x3A), width, height, 1.15);
         DrawSeries(dc, GpuValues, Color.FromRgb(0xA0, 0xFF, 0x78), width, height, 1.0);
         DrawSeries(dc, RamValues, Color.FromRgb(0x53, 0xB8, 0x4A), width, height, 1.0);
         DrawSeries(dc, VramValues, Color.FromRgb(0x2B, 0x8F, 0x27), width, height, 1.0);
+        dc.Pop();
     }
 
     private static void DrawSeries(DrawingContext dc, IEnumerable<double>? source,

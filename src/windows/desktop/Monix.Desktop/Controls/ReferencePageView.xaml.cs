@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Monix.Desktop.ViewModels;
+using Monix.Desktop.Services.Audio;
 
 namespace Monix.Desktop.Controls;
 
@@ -73,7 +74,7 @@ public partial class ReferencePageView : UserControl
         {
             "Hardware" => "*** MONIX HARDWARE MONITOR ***",
             "Processes" => "*** MONIX TASK MANAGER ***",
-            "Log" => "*** MONIX TASK MANAGER ***",
+            "Log" => "*** MONIX SYSTEM LOG VIEWER ***",
             "Performance" => "*** MONIX SYSTEM PERFORMANCE ***",
             "WindowsEvents" => "*** MONIX EVENT VIEWER ***",
             "Network" => "*** MONIX NETWORK MONITOR ***",
@@ -82,8 +83,8 @@ public partial class ReferencePageView : UserControl
         };
         Canvas.SetTop(SelectedNavigationRow, top);
 
-        var normal = new SolidColorBrush(Color.FromRgb(0x87, 0xAF, 0x80));
-        var active = new SolidColorBrush(Color.FromRgb(0x00, 0x02, 0x00));
+        var normal = (Brush)Application.Current.FindResource("MonixFontColor");
+        var active = normal;
         foreach (var label in new[]
                  {
                      NavOverviewText, NavHardwareText, NavProcessesText, NavPerformanceText,
@@ -103,11 +104,28 @@ public partial class ReferencePageView : UserControl
         {
             var selected = string.Equals(button.Tag as string, _viewModel.SelectedSettingsTab, StringComparison.Ordinal);
             button.Background = selected ? new SolidColorBrush(Color.FromRgb(0x12, 0x3A, 0x18)) : new SolidColorBrush(Color.FromRgb(0x02, 0x07, 0x02));
-            button.Foreground = new SolidColorBrush(Color.FromRgb(0x91, 0xFF, 0x78));
+            button.Foreground = (Brush)Application.Current.FindResource("MonixFontColor");
             button.BorderBrush = selected ? new SolidColorBrush(Color.FromRgb(0x91, 0xFF, 0x78)) : new SolidColorBrush(Color.FromRgb(0x43, 0xF4, 0x3A));
         }
     }
 
+    private void SoundTestButton_Click(object sender, RoutedEventArgs e) =>
+        OwnerWindow?.PlaySoundCue(MonixSoundCue.Button);
+
+    private void SoundTestNavigation_Click(object sender, RoutedEventArgs e) =>
+        OwnerWindow?.PlaySoundCue(MonixSoundCue.Navigation);
+
+    private void SoundTestAlert_Click(object sender, RoutedEventArgs e) =>
+        OwnerWindow?.PlaySoundCue(MonixSoundCue.Error);
+
+    private void SoundTestPower_Click(object sender, RoutedEventArgs e) =>
+        OwnerWindow?.PlaySoundCue(MonixSoundCue.Startup);
+
+    private void SoundTestPrint_Click(object sender, RoutedEventArgs e) =>
+        OwnerWindow?.PlaySoundCue(MonixSoundCue.Print);
+
+    private void SoundTestShutdown_Click(object sender, RoutedEventArgs e) =>
+        OwnerWindow?.PlaySoundCue(MonixSoundCue.Shutdown);
     private MainWindow? OwnerWindow => Window.GetWindow(this) as MainWindow;
 
     private void Navigate_Click(object sender, RoutedEventArgs e)

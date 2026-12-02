@@ -11,6 +11,8 @@ public sealed class AmdSdkCsvTelemetryReader
     private readonly string _directory;
     private readonly AmdSdkTelemetryReader _jsonFallback;
     private string? _headerFile;
+    private string? _cachedCsvPath;
+    private DateTimeOffset _lastCsvDiscoveryUtc = DateTimeOffset.MinValue;
     private string[]? _headers;
     private Dictionary<string, int>? _columns;
 
@@ -74,11 +76,7 @@ public sealed class AmdSdkCsvTelemetryReader
                 return null;
             }
 
-            var file = new DirectoryInfo(_directory)
-                .EnumerateFiles("RMSDK_Parameter_log_MonixCPU_*.csv", SearchOption.TopDirectoryOnly)
-                .OrderByDescending(item => item.LastWriteTimeUtc)
-                .FirstOrDefault();
-
+            var file = ResolveLatestCsv();
             if (file is null)
             {
                 status = "AMD RYZEN MASTER: WAITING FOR SDK";
@@ -152,6 +150,78 @@ public sealed class AmdSdkCsvTelemetryReader
             status = "AMD RYZEN MASTER: INVALID CSV";
             return null;
         }
+    }
+
+    private FileInfo? ResolveLatestCsv()
+    {
+        var nowUtc = DateTimeOffset.UtcNow;
+        FileInfo? cached = null;
+
+        if (!string.IsNullOrWhiteSpace(_cachedCsvPath))
+        {
+            cached = new FileInfo(_cachedCsvPath);
+            try
+            {
+                cached.Refresh();
+                if (cached.Exists &&
+                    nowUtc - cached.LastWriteTimeUtc <= MaximumSampleAge)
+                    return cached;
+            }
+            catch (IOException)
+            {
+                cached = null;
+                _cachedCsvPath = null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                cached = null;
+                _cachedCsvPath = null;
+            }
+        }
+
+        // If a cached CSV has stopped advancing, throttle directory discovery.
+        // The AMD SDK creates a new timestamped CSV when the supervisor restarts it.
+        if (nowUtc - _lastCsvDiscoveryUtc < TimeSpan.FromSeconds(2))
+            return cached is { Exists: true } ? cached : null;
+
+        _lastCsvDiscoveryUtc = nowUtc;
+        FileInfo? latest = null;
+
+        foreach (var candidatePath in Directory.EnumerateFiles(
+                     _directory,
+                     "RMSDK_Parameter_log_MonixCPU_*.csv",
+                     SearchOption.TopDirectoryOnly))
+        {
+            try
+            {
+                var candidate = new FileInfo(candidatePath);
+                candidate.Refresh();
+                if (!candidate.Exists)
+                    continue;
+
+                if (latest is null || candidate.LastWriteTimeUtc > latest.LastWriteTimeUtc)
+                    latest = candidate;
+            }
+            catch (IOException)
+            {
+                // A logger may rotate or replace a file while enumeration runs.
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+
+        var previousPath = _cachedCsvPath;
+        _cachedCsvPath = latest?.FullName;
+
+        if (!string.Equals(previousPath, _cachedCsvPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _headerFile = null;
+            _headers = null;
+            _columns = null;
+        }
+
+        return latest;
     }
 
     private bool TryReadHeader(FileStream stream, out string[] headers)

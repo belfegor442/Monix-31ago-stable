@@ -11,6 +11,10 @@ public sealed class TerminalScopeGraph : FrameworkElement
     private static readonly Brush PlotBackground = CreateBrush(0x01, 0x04, 0x01);
     private static readonly Pen BorderPen = CreatePen(Color.FromRgb(0x26, 0x8C, 0x3D), 0.67);
     private static readonly Pen GridPen = CreateGridPen();
+    private static readonly Pen MinorGridPen = CreatePen(
+        CreateBrush(Color.FromArgb(0x35, 0x36, 0x82, 0x42)), 0.45, DashStyles.Dot);
+    private static readonly Pen CenterGridPen = CreatePen(
+        CreateBrush(Color.FromArgb(0x88, 0x49, 0xA9, 0x56)), 0.75, DashStyles.Solid);
     private static readonly DateTime AnimationEpochUtc = DateTime.UtcNow;
     private readonly List<INotifyCollectionChanged> _observedCollections = new();
     private readonly DispatcherTimer _animationTimer;
@@ -167,31 +171,37 @@ public sealed class TerminalScopeGraph : FrameworkElement
             BorderPen,
             new Rect(0.5, 0.5, width - 1, height - 1));
 
-        for (var row = 1; row <= 3; row++)
+        // Eight-by-ten graticule with fine subdivisions and a stronger centre reference.
+        for (var row = 1; row < 8; row++)
         {
-            var y = height * row / 4.0;
-            drawingContext.DrawLine(GridPen, new Point(1, y), new Point(width - 1, y));
+            var y = Math.Round(height * row / 8.0) + 0.5;
+            var pen = row == 4 ? CenterGridPen : row % 2 == 0 ? GridPen : MinorGridPen;
+            drawingContext.DrawLine(pen, new Point(1, y), new Point(width - 1, y));
         }
 
-        for (var column = 1; column <= 4; column++)
+        for (var column = 1; column < 10; column++)
         {
-            var x = width * column / 5.0;
-            drawingContext.DrawLine(GridPen, new Point(x, 1), new Point(x, height - 1));
+            var x = Math.Round(width * column / 10.0) + 0.5;
+            var pen = column == 5 ? CenterGridPen : column % 2 == 0 ? GridPen : MinorGridPen;
+            drawingContext.DrawLine(pen, new Point(x, 1), new Point(x, height - 1));
         }
 
+        // A restrained phosphor sweep sits behind the data; it is not a synthetic data trace.
         var elapsed = (DateTime.UtcNow - AnimationEpochUtc).TotalSeconds;
-        var phase = (elapsed % 2.4) / 2.4;
+        var phase = (elapsed % 2.8) / 2.8;
         var sweepX = 3 + phase * Math.Max(1, width - 6);
-        var sweepColor = Color.FromArgb(0x18, 0x83, 0xFF, 0x8C);
-        var sweepGlow = CreatePen(CreateBrush(sweepColor), 2.4, DashStyles.Solid);
-        var sweepCore = CreatePen(CreateBrush(Color.FromArgb(0x3C, 0xA8, 0xFF, 0xB2)), 0.6, DashStyles.Solid);
-        drawingContext.DrawLine(sweepGlow, new Point(sweepX, 1), new Point(sweepX, height - 1));
+        var phosphor = Color.FromArgb(0x16, 0x83, 0xFF, 0x8C);
+        var sweepGlow = CreatePen(CreateBrush(phosphor), 2.8, DashStyles.Solid);
+        var sweepCore = CreatePen(CreateBrush(Color.FromArgb(0x32, 0xA8, 0xFF, 0xB2)), 0.55, DashStyles.Solid);
+        drawingContext.DrawLine(sweepGlow, new Point(sweepX - 2, 1), new Point(sweepX - 2, height - 1));
         drawingContext.DrawLine(sweepCore, new Point(sweepX, 1), new Point(sweepX, height - 1));
 
+        drawingContext.PushClip(new RectangleGeometry(new Rect(1, 1, width - 2, height - 2)));
         DrawSeries(drawingContext, CpuValues, CpuBrush, DashStyles.Solid, width, height);
         DrawSeries(drawingContext, GpuValues, GpuBrush, DashStyles.Dash, width, height);
         DrawSeries(drawingContext, RamValues, RamBrush, DashStyles.Dot, width, height);
         DrawSeries(drawingContext, VramValues, VramBrush, DashStyles.DashDot, width, height);
+        drawingContext.Pop();
     }
 
     private static void DrawSeries(

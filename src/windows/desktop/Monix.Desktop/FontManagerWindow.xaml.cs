@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using Monix.Desktop.Services.Audio;
 
 namespace Monix.Desktop;
 
@@ -28,7 +29,7 @@ public sealed record FontPresetOption(int Index, string DisplayName, string Reso
 public partial class FontManagerWindow : Window, INotifyPropertyChanged
 {
     private FontPresetOption? _selectedPreset;
-    private double _previewFontSize = 24;
+    private double _previewFontSize = 20;
     private string _glyphCountText = "—";
     private string _glyphCoverageText = "Seleccione una fuente para inspeccionar su mapa de glifos.";
     private string _statusText = "8 tipografías embebidas · Los cambios aún no se han aplicado.";
@@ -158,12 +159,16 @@ public partial class FontManagerWindow : Window, INotifyPropertyChanged
         if (SelectedPreset is null)
             return;
 
+        if (Owner is MainWindow mainWindow)
+            mainWindow.PlaySoundCue(MonixSoundCue.Success);
         DialogResult = true;
         Close();
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
+        if (Owner is MainWindow mainWindow)
+            mainWindow.PlaySoundCue(MonixSoundCue.Close);
         DialogResult = false;
         Close();
     }
@@ -184,6 +189,8 @@ public partial class FontManagerWindow : Window, INotifyPropertyChanged
         var current = SelectedPresetIndex;
         var next = (current + 1) % FontPresets.Count;
         SelectedPreset = FontPresets.First(item => item.Index == next);
+        if (Owner is MainWindow mainWindow)
+            mainWindow.PlaySoundCue(MonixSoundCue.Button);
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>

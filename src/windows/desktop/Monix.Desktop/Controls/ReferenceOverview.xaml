@@ -20,17 +20,11 @@
                 </DrawingGroup>
             </DrawingBrush.Drawing>
         </DrawingBrush>
-        <DropShadowEffect x:Key="CrtPhosphorGlow"
-                          Color="#A8FF9B" BlurRadius="5.6" ShadowDepth="0"
-                          Opacity="0.62" RenderingBias="Performance" />
-        <BlurEffect x:Key="CrtSurfaceSoftFocus" Radius="0.18"
-                    KernelType="Gaussian" RenderingBias="Performance" />
         <Style TargetType="{x:Type TextBlock}">
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
-            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
-            <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
-            <Setter Property="Foreground" Value="#43F43A" />
-            <Setter Property="Effect" Value="{StaticResource CrtPhosphorGlow}" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+            <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
         </Style>
         <Style x:Key="SkinHitTarget" TargetType="{x:Type Button}">
@@ -43,7 +37,7 @@
         </Style>
         <Style x:Key="SkinWindowButton" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#43F43A" />
+            <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -54,8 +48,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
                         <Border Background="{TemplateBinding Background}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Effect="{StaticResource CrtPhosphorGlow}" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -80,11 +73,11 @@
 
             <!-- Replace only live data fields. The original bitmap supplies the complete CRT frame and panel artwork. -->
             <TextBlock Canvas.Left="219" Canvas.Top="37" Width="150" Height="22"
-                       Text="{Binding ApplicationVersionText}" FontSize="14" Foreground="#43F43A"
+                       Text="{Binding ApplicationVersionText}" FontSize="14" Foreground="{StaticResource MonixFontColor}"
                        FontWeight="Bold" />
             <TextBlock Canvas.Left="1070" Canvas.Top="36" Width="260" Height="22"
                        Text="{Binding CurrentClock}" FontFamily="{DynamicResource MonixFont}"
-                       FontSize="15" FontWeight="Bold" Foreground="#43F43A" />
+                       FontSize="15" FontWeight="Bold" Foreground="{StaticResource MonixFontColor}" />
 
             <!-- Navigation labels are replaced with the pages that actually exist in this build. -->
             <Rectangle Canvas.Left="57" Canvas.Top="134" Width="207" Height="244" Fill="{StaticResource CrtMaskTexture}" />
@@ -92,13 +85,13 @@
                    Source="pack://application:,,,/Assets/Extracted/Reference/15-selected-navigation-row.png"
                    IsHitTestVisible="False" />
             <StackPanel Canvas.Left="65" Canvas.Top="173" Width="190">
-                <TextBlock Text="&gt;  HARDWARE" Height="31" FontSize="16" Foreground="#43F43A" />
-                <TextBlock Text="&gt;  TASKS" Height="31" FontSize="16" Foreground="#43F43A" />
-                <TextBlock Text="&gt;  USAGE" Height="31" FontSize="16" Foreground="#43F43A" />
-                <TextBlock Text="&gt;  LOGS" Height="31" FontSize="16" Foreground="#43F43A" />
-                <TextBlock Text="&gt;  EVENTS" Height="31" FontSize="16" Foreground="#43F43A" />
-                <TextBlock Text="&gt;  NETWORK" Height="31" FontSize="16" Foreground="#43F43A" />
-                <TextBlock Text="&gt;  SETTINGS" Height="31" FontSize="16" Foreground="#43F43A" />
+                <TextBlock Text="&gt;  HARDWARE" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
+                <TextBlock Text="&gt;  TASKS" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
+                <TextBlock Text="&gt;  USAGE" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
+                <TextBlock Text="&gt;  LOGS" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
+                <TextBlock Text="&gt;  EVENTS" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
+                <TextBlock Text="&gt;  NETWORK" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
+                <TextBlock Text="&gt;  SETTINGS" Height="31" FontSize="16" Foreground="{StaticResource MonixFontColor}" />
             </StackPanel>
             <Button AutomationProperties.Name="Overview" Canvas.Left="58" Canvas.Top="134" Width="205" Height="31" Tag="Overview" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
             <Button AutomationProperties.Name="Hardware" Canvas.Left="58" Canvas.Top="165" Width="205" Height="31" Tag="Hardware" Click="Navigate_Click" Style="{StaticResource SkinHitTarget}" />
@@ -132,7 +125,7 @@
             <!-- The bitmap prints the unit labels; WPF supplies only live numeric values. -->
             <TextBlock Canvas.Left="311" Canvas.Top="165" Width="80" Height="46"
                        Text="{Binding CpuPercentValueText}" TextAlignment="Right" FontSize="34"
-                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
+                       Foreground="{StaticResource MonixFontColor}" FontWeight="Bold" />
             <controls:ReferenceBarGraph Canvas.Left="311" Canvas.Top="216" Width="145" Height="39"
                                         Values="{Binding CpuHistory}" />
             <TextBlock Canvas.Left="307" Canvas.Top="266" Width="45" Height="19"
@@ -145,7 +138,7 @@
                        Fill="{StaticResource CrtMaskTexture}" />
             <TextBlock Canvas.Left="496" Canvas.Top="165" Width="150" Height="46"
                        Text="{Binding MemoryUsedText}" TextAlignment="Center" FontSize="26"
-                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
+                       Foreground="{StaticResource MonixFontColor}" FontWeight="Bold" />
             <controls:ReferenceGauge Canvas.Left="495" Canvas.Top="221" Width="162" Height="18"
                                      Value="{Binding RamPercent}" />
             <TextBlock Canvas.Left="495" Canvas.Top="266" Width="40" Height="18"
@@ -155,7 +148,7 @@
 
             <TextBlock Canvas.Left="705" Canvas.Top="165" Width="71" Height="46"
                        Text="{Binding GpuPercentValueText}" TextAlignment="Right" FontSize="34"
-                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
+                       Foreground="{StaticResource MonixFontColor}" FontWeight="Bold" />
             <controls:ReferenceBarGraph Canvas.Left="694" Canvas.Top="216" Width="155" Height="39"
                                         Values="{Binding GpuHistory}" />
             <!-- Keep the GPU core temperature and dedicated VRAM in their own bitmap value cells. -->
@@ -166,7 +159,7 @@
 
             <TextBlock Canvas.Left="876" Canvas.Top="164" Width="157" Height="43"
                        Text="{Binding NetworkDownloadText}" TextAlignment="Center" FontSize="20"
-                       Foreground="#43F43A" FontWeight="Bold" Effect="{StaticResource CrtPhosphorGlow}" />
+                       Foreground="{StaticResource MonixFontColor}" FontWeight="Bold" />
             <controls:ReferencePlot Canvas.Left="879" Canvas.Top="211" Width="151" Height="43"
                                     CpuValues="{Binding NetworkDownHistory}" />
             <TextBlock Canvas.Left="877" Canvas.Top="265" Width="157" Height="19"
@@ -178,12 +171,22 @@
                                     GpuValues="{Binding GpuHistory}"
                                     RamValues="{Binding RamPercentHistory}"
                                     VramValues="{Binding VramPercentHistory}" />
-            <StackPanel Canvas.Left="973" Canvas.Top="379" Width="34">
-                <TextBlock Text="{Binding CpuPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
-                <TextBlock Text="{Binding GpuPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
-                <TextBlock Text="{Binding RamPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
-                <TextBlock Text="{Binding GpuMemoryPercentValueText}" Height="37" FontSize="15" TextAlignment="Right" />
-            </StackPanel>
+            <Grid Canvas.Left="958" Canvas.Top="379" Width="48" Height="148">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="37" />
+                    <RowDefinition Height="37" />
+                    <RowDefinition Height="37" />
+                    <RowDefinition Height="37" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{Binding CpuPercentValueText}" Grid.Row="0" FontSize="14"
+                           TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                <TextBlock Text="{Binding GpuPercentValueText}" Grid.Row="1" FontSize="14"
+                           TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                <TextBlock Text="{Binding RamPercentValueText}" Grid.Row="2" FontSize="14"
+                           TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                <TextBlock Text="{Binding GpuMemoryPercentValueText}" Grid.Row="3" FontSize="14"
+                           TextAlignment="Right" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+            </Grid>
 
             <!-- Five highest-CPU processes, refreshed from the real process snapshot. -->
             <ItemsControl Canvas.Left="294" Canvas.Top="611" Width="503" Height="126"
@@ -203,29 +206,29 @@
                             <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="2" Text="{Binding Cpu}" FontSize="15" />
                             <TextBlock Grid.Column="3" Text="{Binding Memory}" FontSize="15" />
-                            <TextBlock Grid.Column="4" Text="N/D" FontSize="15" Foreground="#2B8F27" />
-                            <TextBlock Grid.Column="5" Text="{Binding State}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="4" Text="N/D" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
+                            <TextBlock Grid.Column="5" Text="{Binding State}" FontSize="15" Foreground="{StaticResource MonixFontColor}" TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Canvas.Left="292" Canvas.Top="739" Width="335" Height="18"
-                       Text="{Binding OverviewProcessSummaryText}" FontSize="15" Foreground="#2B8F27" />
+                       Text="{Binding OverviewProcessSummaryText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
             <Button AutomationProperties.Name="View all processes" Canvas.Left="630" Canvas.Top="729" Width="170" Height="31"
                     Click="ViewAllProcesses_Click" Style="{StaticResource SkinHitTarget}" />
 
 
             <!-- The small frame is relabelled because Monix does not measure GPU frame-time. -->
             <TextBlock Canvas.Left="819" Canvas.Top="573" Width="64" Height="26"
-                       Text="{Binding GpuFrameTimeText}" FontSize="21" Foreground="#43F43A" />
+                       Text="{Binding GpuFrameTimeText}" FontSize="21" Foreground="{StaticResource MonixFontColor}" />
 
             <!-- Memory instrument uses the real installed and used memory values. -->
             <TextBlock Canvas.Left="819" Canvas.Top="681" Width="235" Height="20"
-                       Text="{Binding MemoryUsageText}" FontSize="15" Foreground="#43F43A" />
+                       Text="{Binding MemoryUsageText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
             <controls:ReferenceGauge Canvas.Left="822" Canvas.Top="708" Width="229" Height="17"
                                      Value="{Binding RamPercent}" />
             <TextBlock Canvas.Left="821" Canvas.Top="730" Width="228" Height="16"
-                       Text="{Binding MemoryCapacityText}" FontSize="15" Foreground="#2B8F27" />
+                       Text="{Binding MemoryCapacityText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
 
             <!-- Live Windows Event Log sample; providers are grouped by their actual source category. -->
             <ItemsControl Canvas.Left="1080" Canvas.Top="135" Width="405" Height="240"
@@ -239,10 +242,10 @@
                                 <ColumnDefinition Width="82" />
                                 <ColumnDefinition Width="173" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding TimeText}" FontSize="15" Foreground="#43F43A" />
-                            <TextBlock Grid.Column="1" Text="{Binding LevelTag}" FontSize="15" Foreground="#43F43A" />
-                            <TextBlock Grid.Column="2" Text="{Binding CategoryTag}" FontSize="15" Foreground="#43F43A" />
-                            <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding TimeText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
+                            <TextBlock Grid.Column="1" Text="{Binding LevelTag}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
+                            <TextBlock Grid.Column="2" Text="{Binding CategoryTag}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
+                            <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="15" Foreground="{StaticResource MonixFontColor}" TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -287,16 +290,16 @@
                         <Grid Height="19">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="88" />
-                                <ColumnDefinition Width="148" />
+                                <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="80" />
-                                <ColumnDefinition Width="65" />
+                                <ColumnDefinition Width="125" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Time}" FontSize="15" Foreground="#43F43A" />
-                            <TextBlock Grid.Column="1" Text="{Binding Source}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{Binding Level}" FontSize="15" Foreground="{Binding LevelBrush}" />
-                            <TextBlock Grid.Column="3" Text="{Binding Id}" FontSize="15" Foreground="#43F43A" />
-                            <TextBlock Grid.Column="4" Text="{Binding Message}" FontSize="15" Foreground="#43F43A" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding TimeDisplayText}" FontSize="15" Foreground="#A1B99A" />
+                            <TextBlock Grid.Column="1" Text="{Binding SystemTagDisplayText}" FontSize="15" Foreground="{Binding AreaBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding LevelTagDisplayText}" FontSize="15" Foreground="{Binding LevelBrush}" />
+                            <TextBlock Grid.Column="3" Text="{Binding EventIdDisplayText}" FontSize="15" Foreground="{Binding AreaBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="4" Text="{Binding MessageDisplayText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" TextTrimming="CharacterEllipsis" />
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -322,9 +325,13 @@
             <Button Canvas.Left="1455" Canvas.Top="25" Width="46" Height="49"
                     Click="Close_Click" Style="{StaticResource SkinHitTarget}" />
 
-            <!-- Shared glass, scanline, aperture-grille and phosphor treatment. -->
-            <controls:CrtScreenEffects Canvas.Left="0" Canvas.Top="0" Width="1536" Height="1024" />
                     </Canvas>
+            <!-- The CRT effect belongs to the composition Grid, not the live-text Canvas:
+                 this makes the reference bitmap and every live glyph share one warp. -->
+            <controls:CrtScreenEffects Width="1536" Height="1024"
+                                       ShaderPreset="{Binding RetroShaderPreset}"
+                                       ShaderIntensity="{Binding RetroShaderIntensity}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Grid>
     </Viewbox>
 </UserControl>

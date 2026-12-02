@@ -162,25 +162,42 @@ public sealed class LiveGraph : FrameworkElement
             return;
 
         var plotBackground = PlotBrush ?? PlotBackground;
-        var gridPen = GridBrush is null ? GridPen : CreatePen(GridBrush, 0.8, DashStyles.Dot);
+        var gridBrush = GridBrush;
+        var gridPen = gridBrush is null ? GridPen : CreatePen(gridBrush, 0.8, DashStyles.Dot);
+        var gridColor = gridBrush is SolidColorBrush solidGrid
+            ? solidGrid.Color
+            : Color.FromRgb(0x17, 0x43, 0x21);
+        var minorGridPen = CreatePen(
+            CreateBrush(Color.FromArgb(0x48, gridColor.R, gridColor.G, gridColor.B)),
+            0.5, DashStyles.Dot);
         var borderPen = PlotBorderBrush is null ? BorderPen : CreatePen(PlotBorderBrush, 1);
         var scanlinePen = ScanlineBrush is null ? ScanlinePen : CreatePen(ScanlineBrush, 0.5);
         var bounds = new Rect(0.5, 0.5, width - 1, height - 1);
         drawingContext.DrawRectangle(plotBackground, borderPen, bounds);
 
-        for (var row = 1; row <= 3; row++)
+        // A restrained instrument graticule; subdivision tint follows the selected theme.
+        var majorGridPen = gridPen;
+        for (var row = 1; row < 8; row++)
         {
-            var y = height * row / 4.0;
-            drawingContext.DrawLine(gridPen, new Point(1, y), new Point(width - 1, y));
+            var y = Math.Round(height * row / 8.0) + 0.5;
+            drawingContext.DrawLine(row % 2 == 0 ? majorGridPen : minorGridPen,
+                new Point(1, y), new Point(width - 1, y));
+            if (row % 2 == 0)
+            {
+                drawingContext.DrawLine(majorGridPen, new Point(1, y - 1.5), new Point(4, y - 1.5));
+                drawingContext.DrawLine(majorGridPen, new Point(width - 4, y - 1.5), new Point(width - 1, y - 1.5));
+            }
         }
 
-        for (var column = 1; column <= 4; column++)
+        for (var column = 1; column < 10; column++)
         {
-            var x = Math.Round(width * column / 5.0) + 0.5;
-            drawingContext.DrawLine(gridPen, new Point(x, 1), new Point(x, height - 1));
+            var x = Math.Round(width * column / 10.0) + 0.5;
+            drawingContext.DrawLine(column % 2 == 0 ? majorGridPen : minorGridPen,
+                new Point(x, 1), new Point(x, height - 1));
         }
 
-        for (var y = 2.5; y < height - 1; y += 3)
+        // Scanlines remain subtle; they should texture the phosphor, not obscure telemetry.
+        for (var y = 2.5; y < height - 1; y += 4)
             drawingContext.DrawLine(scanlinePen, new Point(1, y), new Point(width - 1, y));
 
         if (Values is null)
@@ -200,29 +217,14 @@ public sealed class LiveGraph : FrameworkElement
                     if (double.IsFinite(sample))
                         samples.Add(sample);
                 }
-                catch (FormatException)
-                {
-                }
-                catch (InvalidCastException)
-                {
-                }
-                catch (OverflowException)
-                {
-                }
+                catch (FormatException) { }
+                catch (InvalidCastException) { }
+                catch (OverflowException) { }
             }
         }
-        catch (InvalidOperationException)
-        {
-            return;
-        }
-        catch (ArgumentException)
-        {
-            return;
-        }
-        catch (NotSupportedException)
-        {
-            return;
-        }
+        catch (InvalidOperationException) { return; }
+        catch (ArgumentException) { return; }
+        catch (NotSupportedException) { return; }
 
         if (samples.Count == 0)
             return;
@@ -254,48 +256,74 @@ public sealed class LiveGraph : FrameworkElement
         }
 
         var lineBrush = LineBrush ?? Brushes.LimeGreen;
-        var plotHeight = Math.Max(1, height - 8);
-        var plotWidth = Math.Max(1, width - 8);
+        var lineColor = lineBrush is SolidColorBrush solid
+            ? solid.Color
+            : Color.FromRgb(0x43, 0xF4, 0x3A);
+        var plotInset = 4.0;
+        var plotHeight = Math.Max(1, height - plotInset * 2);
+        var plotWidth = Math.Max(1, width - plotInset * 2);
         var points = new Point[samples.Count];
 
         for (var index = 0; index < samples.Count; index++)
         {
             var x = samples.Count == 1
                 ? width / 2.0
-                : 4 + plotWidth * index / (samples.Count - 1.0);
+                : plotInset + plotWidth * index / (samples.Count - 1.0);
             var normalized = Math.Clamp((samples[index] - min) / (max - min), 0, 1);
-            var y = height - 4 - normalized * plotHeight;
+            var y = height - plotInset - normalized * plotHeight;
             points[index] = new Point(Math.Round(x) + 0.5, Math.Round(y) + 0.5);
         }
 
-        if (points.Length == 1)
-        {
-            drawingContext.DrawRectangle(lineBrush, null,
-                new Rect(points[0].X, points[0].Y, 1, 1));
-            return;
-        }
-
-        var geometry = new StreamGeometry();
-        using (var context = geometry.Open())
+        var trace = new StreamGeometry();
+        using (var context = trace.Open())
         {
             context.BeginFigure(points[0], false, false);
             for (var index = 1; index < points.Length; index++)
             {
-                // Oscilloscope-style horizontal sweep followed by a vertical sample transition.
+                // Stair-step sampling mirrors period digital oscilloscopes.
                 context.LineTo(new Point(points[index].X, points[index - 1].Y), true, false);
                 context.LineTo(points[index], true, false);
             }
         }
-        geometry.Freeze();
+        trace.Freeze();
 
-        var linePen = new Pen(lineBrush, 0.9)
+        // Low-opacity area phosphor adds depth without turning the graph into a modern chart.
+        var fill = new StreamGeometry();
+        using (var context = fill.Open())
         {
-            StartLineCap = PenLineCap.Square,
-            EndLineCap = PenLineCap.Square
-        };
-        if (linePen.CanFreeze)
-            linePen.Freeze();
-        drawingContext.DrawGeometry(null, linePen, geometry);
+            context.BeginFigure(new Point(points[0].X, height - 1.5), true, true);
+            context.LineTo(points[0], true, false);
+            for (var index = 1; index < points.Length; index++)
+            {
+                context.LineTo(new Point(points[index].X, points[index - 1].Y), true, false);
+                context.LineTo(points[index], true, false);
+            }
+            context.LineTo(new Point(points[^1].X, height - 1.5), true, false);
+        }
+        fill.Freeze();
+
+        var fillBrush = CreateBrush(Color.FromArgb(0x16, lineColor.R, lineColor.G, lineColor.B));
+        drawingContext.DrawGeometry(fillBrush, null, fill);
+
+        var glowPen = CreatePen(
+            CreateBrush(Color.FromArgb(0x35, lineColor.R, lineColor.G, lineColor.B)),
+            2.6);
+        var tracePen = CreatePen(lineBrush, 1.0);
+        drawingContext.DrawGeometry(null, glowPen, trace);
+        drawingContext.DrawGeometry(null, tracePen, trace);
+
+        // Live sample marker and a short phosphor persistence tail identify the newest reading.
+        var current = points[^1];
+        drawingContext.DrawEllipse(
+            CreateBrush(Color.FromArgb(0x30, lineColor.R, lineColor.G, lineColor.B)),
+            null, current, 4.0, 4.0);
+        drawingContext.DrawEllipse(
+            CreateBrush(Color.FromArgb(0xE0, lineColor.R, lineColor.G, lineColor.B)),
+            null, current, 1.0, 1.0);
+
+        drawingContext.DrawLine(
+            CreatePen(CreateBrush(Color.FromArgb(0x65, lineColor.R, lineColor.G, lineColor.B)), 0.6, DashStyles.Dash),
+            new Point(current.X, 1), new Point(current.X, height - 1));
     }
 
     private static Brush CreateBrush(Color color)

@@ -28,7 +28,7 @@ public static class WindowsEventLogReader
                      "$items=@(Get-WinEvent -LogName System,Application -MaxEvents " +
                      maximumCount.ToString(System.Globalization.CultureInfo.InvariantCulture) +
                      " | ForEach-Object { [PSCustomObject]@{ " +
-                     "Channel=$_.LogName; Id=$_.Id; Level=$_.LevelDisplayName; " +
+                     "Channel=$_.LogName; Id=$_.Id; RecordId=$_.RecordId; Level=$_.LevelDisplayName; " +
                      "Timestamp=$_.TimeCreated.ToString('dd/MM/yyyy HH:mm:ss'); " +
                      "Provider=$_.ProviderName; " +
                      "Message=(($_.Message -replace '[\\r\\n]+',' ').Trim()) } }); " +
@@ -152,7 +152,8 @@ public static class WindowsEventLogReader
             string.IsNullOrWhiteSpace(Read("Level")) ? "Information" : Read("Level"),
             Read("Timestamp"),
             Read("Provider"),
-            Read("Message")));
+            Read("Message"),
+            Read("RecordId")));
     }
 }
 
@@ -162,4 +163,5 @@ public sealed record WindowsEventEntry(
     string Level,
     string Timestamp,
     string Provider,
-    string Message);
+    string Message,
+    string RecordId);

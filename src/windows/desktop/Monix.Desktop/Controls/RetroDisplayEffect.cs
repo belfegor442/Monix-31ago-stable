@@ -7,10 +7,9 @@ using System.Windows.Media.Effects;
 namespace Monix.Desktop.Controls;
 
 /// <summary>
-/// Single-pass WPF CRT display shader. Time is animated by WPF so temporal
-/// beam/flicker components remain active even when the UI data is static.
-/// True frame-history phosphor persistence requires a multi-target renderer;
-/// this pass models the phosphor's spatial decay without claiming frame feedback.
+/// Single-pass WPF CRT shader with a continuously animated time parameter.
+/// The shader animates scan/flicker components independently of telemetry.
+/// It does not retain previous UI frames; no temporal render-target history is active.
 /// </summary>
 public sealed class RetroDisplayEffect : ShaderEffect
 {

@@ -210,7 +210,6 @@ internal static class Program
             Record("ADVERSARIAL | Backup detector concurrency", false, $"{ex.GetType().Name}: {ex.Message}");
         }
     }
-
     private static void TestFriendlyLogPresentation()
     {
         try
@@ -2238,6 +2237,37 @@ internal static class Program
                 percentagesValid,
                 $"CPU={second.CpuPercent:0.0}; RAM={second.RamPercent:0.0}; DISK={second.DiskPercent:0.0}; GPU={(second.GpuPercent.HasValue ? second.GpuPercent.Value.ToString("0.0") : "N/D")}");
 
+            var cpuLoadSampleValid = second.CpuLoadAvailable && IsPercent(second.CpuPercent);
+            Record(
+                "CPU telemetry marks the first baseline as unavailable and reports a measured load afterwards",
+                cpuLoadSampleValid,
+                $"Available={second.CpuLoadAvailable}; CPU={second.CpuPercent:0.0}%.");
+
+            var cpuClockValid = !second.CpuClockMHz.HasValue ||
+                                (double.IsFinite(second.CpuClockMHz.Value) &&
+                                 second.CpuClockMHz.Value > 0 &&
+                                 second.CpuClockMHz.Value < 10000);
+            Record(
+                "CPU current clock is either a valid measured frequency or explicitly unavailable",
+                cpuClockValid,
+                $"CPU clock={(second.CpuClockMHz.HasValue ? second.CpuClockMHz.Value.ToString("0") + " MHz" : "N/D")}",
+                skip: !second.CpuClockMHz.HasValue);
+
+            var cpuLoadSourceValid = second.CpuLoadAvailable
+                ? second.CpuLoadSource is "SYSTEM" or "LHM"
+                : second.CpuLoadSource == "N/D";
+            Record(
+                "CPU load reports the exact native or hardware-provider source",
+                cpuLoadSourceValid,
+                $"Available={second.CpuLoadAvailable}; source={second.CpuLoadSource}.");
+
+            var cpuClockSourceValid = second.CpuClockMHz.HasValue
+                ? second.CpuClockSource is "LHM" or "WINDOWS"
+                : second.CpuClockSource == "N/D";
+            Record(
+                "CPU clock reports the exact LHM or Windows power-information source",
+                cpuClockSourceValid,
+                $"Clock={(second.CpuClockMHz.HasValue ? second.CpuClockMHz.Value.ToString("0") + " MHz" : "N/D")}; source={second.CpuClockSource}.");
             var memoryValid = second.MemoryTotalBytes > 0 &&
                               second.MemoryUsedBytes <= second.MemoryTotalBytes;
             Record(

@@ -10,7 +10,7 @@
         WindowStyle="None" ResizeMode="CanResize"
         FontFamily="{DynamicResource MonixFont}" FontSize="8" FontWeight="Bold"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased"
         Loaded="Window_OnLoaded">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="34.67" ResizeBorderThickness="6"
@@ -960,7 +960,7 @@
                                     <StackPanel><TextBlock Text="FONT CONTROLS" Foreground="{StaticResource MonixFontColor}" FontSize="9.6" /><TextBlock x:Name="FontStatusLabel" Text="FONT 07 / 12 · F9 TO CYCLE" Foreground="{StaticResource MonixFontColor}" Margin="0,5.33,0,8" /><StackPanel Orientation="Horizontal"><Button Content="PREVIOUS" Click="FontPrevious_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="NEXT" Click="FontNext_Click" Style="{StaticResource TinyButton}" Margin="0,0,4,0" /><Button Content="RESET" Click="FontReset_Click" Style="{StaticResource TinyButton}" /></StackPanel><Button Content="OPEN FONT MANAGER" Click="FontManager_Click" Style="{StaticResource TinyButton}" Height="25.33" Margin="0,12,0,0" Foreground="{StaticResource MonixFontColor}" BorderBrush="{StaticResource CrtRed}" /></StackPanel>
                                 </Border>
                                 <Border Grid.Column="1" Style="{StaticResource PanelFrame}" Padding="9.33">
-                                    <StackPanel><TextBlock Text="RENDERING PROFILE" Foreground="{StaticResource MonixFontColor}" FontSize="9.6" /><TextBlock Text="Grayscale antialiasing · ideal text metrics" Margin="0,8,0,0" /><TextBlock Text="12 embedded terminal typefaces" /><TextBlock Text="No global Windows font installation" /><TextBlock Text="F9 cycles to the next installed face" /><TextBlock Text="All changes remain local to Monix" /></StackPanel>
+                                    <StackPanel><TextBlock Text="RENDERING PROFILE" Foreground="{StaticResource MonixFontColor}" FontSize="9.6" /><TextBlock Text="Pixel-aligned text · crisp glyph edges" Margin="0,8,0,0" /><TextBlock Text="12 embedded terminal typefaces" /><TextBlock Text="No global Windows font installation" /><TextBlock Text="F9 cycles to the next installed face" /><TextBlock Text="All changes remain local to Monix" /></StackPanel>
                                 </Border>
                             </Grid>
                         </Grid>
@@ -1251,6 +1251,13 @@
                     </Grid>
                 </Border>
             </Grid>
+            <!-- Full-surface CRT pass: the host attaches its shader to this root Grid, so text, graphs, panels, overlays and navigation share one raster. -->
+            <controls:CrtScreenEffects x:Name="CrtDisplayEffects"
+                                       ShaderPreset="Green"
+                                       ShaderIntensity="72"
+                                       HorizontalAlignment="Stretch"
+                                       VerticalAlignment="Stretch"
+                                       Panel.ZIndex="10000" />
         </Grid>
     </Border>
 </Window>

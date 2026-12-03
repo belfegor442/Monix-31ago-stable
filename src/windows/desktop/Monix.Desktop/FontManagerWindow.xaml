@@ -11,7 +11,7 @@
         FontFamily="{DynamicResource MonixFont}"
         FontSize="11.66" FontWeight="Bold"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased"
         PreviewKeyDown="Window_OnPreviewKeyDown">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="28" ResizeBorderThickness="6"

@@ -125,10 +125,23 @@ public sealed class SystemTelemetryService : IDisposable
         }
 
         var processes = _processMetricsCache;
-        var cpu = hardware is { CpuLoad: >= 0 } ? hardware.CpuLoad : ReadCpuLoad();
-        var cpuClockMHz = hardware is { CpuClockMHz: > 0 }
-            ? hardware.CpuClockMHz
+                var systemCpuLoad = ReadCpuLoad();
+        double? hardwareCpuLoad = hardware is { CpuLoad: >= 0 } && double.IsFinite(hardware.CpuLoad)
+            ? hardware.CpuLoad
+            : null;
+        double? cpu = systemCpuLoad ?? hardwareCpuLoad;
+        var cpuLoadAvailable = cpu.HasValue && double.IsFinite(cpu.Value);
+        var cpuLoadSource = systemCpuLoad.HasValue
+            ? "SYSTEM"
+            : hardwareCpuLoad.HasValue ? "LHM" : "N/D";
+        var hardwareCpuClockAvailable = hardware is { CpuClockMHz: > 0 } &&
+                                        double.IsFinite(hardware.CpuClockMHz);
+        var cpuClockMHz = hardwareCpuClockAvailable
+            ? hardware!.CpuClockMHz
             : _cpuClockMHzCache;
+        var cpuClockSource = hardwareCpuClockAvailable
+            ? "LHM"
+            : _cpuClockMHzCache is > 0 ? "WINDOWS" : "N/D";
         // Prefer the vendor GPU Core sensor when available. On this host it is
         // backed by NVIDIA's driver telemetry and matches nvidia-smi; the Windows
         // per-process GPU Engine counters are retained as a fallback because they
@@ -138,7 +151,7 @@ public sealed class SystemTelemetryService : IDisposable
             _gpuPerformanceCounters.ReadPercent());
 
         return new SystemTelemetrySnapshot(
-            CpuPercent: ClampPercent(cpu),
+            CpuPercent: ClampPercent(cpu.GetValueOrDefault()),
             RamPercent: memory.Percent,
             GpuPercent: gpu is null ? null : ClampPercent(gpu.Value),
             DiskPercent: disk.Percent,
@@ -180,7 +193,10 @@ public sealed class SystemTelemetryService : IDisposable
                 reading.Type,
                 reading.Value,
                 reading.Unit)).ToArray() ?? Array.Empty<HardwareSensorMetric>(),
-            Processes: processes);
+            Processes: processes,
+            CpuLoadAvailable: cpuLoadAvailable,
+            CpuLoadSource: cpuLoadSource,
+            CpuClockSource: cpuClockSource);
     }
 
     private bool IsHardwareProviderRunning()
@@ -293,10 +309,10 @@ public sealed class SystemTelemetryService : IDisposable
         }
     }
 
-    private double ReadCpuLoad()
+    private double? ReadCpuLoad()
     {
         if (!GetSystemTimes(out var idle, out var kernel, out var user))
-            return 0;
+            return null;
 
         var idleNow = ToUInt64(idle);
         var kernelNow = ToUInt64(kernel);
@@ -307,7 +323,7 @@ public sealed class SystemTelemetryService : IDisposable
             _previousKernel = kernelNow;
             _previousUser = userNow;
             _hasCpuBaseline = true;
-            return 0;
+            return null;
         }
 
         var idleDelta = idleNow - _previousIdle;
@@ -316,8 +332,8 @@ public sealed class SystemTelemetryService : IDisposable
         _previousKernel = kernelNow;
         _previousUser = userNow;
 
-        if (totalDelta == 0)
-            return 0;
+        if (totalDelta == 0 || idleDelta > totalDelta)
+            return null;
 
         return Math.Clamp((totalDelta - idleDelta) * 100.0 / totalDelta, 0, 100);
     }
@@ -909,7 +925,10 @@ public sealed record SystemTelemetrySnapshot(
     int HardwareSensorCount,
     bool HardwareProviderAvailable,
     IReadOnlyList<HardwareSensorMetric> HardwareSensors,
-    IReadOnlyList<ProcessMetric> Processes);
+    IReadOnlyList<ProcessMetric> Processes,
+    bool CpuLoadAvailable = true,
+    string CpuLoadSource = "N/D",
+    string CpuClockSource = "N/D");
 
 internal sealed class PdhCounterSet : IDisposable
 {

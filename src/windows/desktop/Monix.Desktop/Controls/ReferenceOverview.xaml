@@ -22,8 +22,8 @@
         </DrawingBrush>
         <Style TargetType="{x:Type TextBlock}">
             <Setter Property="FontFamily" Value="{DynamicResource MonixFont}" />
-            <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
             <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
         </Style>
@@ -218,9 +218,34 @@
                     Click="ViewAllProcesses_Click" Style="{StaticResource SkinHitTarget}" />
 
 
-            <!-- The small frame is relabelled because Monix does not measure GPU frame-time. -->
-            <TextBlock Canvas.Left="819" Canvas.Top="573" Width="64" Height="26"
-                       Text="{Binding GpuFrameTimeText}" FontSize="21" Foreground="{StaticResource MonixFontColor}" />
+            <!-- Reuse the unused instrument bay for measured thermal telemetry; Monix does not expose GPU frame time. -->
+            <Border Canvas.Left="818" Canvas.Top="548" Width="242" Height="126"
+                    Background="{StaticResource CrtMaskTexture}" BorderBrush="{StaticResource CrtGreen}"
+                    BorderThickness="1" Padding="8,6">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="20" />
+                        <RowDefinition Height="1" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="THERMAL STATUS / LIVE" FontSize="14"
+                               Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" />
+                    <Border Grid.Row="1" Background="{StaticResource CrtGreen}" />
+                    <Grid Grid.Row="2" Margin="0,5,0,1">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="CPU PACKAGE" FontSize="13" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding CpuTemperatureValueText, StringFormat={}{0} °C}" FontSize="17"
+                                   Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" />
+                    </Grid>
+                    <Grid Grid.Row="3" Margin="0,1,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="GPU CORE" FontSize="13" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding GpuTemperatureValueText, StringFormat={}{0} °C}" FontSize="17"
+                                   Foreground="{StaticResource MonixFontColor}" VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </Border>
 
             <!-- Memory instrument uses the real installed and used memory values. -->
             <TextBlock Canvas.Left="819" Canvas.Top="681" Width="235" Height="20"

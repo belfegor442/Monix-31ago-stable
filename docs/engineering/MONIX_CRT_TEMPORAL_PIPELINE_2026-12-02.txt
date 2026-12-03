@@ -1,0 +1,190 @@
+MONIX — CRT TEMPORAL PIPELINE
+Engineering progress record
+2026-12-02
+
+1. WORK COMPLETED
+
+A separate native multipass shader package has been added under:
+runtime/Shaders/MonixNative/
+
+Files:
+- MONIX_CRT_TEMPORAL.slangp
+- Passes/PhosphorHistory.slang
+- Passes/BloomHorizontal.slang
+- Passes/BloomVertical.slang
+- Passes/CRTComposite.slang
+- validate-pipeline.ps1
+- Build/*.glsl and Build/*.spv (generated validation outputs)
+
+The existing WPF shader files and the existing user changes were not overwritten by this work.
+
+2. PIPELINE DESIGN
+
+Pass 0 — PhosphorHistory
+- Reads the current source and the previous frame's own pass output.
+- Uses FrameTimeDelta in microseconds.
+- Converts source RGB to linear light before accumulation.
+- Applies per-channel exponential decay constants:
+  red 85 ms, green 115 ms, blue 72 ms.
+- Uses max(current emission, decayed previous energy) to avoid the brightness runaway that an additive recurrence would create on static UI.
+- Uses an R16G16B16A16_SFLOAT framebuffer.
+
+Pass 1 — BloomHorizontal
+- Bright-pass threshold 0.68 in linear light.
+- Five-tap horizontal weighted kernel.
+- Half-resolution floating-point target.
+
+Pass 2 — BloomVertical
+- Five-tap vertical weighted kernel.
+- Completes a separable two-dimensional bloom filter.
+- Half-resolution floating-point target.
+
+Pass 3 — CRTComposite
+- Aperture-grille RGB triads.
+- Gaussian-like beam/scanline profile.
+- Subtle field modulation and low-amplitude frame modulation.
+- Barrel glass distortion.
+- Edge vignette.
+- Bloom/halation composite.
+- Converts the final linear-light result back to display encoding.
+
+3. VALIDATION
+
+Slang compiler:
+- 4 shader sources split into their required vertex and fragment stages.
+- 8 stage compilations passed.
+- SPIR-V output generated for all 8 stages.
+- Preset references: 4/4 present.
+- Temporal feedback declaration: present.
+- Floating-point history target: enabled.
+- Validation script result: 14 checks passed, 0 failures.
+
+WPF regression suite:
+- 125 PASS
+- 0 FAIL
+- 1 SKIP
+- Exit code 0
+
+The skipped test is the unrelated AMD Ryzen Master live-source integration probe; no live source path was configured.
+
+4. IMPORTANT INTEGRATION BOUNDARY
+
+This package is a compiled, validated multipass Slang reference pipeline. It is not yet connected to the running Monix WPF renderer.
+
+The current production UI uses WPF ShaderEffect with Direct3D pixel shader model 3.0. That API is a single-pass effect surface and does not provide the previous-frame render target required by PassFeedback. Therefore the new .slangp file must not be described as active in Monix yet.
+
+The project has no current D3D11/D3DImage render host or Slang preset runtime. A D3D11 child HWND hosted in WPF would introduce the airspace limitation and could cover WPF controls. The integration decision must preserve normal WPF composition and all interactive UI layers.
+
+5. NEXT ENGINEERING WORK
+
+Preferred investigation path:
+A. Prototype a WPF-composited Direct3D interop surface without changing the production window.
+B. Validate D3D9Ex/D3DImage sharing and render-target feedback, since D3DImage exposes a Direct3D 9 surface.
+C. Benchmark WPF visual capture/upload at the actual Monix window size before adopting it; reject any approach that causes sustained UI stalls.
+D. If the composition bridge is too expensive or cannot preserve input/accessibility, move the UI rendering boundary to a GPU-native composition surface rather than placing a child HWND over WPF.
+E. Implement a ping-pong history buffer, resize/device-loss handling, frame-time clamping, reset-on-preset-change, and deterministic cleanup.
+F. Only then bind the temporal shader passes to the real Monix UI and validate a captured live window.
+
+6. MACHINE STATE DURING THIS WORK
+
+- Discord, Chrome, Medal, Voicemod, Razer Cortex, Razer Central, Rainmeter and Wallpaper Engine remain closed.
+- Monix (PID 27780) and Monix.Hw (PID 18704) remain running.
+- Roblox (PID 4968) and Steam (PID 19792) were preserved.
+- NVIDIA Broadcast was preserved.
+- Last observed free physical RAM: 18.63 GB of 31.1 GB.
+- Monix working set: approximately 517 MB at snapshot time.
+
+No production executable was replaced. No running Monix process was terminated. No git commit, reset, checkout or cleanup was performed.
+
+7. WINDOWS INTEROP PROTOTYPE UPDATE
+
+A DirectX 11 shader source set has also been added:
+runtime/Shaders/MonixNative/DirectX11/
+
+- PhosphorHistory.hlsl
+- BloomHorizontal.hlsl
+- BloomVertical.hlsl
+- CRTComposite.hlsl
+
+The Slang compiler generated Direct3D 11 DXBC shader model 5.0 binaries for all four passes:
+- 8/8 vertex and pixel shader compilations passed.
+- 0 compilation failures.
+- Build outputs are under MonixNative/Build/*.dxbc.
+
+A separate, isolated WPF interop probe was created:
+runtime/Shaders/MonixNative/InteropProbe/
+
+- Uses Vortice.Direct3D9 3.8.3.
+- Targets .NET 10 Windows x64.
+- Creates a Direct3D 9Ex device and a non-lockable A8R8G8B8 render target.
+- Hands the IDirect3DSurface9 pointer to WPF D3DImage using SetBackBuffer.
+- Includes a WPF text overlay to verify normal composition when executed.
+
+The probe compiles successfully with 0 warnings and 0 errors. It has not been launched on the user's desktop, so runtime device creation and visual composition are not yet claimed as verified. It is isolated from the production Monix project and does not add any dependency to the production csproj.
+
+8. D3D9EX / D3DIMAGE RUNTIME SMOKE UPDATE
+
+The isolated InteropProbe was launched minimized to avoid interrupting the active Roblox session.
+Observed:
+- WPF probe process stayed alive and Responding=True.
+- Direct3D9Ex device creation completed without an unhandled exception.
+- Non-lockable A8R8G8B8 render-target creation completed.
+- D3DImage.SetBackBuffer and AddDirtyRect completed.
+- WPF window closed gracefully.
+- Probe cleanup exit code: 0.
+- Production Monix and Roblox processes were not touched.
+
+This verifies device/surface/back-buffer initialization at runtime. It does not yet verify the rendered pixels visually, shader execution, frame-history feedback, or the performance of capturing the actual WPF visual tree.
+
+9. DIRECT3D 9 PIXEL-SHADER BACKEND
+
+Because WPF D3DImage requires an IDirect3DSurface9 back buffer, an additional Direct3D 9 shader set was authored for the actual composition bridge rather than relying only on the newer Direct3D 11 shader model.
+
+Added:
+runtime/Shaders/MonixNative/DirectX9/
+- PhosphorHistory.ps3.hlsl
+- BloomHorizontal.ps3.hlsl
+- BloomVertical.ps3.hlsl
+- CRTComposite.ps3.hlsl
+- validate-directx9.ps1
+
+FXC compiled all four to pixel shader model 3.0:
+- 4/4 PS_3_0 shaders passed.
+- 0 compilation failures.
+- Compiled outputs: MonixNative/Build/*.ps.
+
+This is the compatible shader model for the D3D9Ex composition path. The pass sources now exist for Slang/SPIR-V, Direct3D 11 SM5.0, and Direct3D 9 PS_3_0. The D3D9 shader binaries have not yet been executed through a live multipass render graph.
+
+10. D3D9EX FLOATING-POINT TARGET CAPABILITY
+
+The first framework-dependent launch of the .NET 10 probe failed because the machine-wide runtime installation contains .NET 8 only. This was an environment/runtime packaging issue, not a D3D failure. The probe was republished self-contained for win-x64 and rerun successfully; no global .NET installation was changed.
+
+The self-contained runtime probe confirmed:
+- D3D9Ex device creation: PASS.
+- A8R8G8B8 D3DImage back buffer: PASS.
+- A16B16G16R16F render-target surface: SUPPORTED.
+- A16B16G16R16F render-target texture and level-0 surface: SUPPORTED.
+- WPF D3DImage window: Responding=True.
+- Graceful close and resource cleanup: PASS.
+
+This removes the main format uncertainty for the temporal feedback buffers: the device can create floating-point render-target textures suitable for the phosphor history and bloom passes.
+
+11. LIVE VISUAL CAPTURE — 2026-12-02
+
+Captured the actual running Monix top-level window without activating, resizing, or closing it.
+Window bounds: 1024 x 683 at desktop coordinates (768,339).
+Desktop: 2560 x 1440.
+
+Evidence directory:
+runtime/Shaders/MonixNative/Evidence/MonixWindowCapture/
+
+Files:
+- monix_00.png ... monix_11.png — 12 PNG frames at 2 fps.
+- monix_live_capture.mp4 — direct 6-second desktop capture at 10 fps, H.264, 1280x854.
+- monix_live_capture.gif — animated GIF derived from the live capture.
+- monix_contact_sheet.png — six sampled frames in a contact sheet.
+- monix_preview.gif / monix_preview.mp4 — earlier frame-sequence previews.
+
+The captured window is responsive and visible. The contact sheet shows that the UI content remains static during the six-second capture; this is expected for an idle screen and does not demonstrate CRT persistence or motion. The captured content includes visible placeholder-image tiles, so this is a diagnostic capture of the current UI, not a finished CRT showcase.
+
+No production renderer changes were made for capture. The temporal CRT shaders remain a separate, compiled prototype and are not active in this captured production window.

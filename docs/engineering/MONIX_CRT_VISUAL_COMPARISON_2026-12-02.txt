@@ -1,0 +1,51 @@
+MONIX — CRT VISUAL COMPARISON / MOTION REFERENCE
+Date: 2026-12-02
+Status: Diagnostic reference assets generated; NOT a production renderer validation.
+
+1. OUTPUTS
+Location:
+D:\North Assembly\Monix\runtime\Shaders\MonixNative\Evidence\CRTComparison\
+
+- crt_comparison.png
+  1440 x 640 comparison sheet with six panels:
+  01 source signal
+  02 scanline overlay
+  03 phosphor-mask approximation
+  04 bloom/halation approximation
+  05 temporal frame-mix reference
+  06 composite approximation
+- crt_motion_reference.mp4
+  960 x 640, H.264, 24 fps, 6 seconds.
+- crt_motion_reference.gif
+  720 x 480, GIF, 12.5 fps, 6 seconds.
+- build-crt-reference.ps1
+  Reproducible FFmpeg filtergraph used to create the assets.
+
+2. WHAT THIS VALIDATES
+- A repeatable source signal can be used to compare scanline, mask, bloom, temporal mixing and composite treatments.
+- The moving white excitation bar creates a time-varying input, unlike the earlier static capture of the live Monix window.
+- The MP4 and GIF are both six seconds long and were probed after generation.
+- The output is isolated under Evidence; no production executable, live Monix process, user settings or shader runtime was replaced.
+
+3. LIMITATIONS / CORRECTIONS REQUIRED
+- These are FFmpeg post-processing reference renders, not the Direct3D9Ex ping-pong phosphor-history renderer.
+- The temporal panel and motion clip use temporal frame mixing (tmix); they do not prove GPU render-target history feedback, per-channel phosphor decay constants, or WPF D3DImage presentation.
+- The phosphor-mask panel is a coarse grid approximation, not a calibrated RGB triad/aperture-grille model.
+- The bloom/halation comparison branch currently has a visible purple colour cast. It is not accepted as a colour-accurate reference and must be corrected before visual tuning.
+- The composite is deliberately a rough reference pass; it is not approved as the Monix CRT look.
+- Nothing in this test demonstrates that CRT effects are active on the live Monix window.
+
+4. NEXT ENGINEERING GATE
+Implement the Direct3D9Ex multipass test in the isolated InteropProbe:
+A. Generate a real moving source frame.
+B. Render source into a linear-light working texture.
+C. Run phosphor history feedback into alternating history render targets.
+D. Apply separable bloom (horizontal + vertical).
+E. Composite phosphor + bloom with scanlines, mask, curvature, vignette and controlled chromatic offset.
+F. Present the final surface through D3DImage.
+G. Capture multiple frames and verify that the trail decays after the excitation moves/stops.
+H. Measure frame time and validate reset/device-loss handling.
+Only after those checks should the renderer be considered for integration into Monix.
+
+5. SAFETY / SCOPE
+The live Monix process was not stopped. The production renderer and runtime were not modified by this comparison generation. These files are evidence and visual references only.

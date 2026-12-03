@@ -1,0 +1,99 @@
+MONIX — CRT REFINEMENT AND SECOND-PASS VALIDATION
+Date: 2026-12-02
+Final validation build: crt-validation-live4 / win-x64 / .NET 10 self-contained
+
+1. WHY A SECOND PASS WAS NECESSARY
+
+The first validation established that the shader was connected and rendered, but the screenshot still showed excessive phosphor haze and reduced small-text clarity. The flicker explanation also needed correction: 29.97 Hz sampled by a 60 Hz compositor produces a near-static 0.03 Hz beat, not a useful visible refresh modulation. The first report overstated the significance of moving from 59.94 Hz to 29.97 Hz.
+
+2. REFINEMENTS APPLIED
+
+MainWindow.xaml
+- Reconstructed the file from the committed UTF-8 baseline and reapplied only the CRT host insertion. This removed an accidental encoding conversion from an earlier edit.
+- Verified byte-for-byte that removing the inserted CRT block restores the committed baseline.
+- Verified that existing accented Spanish UI strings remain intact.
+- Reduced default CRT intensity to 72%.
+- Kept the Green phosphor preset.
+
+RetroDisplay.hlsl
+- Reduced green preset scanline strength from 0.17 to 0.135.
+- Reduced green phosphor mask from 0.055 to 0.038.
+- Reduced green bloom from 0.28 to 0.205.
+- Reduced green halation from 0.085 to 0.052.
+- Reduced optical softness from 0.035 to 0.022.
+- Reduced spatial-tail contribution from 0.34 to 0.27.
+- Changed the animation carrier to 11.3 Hz with a 2.1 Hz slow component to avoid the near-static 29.97/60 Hz sampling beat.
+- Kept the rolling refresh band and edge-aware text protection.
+
+RetroDisplay.ps
+- Recompiled from the updated HLSL using Windows SDK FXC.
+- Pixel Shader target: ps_3_0.
+- Compiled bytecode: 11,528 bytes.
+- FXC compilation: PASS.
+
+3. BUILD VALIDATION
+
+- Release publish completed successfully.
+- Self-contained win-x64 output:
+  runtime/build/crt-validation-live4/Monix.exe
+- Apphost size: 162,816 bytes.
+- Hardware helper runtime assets copied into the staging output.
+- The original runtime/build/wpf executable was not overwritten.
+
+4. LIVE VISUAL VALIDATION
+
+- Launched the final staged executable as PID 126372.
+- Main window handle available; Responding=True.
+- Window size: 1024 x 683.
+- PrintWindow capture succeeded:
+  runtime/crt-validation-live4.png
+- Captured 24 frames at 60 ms intervals:
+  runtime/crt-frames-live4/frame_00.png ... frame_23.png
+- All 24 full-frame SHA-256 hashes were distinct.
+
+Important interpretation:
+The changing frames establish that the rendered window is updating. They do not, by themselves, prove that the brightness carrier was isolated from live telemetry, graph movement, or other UI animation. No calibrated photometric flicker measurement was performed.
+
+5. AUTOMATED TESTS
+
+WPF smoke suite, rerun after restoring the XAML encoding:
+- 121 PASS
+- 0 FAIL
+- 2 SKIP
+- Exit code: 0
+
+Passing checks include:
+- Embedded shader resource exists and maps correctly.
+- All eight shader presets map to unique IDs.
+- Shader intensity clamps to 0..1.
+- Zero-sized surfaces are protected.
+- The broader WPF, sensor, event, logging, process and network checks passed.
+
+Environment-dependent skips:
+- ETW live process lifecycle: Windows returned 0x800705AA (insufficient resources).
+- AMD Ryzen Master live telemetry: no live CSV source configured.
+
+6. SOURCE INTEGRITY
+
+- MainWindow.xaml was restored from HEAD, then the seven-line CRT host block was reinserted.
+- Removing that block from the final XAML produces an exact text match with the committed baseline.
+- No mojibake remains in the XAML.
+- git diff --check reports no whitespace errors. Git only warns that LF will be normalized to CRLF on a future checkout.
+
+7. REMAINING LIMITATIONS — NOT MARKED AS COMPLETE
+
+- True temporal phosphor persistence is still not implemented. The current shader uses a spatial approximation; it cannot retain the previous frame after an object disappears.
+- A proper afterglow requires a history buffer and ping-pong render targets, then a measured decay test using a bright object that is removed.
+- The WPF effect remains a single-pass shader. No claim is made that this is a full multi-pass CRT renderer.
+- The current visual check is a real application capture, not a calibrated display measurement.
+
+8. PROCESS / DEPLOYMENT SAFETY
+
+- Original process PID 27780 remains untouched.
+- Final staged validation process PID 126372 is running from crt-validation-live4.
+- Earlier test instances PID 114272, 116476 and 125648 were closed.
+- No production executable replacement, installer rebuild, Git commit, push or GitHub release update was performed.
+
+RESULT
+
+The CRT pass is less hazy, more legible, and uses a non-near-static animation carrier. The final staged application launches and renders; the automated suite passes 121/121 executed tests. This is a validated refinement, not a claim that temporal phosphor persistence or final production deployment is complete.

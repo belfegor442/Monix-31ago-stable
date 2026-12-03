@@ -49,7 +49,7 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     float focusSoftness = 0.085;
     float persistenceStrength = 0.10;
     float flickerStrength = 0.0035;
-    float noiseStrength = 0.0015;
+    float noiseStrength = 0.0022;
     float phosphorMode = 0.0;
     float compositeMode = 0.0;
     float arcadeMode = 0.0;
@@ -57,50 +57,51 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     // Display families have different beam, phosphor, mask and glass behaviour.
     if (PresetId < 1.5) // Green monochrome terminal
     {
-        scanStrength = 0.19; maskStrength = 0.025; bloomStrength = 0.13;
-        halationStrength = 0.045; vignetteStrength = 0.15; curvature = 0.009;
-        focusSoftness = 0.085; persistenceStrength = 0.18; phosphorMode = 1.0;
-        flickerStrength = 0.0035;
+        scanStrength = 0.115; maskStrength = 0.026; bloomStrength = 0.145;
+        halationStrength = 0.028; vignetteStrength = 0.105; curvature = 0.0045;
+        focusSoftness = 0.010; persistenceStrength = 0.20; phosphorMode = 1.0;
+        flickerStrength = 0.024;
     }
     else if (PresetId < 2.5) // Amber monochrome terminal
     {
-        scanStrength = 0.17; maskStrength = 0.025; bloomStrength = 0.14;
-        halationStrength = 0.05; vignetteStrength = 0.14; curvature = 0.008;
-        focusSoftness = 0.095; persistenceStrength = 0.19; phosphorMode = 2.0;
-        flickerStrength = 0.004;
+        scanStrength = 0.13; maskStrength = 0.038; bloomStrength = 0.21;
+        halationStrength = 0.055; vignetteStrength = 0.105; curvature = 0.0045;
+        focusSoftness = 0.025; persistenceStrength = 0.27; phosphorMode = 2.0;
+        flickerStrength = 0.016;
     }
     else if (PresetId < 3.5) // Aperture grille / colour computer CRT
     {
-        scanStrength = 0.13; maskStrength = 0.36; bloomStrength = 0.10;
-        halationStrength = 0.045; vignetteStrength = 0.09; curvature = 0.012;
-        convergence = 0.00055; focusSoftness = 0.09; persistenceStrength = 0.12;
+        scanStrength = 0.13; maskStrength = 0.30; bloomStrength = 0.20;
+        halationStrength = 0.07; vignetteStrength = 0.08; curvature = 0.006;
+        convergence = 0.00045; focusSoftness = 0.035; persistenceStrength = 0.25;
+        flickerStrength = 0.007;
     }
     else if (PresetId < 4.5) // Composite television
     {
-        scanStrength = 0.10; maskStrength = 0.07; bloomStrength = 0.12;
-        halationStrength = 0.055; vignetteStrength = 0.075; curvature = 0.014;
-        convergence = 0.00085; focusSoftness = 0.23; persistenceStrength = 0.16;
-        compositeMode = 1.0; noiseStrength = 0.0035;
+        scanStrength = 0.10; maskStrength = 0.075; bloomStrength = 0.22;
+        halationStrength = 0.085; vignetteStrength = 0.07; curvature = 0.007;
+        convergence = 0.00065; focusSoftness = 0.08; persistenceStrength = 0.30;
+        flickerStrength = 0.01; compositeMode = 1.0; noiseStrength = 0.0035;
     }
     else if (PresetId < 5.5) // VGA / DOS monitor
     {
-        scanStrength = 0.075; maskStrength = 0.12; bloomStrength = 0.055;
-        halationStrength = 0.018; vignetteStrength = 0.045; curvature = 0.003;
-        focusSoftness = 0.035; persistenceStrength = 0.07; flickerStrength = 0.0015;
+        scanStrength = 0.075; maskStrength = 0.12; bloomStrength = 0.13;
+        halationStrength = 0.04; vignetteStrength = 0.045; curvature = 0.002;
+        focusSoftness = 0.025; persistenceStrength = 0.18; flickerStrength = 0.005;
     }
     else if (PresetId < 6.5) // Arcade shadow-mask CRT
     {
-        scanStrength = 0.25; maskStrength = 0.30; bloomStrength = 0.22;
-        halationStrength = 0.085; vignetteStrength = 0.22; curvature = 0.034;
-        convergence = 0.0011; focusSoftness = 0.18; persistenceStrength = 0.18;
-        arcadeMode = 1.0; flickerStrength = 0.007; noiseStrength = 0.003;
+        scanStrength = 0.22; maskStrength = 0.27; bloomStrength = 0.32;
+        halationStrength = 0.12; vignetteStrength = 0.18; curvature = 0.02;
+        convergence = 0.0009; focusSoftness = 0.08; persistenceStrength = 0.32;
+        arcadeMode = 1.0; flickerStrength = 0.024; noiseStrength = 0.003;
     }
     else // Professional broadcast monitor
     {
-        scanStrength = 0.11; maskStrength = 0.16; bloomStrength = 0.07;
-        halationStrength = 0.025; vignetteStrength = 0.055; curvature = 0.004;
-        convergence = 0.00020; focusSoftness = 0.045; persistenceStrength = 0.08;
-        flickerStrength = 0.001;
+        scanStrength = 0.11; maskStrength = 0.16; bloomStrength = 0.17;
+        halationStrength = 0.05; vignetteStrength = 0.05; curvature = 0.003;
+        convergence = 0.00020; focusSoftness = 0.025; persistenceStrength = 0.20;
+        flickerStrength = 0.004;
     }
 
     float2 centred = (uv - 0.5) * 2.0;
@@ -123,17 +124,25 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
 
     // Optical spot size: a restrained 3x3 Gaussian, not a generic box blur.
     float3 centre = SampleLinear(safeUv);
+    float3 sampleLeft = SampleLinear(safeUv - float2(texel.x, 0.0));
+    float3 sampleRight = SampleLinear(safeUv + float2(texel.x, 0.0));
+    float3 sampleUp = SampleLinear(safeUv - float2(0.0, texel.y));
+    float3 sampleDown = SampleLinear(safeUv + float2(0.0, texel.y));
     float3 soft =
         centre * 0.40 +
-        (SampleLinear(safeUv + float2(texel.x, 0.0)) +
-         SampleLinear(safeUv - float2(texel.x, 0.0)) +
-         SampleLinear(safeUv + float2(0.0, texel.y)) +
-         SampleLinear(safeUv - float2(0.0, texel.y))) * 0.10 +
+        (sampleLeft + sampleRight + sampleUp + sampleDown) * 0.10 +
         (SampleLinear(safeUv + texel) +
          SampleLinear(safeUv - texel) +
          SampleLinear(safeUv + float2(texel.x, -texel.y)) +
          SampleLinear(safeUv + float2(-texel.x, texel.y))) * 0.05;
-    float3 colour = lerp(raw, soft, focusSoftness * Intensity);
+
+    // Protect high-frequency glyph edges from optical softening. Bloom remains
+    // around bright strokes, but the character core keeps its original detail.
+    float edgeHorizontal = abs(Luma(sampleLeft) - Luma(sampleRight));
+    float edgeVertical = abs(Luma(sampleUp) - Luma(sampleDown));
+    float edgeStrength = saturate(max(edgeHorizontal, edgeVertical) * 2.8);
+    float focusMix = focusSoftness * Intensity * (1.0 - edgeStrength * 0.78);
+    float3 colour = lerp(raw, soft, focusMix);
 
     // Monochrome phosphor coating. The RGB phosphor colour remains a calibrated tint.
     if (phosphorMode > 0.5)
@@ -171,12 +180,13 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     colour *= mask;
 
     // Beam profile: a Gaussian-like line with slight interlace structure.
-    float scanPhase = frac(safeUv.y * ScanlineCount);
+    float scanPhase = frac(safeUv.y * ScanlineCount - TimeSeconds * 0.42);
     float scanDistance = abs(scanPhase - 0.5) * 2.0;
     float beam = exp(-scanDistance * scanDistance * 4.8);
     float scanFactor = 1.0 - (1.0 - beam) * scanStrength * Intensity;
-    float interlace = 1.0 - 0.012 * Intensity *
-        (0.5 + 0.5 * cos(PI * pixelY));
+    float scanlineBreathing = 0.5 + 0.5 * sin(TimeSeconds * 6.2831853 * 0.37 + pixelY * 0.002);
+    float interlace = 1.0 - 0.018 * Intensity * (0.5 + 0.5 * cos(PI * pixelY));
+    scanFactor *= 1.0 - scanlineBreathing * 0.012 * Intensity;
     colour *= scanFactor * interlace;
 
     // Spatial phosphor afterglow: decaying energy below the active beam.
@@ -184,8 +194,8 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     float3 tail1 = SampleLinear(safeUv - float2(0.0, texel.y * 1.35));
     float3 tail2 = SampleLinear(safeUv - float2(0.0, texel.y * 2.70));
     float3 tail3 = SampleLinear(safeUv - float2(0.0, texel.y * 4.05));
-    float3 afterglow = tail1 * 0.48 + tail2 * 0.24 + tail3 * 0.12;
-    colour += afterglow * persistenceStrength * Intensity * 0.16;
+    float3 afterglow = tail1 * 0.55 + tail2 * 0.28 + tail3 * 0.14;
+    colour += afterglow * persistenceStrength * Intensity * 0.22;
 
     // Multi-radius bright-pass approximation of phosphor bloom and glass halation.
     float3 bright = BrightPass(centre, 0.22);
@@ -199,17 +209,31 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
         BrightPass(SampleLinear(safeUv - texel * 3.0), 0.22) * 0.06 +
         BrightPass(SampleLinear(safeUv + float2(texel.x * 3.0, -texel.y * 3.0)), 0.22) * 0.06 +
         BrightPass(SampleLinear(safeUv + float2(-texel.x * 3.0, texel.y * 3.0)), 0.22) * 0.06;
-    colour += bloom * bloomStrength * Intensity;
-    colour += bloom * halationStrength * Intensity * float3(1.0, 0.92, 0.82);
+
+    // Wider halo radii separate phosphor bloom from a simple one-pixel blur.
+    float3 broadHalo =
+        BrightPass(SampleLinear(safeUv + float2(texel.x * 5.0, 0.0)), 0.18) * 0.055 +
+        BrightPass(SampleLinear(safeUv - float2(texel.x * 5.0, 0.0)), 0.18) * 0.055 +
+        BrightPass(SampleLinear(safeUv + float2(0.0, texel.y * 5.0)), 0.18) * 0.055 +
+        BrightPass(SampleLinear(safeUv - float2(0.0, texel.y * 5.0)), 0.18) * 0.055 +
+        BrightPass(SampleLinear(safeUv + float2(texel.x * 8.0, texel.y * 8.0)), 0.18) * 0.035 +
+        BrightPass(SampleLinear(safeUv + float2(-texel.x * 8.0, texel.y * 8.0)), 0.18) * 0.035 +
+        BrightPass(SampleLinear(safeUv + float2(texel.x * 8.0, -texel.y * 8.0)), 0.18) * 0.035 +
+        BrightPass(SampleLinear(safeUv - texel * 8.0), 0.18) * 0.035;
+    float3 totalBloom = bloom + broadHalo;
+    colour += totalBloom * bloomStrength * Intensity;
+    colour += totalBloom * halationStrength * Intensity * float3(1.0, 0.92, 0.82);
 
     // Slow tube brightness instability and a faint rolling refresh band.
-    float mainsFlicker = sin(TimeSeconds * 6.2831853 * 59.94);
-    float slowFlicker = sin(TimeSeconds * 6.2831853 * 7.3 + 1.7);
+    // The 11.3 Hz carrier avoids the near-static 29.97/60 Hz sampling beat.
+    // It produces a subtle, perceptible modulation on a 60 Hz desktop.
+    float mainsFlicker = sin(TimeSeconds * 6.2831853 * 11.3);
+    float slowFlicker = sin(TimeSeconds * 6.2831853 * 2.1 + 1.7);
     float flicker = 1.0 + (mainsFlicker * 0.65 + slowFlicker * 0.35) *
                     flickerStrength * Intensity;
-    float rollingPhase = frac(safeUv.y - TimeSeconds * 0.92);
-    float rollingBar = exp(-pow((rollingPhase - 0.48) * 44.0, 2.0));
-    colour *= flicker * (1.0 + rollingBar * 0.012 * Intensity);
+    float rollingPhase = frac(safeUv.y - TimeSeconds * 0.20);
+    float rollingBar = exp(-pow((rollingPhase - 0.5) * 72.0, 2.0));
+    float refreshBeam = exp(-pow((rollingPhase - 0.5) * 150.0, 2.0));
 
     // Analogue grain is extremely low amplitude; composite and arcade are noisier.
     float noise = (Hash12(floor(safeUv * float2(SurfaceWidth, SurfaceHeight)) +
@@ -221,7 +245,10 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     colour *= 1.0 - vignette * vignetteStrength * Intensity;
 
     // Keep UI text legible: preserve a small amount of the original sharp signal.
-    float3 result = lerp(pow(max(original.rgb, 0.0), 2.2), colour, Intensity);
+    float3 originalLinear = pow(max(original.rgb, 0.0), 2.2);
+    float effectBlend = Intensity * (1.0 - edgeStrength * 0.26);
+    float3 result = lerp(originalLinear, colour, effectBlend);
+    result = lerp(result, originalLinear, edgeStrength * 0.14);
     result = pow(max(result, 0.0), 1.0 / 2.2);
     result *= inside;
 

@@ -127,8 +127,8 @@
         <Setter Property="FontSize" Value="18" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Margin" Value="8,3,4,0" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
     </Style>
 
     <Style x:Key="TinyButton" TargetType="{x:Type Button}">
@@ -566,7 +566,7 @@
     </Style>
     <Style x:Key="SettingsTabDisplayButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TinyButton}">
         <Style.Triggers>
-            <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="VisualizaciÃ³n">
+            <DataTrigger Binding="{Binding SelectedSettingsTab}" Value="Visualización">
                 <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
                 <Setter Property="BorderBrush" Value="{StaticResource CrtRed}" />
             </DataTrigger>

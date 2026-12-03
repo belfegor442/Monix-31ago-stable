@@ -106,19 +106,28 @@ public sealed class CrtScreenEffects : FrameworkElement
 
     private void UpdateShader()
     {
-        if (_retroEffect is null)
+        var effectTarget = _effectTarget;
+        if (_retroEffect is null || effectTarget is null)
             return;
 
-        var width = ActualWidth > 1 ? ActualWidth : _effectTarget?.RenderSize.Width ?? 1;
-        var height = ActualHeight > 1 ? ActualHeight : _effectTarget?.RenderSize.Height ?? 1;
+        // WPF layout dimensions are device-independent pixels (DIP), while the
+        // shader samples the rasterized effect input in physical pixels. Passing
+        // DIP dimensions here makes texel offsets and bloom radii too large on
+        // high-DPI displays (e.g. 1.5x at 144 DPI).
+        var widthDip = ActualWidth > 1 ? ActualWidth : effectTarget.RenderSize.Width;
+        var heightDip = ActualHeight > 1 ? ActualHeight : effectTarget.RenderSize.Height;
+        var dpi = VisualTreeHelper.GetDpi(effectTarget);
+        var pixelWidth = Math.Max(1d, Math.Ceiling(widthDip * dpi.DpiScaleX));
+        var pixelHeight = Math.Max(1d, Math.Ceiling(heightDip * dpi.DpiScaleY));
+
         _retroEffect.Configure(
             ShaderPreset,
             ShaderIntensity,
             PhosphorColor,
-            width,
-            height);
+            pixelWidth,
+            pixelHeight);
 
-        _effectTarget?.InvalidateVisual();
+        effectTarget.InvalidateVisual();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)

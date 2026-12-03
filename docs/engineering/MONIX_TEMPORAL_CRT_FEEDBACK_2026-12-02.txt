@@ -1,0 +1,25 @@
+STATUS: SUPERSEDED / EXPERIMENT ROLLED BACK
+Date: 2026-12-02
+
+This report described an experimental CPU-based frame-history CRT pipeline.
+That implementation was subsequently removed from the production working tree.
+
+Reason:
+- Full-surface WPF capture and WriteableBitmap accumulation consumed excessive
+  memory and affected the effective window geometry.
+- A live glyph-erase optical test was not completed successfully.
+- The implementation therefore was not suitable to retain as a validated UI path.
+
+Current state:
+- The CPU frame-capture / temporal phosphor implementation has been removed.
+- The standalone PhosphorHistoryBuffer implementation and its smoke test have
+  been removed.
+- Stable non-capturing CrtScreenEffects was restored from the pre-experiment backup.
+- RetroDisplayEffect retains its WPF-animated time parameter and the CRT shader
+  remains animated; true previous-frame phosphor persistence is not active.
+
+For the current telemetry/UI correction and final live build, see:
+docs/engineering/MONIX_DATA_PRESENTATION_FIX_2026-12-02.txt
+
+Final isolated build:
+runtime/build/telemetry-data-fix-live8/Monix.exe

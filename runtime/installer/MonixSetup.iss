@@ -1,9 +1,9 @@
-﻿; Script generated for the Monix Windows x64 beta installer.
+; Script generated for the Monix Windows x64 beta installer.
 #define AppName "Monix"
-#define AppVersion "1.0.0-beta.1"
+#define AppVersion "1.0.0-beta.2"
 #define AppPublisher "Weird Stuff"
 #define AppExeName "Monix.exe"
-#define PublishDir "..\release\Monix-1.0.0-beta.1-win-x64"
+#define PublishDir "..\release\Monix-1.0.0-beta.2-win-x64"
 
 [Setup]
 AppId={{8C4B6D7A-2E9F-4F8D-A761-3D4B8F8D31C2}
@@ -30,11 +30,11 @@ CloseApplications=no
 RestartApplications=no
 ChangesAssociations=no
 Uninstallable=yes
-VersionInfoVersion=1.0.0.1
+VersionInfoVersion=1.0.0.2
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription=Monix Windows x64 Installer
 VersionInfoProductName=Monix
-VersionInfoProductVersion=1.0.0.1
+VersionInfoProductVersion=1.0.0.2
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

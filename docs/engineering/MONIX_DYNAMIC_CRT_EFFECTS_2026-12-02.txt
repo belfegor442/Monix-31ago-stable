@@ -1,0 +1,87 @@
+MONIX — DYNAMIC CRT EFFECTS
+Date: 2026-12-02
+Status: implemented, compiled, deployed and visually measured.
+
+USER REQUIREMENT
+CRT effects must not look static. Static scanlines, mask patterns and reflections
+are not sufficient; motion must be visible while the application is running.
+
+CHANGES
+Source:
+src/windows/desktop/Monix.Desktop/Assets/Shaders/RetroDisplay.hlsl
+
+1. Moving scanline phase
+The beam phase now includes TimeSeconds * 0.42. Scanlines drift continuously
+instead of remaining locked to fixed screen coordinates.
+
+2. Moving vertical refresh band
+The rolling band now travels at 0.20 screen heights per second. It is more
+visible than the previous 0.92 rate combined with only 2.5% brightness.
+
+3. Narrow refresh beam
+A second, narrower travelling beam is layered over the broad rolling band.
+It adds a visible refresh sweep without replacing the base scanline structure.
+
+4. Scanline breathing
+A low-amplitude time-based modulation changes beam intensity over time.
+Interlace structure is retained.
+
+5. Phosphor instability
+The Green preset flicker strength was raised from 0.012 to 0.024.
+A slow 0.43 Hz tube-brightness breathing component was added.
+
+6. Animated grain
+The existing time-quantized noise remains active and the default noise
+strength was raised from 0.0015 to 0.0022. Composite and arcade presets retain
+their stronger noise profiles.
+
+7. Time source
+RetroDisplayEffect already animates TimeSeconds through a WPF animation clock.
+The HLSL now uses that time value in scanline phase, refresh sweep, flicker,
+breathing and grain. No polling timer or background thread was added.
+
+BUILD
+- FXC: Windows SDK 10.0.26100.0 x64
+- Shader target: ps_3_0
+- Entry point: main
+- Compiled bytecode: 11,152 bytes
+- Shader compilation: PASS
+- Self-contained win-x64 Release publish: PASS
+- WPF smoke tests: 125 PASS | 0 FAIL | 2 SKIP
+- Exit code: 0
+
+DYNAMIC VISUAL VALIDATION
+Five real PrintWindow captures were taken from the deployed application.
+- Capture interval: 500 ms
+- Window bounds: 1536 x 1024
+- Frames: runtime/crt-motion-frame-0.png through frame-4.png
+- Frame 0 vs frame 4: 42.90% of sampled pixels changed (960x540 image,
+  sampled every two pixels); mean absolute RGB channel difference: 3.6312.
+- Static header-title region: 59.67% sampled pixels changed; mean channel
+  difference: 2.0974.
+- Static left frame-border region: 46.17% sampled pixels changed.
+- Static bottom frame-border region: 56.19% sampled pixels changed.
+
+The static-region measurements demonstrate that the CRT output changes even
+where the underlying UI content is mostly stationary. The global measurement
+also includes legitimate live telemetry and log updates, so it is not treated
+as a pure shader-only measurement.
+
+DEPLOYMENT
+- Normal runtime replaced at runtime/build/wpf.
+- Previous runtime backed up at
+  runtime/backups/wpf-before-dynamic-crt-20261202/wpf.
+- Deployed files: 527; source files: 527.
+- Executable SHA-256:
+  60A19D7E5401BE0BFE05118AAA752F81B173247641A462A3F8A7CDBFA2427D60
+- Live process: PID 155116, window title Monix, responding=True.
+- Installer and GitHub release were not rebuilt or changed.
+- No commit or push was made.
+
+LIMITATIONS
+- The current implementation is animated single-pass CRT shading.
+- It does not implement true temporal phosphor persistence with ping-pong
+  frame-history buffers. That remains a separate rendering-pipeline task.
+- The two skipped tests are environment-dependent: kernel ETW capture is
+  unavailable in the current session (0x800705AA), and no live AMD Ryzen
+  Master CSV source is configured.

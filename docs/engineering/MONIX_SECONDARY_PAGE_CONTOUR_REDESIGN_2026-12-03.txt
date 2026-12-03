@@ -1,0 +1,30 @@
+MONIX — SECONDARY PAGE CONTOUR REDESIGN
+Date: 2026-12-03
+
+Scope
+- Updated src/windows/desktop/Monix.Desktop/Controls/ReferencePageView.xaml.
+- Preserved the existing Overview composition and its source artwork.
+- Replaced three opaque black masks on secondary pages with the tiled CRT surface texture.
+- Added a shared vector contour system for secondary-page content: chamfered outer corners, double horizontal rules, inset top rules, and short instrument-style corner ticks.
+- The vector paths are non-interactive and sit behind page content; they do not intercept mouse input.
+- The page-specific grids and their data bindings were not rewritten in this pass.
+
+Why
+The previous secondary-page layout hid large sections of the reference bitmap using flat black rectangles, then placed generic WPF borders over a raster frame. That produced competing edge systems and visibly mismatched geometry. The new pass makes the secondary-page content surface deliberate and gives it its own consistent vector frame while retaining the CRT texture.
+
+Validation
+- .NET SDK: 10.0.404.
+- Release publish: PASS via runtime/build-desktop.ps1.
+- WPF smoke tests: 125 PASS, 0 FAIL, 2 SKIP; exit code 0.
+- git diff --check: PASS.
+- Live Hardware page was opened and captured at runtime/contour-redesign-hardware.png.
+- Live capture showed the new page surface and contour frame. It also exposed remaining page-specific composition issues: some hardware sections are sparse when telemetry is unavailable, and the shared raster background still constrains the page layout.
+
+Important limitations
+- This is a shared contour/surface pass, not a complete redesign of every page's internal widgets.
+- Overview was not modified.
+- No installer was rebuilt, no GitHub release was published, and no commit/push was made.
+- A per-page visual QA pass is still required for Tasks, Usage, Logs, Events, Network, and Settings before calling the full redesign complete.
+
+Backup
+- src/windows/desktop/Monix.Desktop/Controls/ReferencePageView.xaml.before-contour-redesign-20261203-005039.bak

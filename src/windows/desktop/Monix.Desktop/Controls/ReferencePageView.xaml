@@ -41,8 +41,8 @@
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
-            <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-            <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+            <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
             <Setter Property="SnapsToDevicePixels" Value="True" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="NoWrap" />
@@ -388,12 +388,25 @@
             <TextBlock x:Name="PageTitleText" Canvas.Left="464" Canvas.Top="34" Width="584" Height="24"
                        Text="*** MONIX HARDWARE MONITOR ***" FontSize="18" Foreground="{StaticResource MonixFontColor}"
                        TextAlignment="Center" />
+            <!-- Secondary-page surface: preserve the CRT raster texture while replacing only live content. -->
+            <Rectangle Canvas.Left="286" Canvas.Top="88" Width="790" Height="666" Fill="{StaticResource PageTexture}" />
+            <Rectangle Canvas.Left="286" Canvas.Top="760" Width="1195" Height="175" Fill="{StaticResource PageTexture}" />
+            <Rectangle Canvas.Left="1076" Canvas.Top="88" Width="405" Height="667" Fill="{StaticResource PageTexture}" IsHitTestVisible="False" />
 
-            <!-- Mask the bitmap's Overview-only content before drawing each page composition. -->
-            <Rectangle Canvas.Left="286" Canvas.Top="88" Width="790" Height="666" Fill="#010501" />
-            <Rectangle Canvas.Left="286" Canvas.Top="760" Width="1195" Height="175" Fill="#010501" />
-
-            <Rectangle Canvas.Left="1076" Canvas.Top="88" Width="405" Height="667" Fill="#010501" IsHitTestVisible="False" />
+            <!-- Purpose-built vector contour system: chamfered corners, double rules and instrument ticks. -->
+            <Path IsHitTestVisible="False" Stroke="#78C96B" StrokeThickness="1.35" Opacity="0.92"
+                  Data="M 294,96 L 304,88 H 1058 L 1068,98 V 744 L 1058,754 H 294 L 286,746 V 106 Z
+                        M 1084,96 L 1092,88 H 1465 L 1481,104 V 739 L 1465,755 H 1092 L 1076,739 V 104 Z
+                        M 294,770 L 304,760 H 1460 L 1471,771 V 924 L 1460,935 H 304 L 286,917 V 788 Z" />
+            <Path IsHitTestVisible="False" Stroke="#3D7E3A" StrokeThickness="0.8" Opacity="0.8"
+                  Data="M 307,116 H 1047 M 1097,116 H 1460 M 307,778 H 1455
+                        M 294,744 H 1068 M 1084,739 H 1471 M 304,935 H 1460" />
+            <Path IsHitTestVisible="False" Stroke="#78C96B" StrokeThickness="1" Opacity="0.78"
+                  Data="M 300,132 V 151 M 300,132 H 320 M 1054,132 V 151 M 1034,132 H 1054
+                        M 1090,132 V 151 M 1090,132 H 1110 M 1467,132 V 151 M 1447,132 H 1467
+                        M 300,908 V 927 M 300,927 H 320 M 1464,908 V 927 M 1444,927 H 1464" />
+            <Path IsHitTestVisible="False" Stroke="#2E642D" StrokeThickness="0.7" Opacity="0.9"
+                  Data="M 294,122 H 1068 M 1084,122 H 1471 M 294,764 H 1471" />
             <!-- HARDWARE: processor, graphics, motherboard, memory and storage reference composition. -->
             <Grid Canvas.Left="280" Canvas.Top="122" Width="1200" Height="624">
                 <Grid.Style><Style TargetType="{x:Type Grid}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedPage}" Value="Hardware"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Grid.Style>
@@ -402,13 +415,14 @@
 
                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource PagePanel}" Margin="15,0,0,0" Padding="10">
                     <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="138" /><RowDefinition Height="25" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="166" /><RowDefinition Height="25" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <TextBlock Text="{Binding CpuTitleText}" FontSize="17" Foreground="{StaticResource MonixFontColor}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProcessorName}" />
                         <Grid Grid.Row="1" Margin="0,5,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Cores / Threads:" FontSize="14" />
                                 <TextBlock Text="{Binding CpuCoreSummaryText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
+                                <TextBlock Text="{Binding CpuSmtStatusText}" FontSize="12" Foreground="#F0C163" Margin="0,1,0,0" />
                                 <TextBlock Text="Base Clock:" FontSize="14" Margin="0,4,0,0" />
                                 <TextBlock Text="{Binding CpuBaseClockText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
                                 <TextBlock Text="Current Clock:" FontSize="14" Margin="0,4,0,0" />
@@ -421,10 +435,13 @@
                                 <TextBlock Text="{Binding CpuCoreVoltageText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
                                 <TextBlock Text="CPU Load:" FontSize="14" Margin="0,4,0,0" />
                                 <TextBlock Text="{Binding CpuPercentText}" FontSize="17" Foreground="{StaticResource MonixFontColor}" />
+                                <TextBlock Text="CPU POWER / PPT:" FontSize="14" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding CpuPowerText}" FontSize="15" Foreground="{StaticResource MonixFontColor}" />
                             </StackPanel>
                         </Grid>
                         <Grid Grid.Row="2">
-                            <TextBlock Text="LOAD" FontSize="14" Foreground="{StaticResource MonixFontColor}" />
+                            <TextBlock Text="CORE LOAD" FontSize="14" Foreground="{StaticResource MonixFontColor}" />
+                            <TextBlock Text="{Binding CpuTelemetrySourceText}" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource MonixFontColor}" Opacity="0.8" />
                             <Border Height="1" Background="#2B8F27" VerticalAlignment="Bottom" />
                         </Grid>
                         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Disabled">
@@ -440,6 +457,23 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
+                        <TextBlock Grid.Row="3"
+                                   Text="NO PER-CORE LOAD SENSORS REPORTED"
+                                   FontSize="12"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Opacity="0.72">
+                            <TextBlock.Style>
+                                <Style TargetType="{x:Type TextBlock}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CoreLoadSensors.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </Grid>
                 </Border>
 
@@ -617,8 +651,8 @@
                                     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" FontSize="15" Height="23" TextTrimming="CharacterEllipsis" /></DataTemplate></ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
-                        </Grid>
-                    </Border>
+                    </Grid>
+                </Border>
                     <Border Grid.Column="1" Style="{StaticResource PagePanel}" Margin="2" Padding="9">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="24" /><RowDefinition Height="*" /></Grid.RowDefinitions>
@@ -992,7 +1026,9 @@
                     </Border>
                 </Grid>
                 <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=Sensores}">
-                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="8"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="18" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="SENSOR INVENTORY" Style="{StaticResource PageHeaderText}" /><Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="1.3*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="1*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="DEVICE" FontSize="13" /><TextBlock Grid.Column="1" Text="SENSOR" FontSize="13" /><TextBlock Grid.Column="2" Text="TYPE" FontSize="13" /><TextBlock Grid.Column="3" Text="VALUE" FontSize="13" /></Grid><ScrollViewer Grid.Row="2"><ItemsControl ItemsSource="{Binding HardwareSensors}"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="22"><Grid.ColumnDefinitions><ColumnDefinition Width="1.3*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="1*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Hardware}" FontSize="13" /><TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" /><TextBlock Grid.Column="2" Text="{Binding Type}" FontSize="13" /><TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="13" Foreground="{StaticResource MonixFontColor}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer></Grid></Border>
+                    <Border Style="{StaticResource PagePanel}" Margin="3" Padding="8"><Grid><Grid.RowDefinitions><RowDefinition Height="22" /><RowDefinition Height="18" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="SENSOR INVENTORY" Style="{StaticResource PageHeaderText}" /><Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="1.3*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="1*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="DEVICE" FontSize="13" /><TextBlock Grid.Column="1" Text="SENSOR" FontSize="13" /><TextBlock Grid.Column="2" Text="TYPE" FontSize="13" /><TextBlock Grid.Column="3" Text="VALUE" FontSize="13" /></Grid><ScrollViewer Grid.Row="2"><ItemsControl ItemsSource="{Binding HardwareSensors}"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="22"><Grid.ColumnDefinitions><ColumnDefinition Width="1.3*" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="1*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="{Binding Hardware}" FontSize="13" /><TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" /><TextBlock Grid.Column="2" Text="{Binding Type}" FontSize="13" /><TextBlock Grid.Column="3" Text="{Binding ValueText}" FontSize="13" Foreground="{StaticResource MonixFontColor}" /></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+                    </Grid>
+                </Border>
                 </Grid>
                 <Grid Grid.Row="1" Visibility="{Binding SelectedSettingsTab, Converter={StaticResource StringEqualsVisibilityConverter}, ConverterParameter=Sounds}" VerticalAlignment="Top" Height="370">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="1*" /><ColumnDefinition Width="1*" /></Grid.ColumnDefinitions>

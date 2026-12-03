@@ -1,0 +1,86 @@
+MONIX — UI AUDIT AND REFINEMENT
+Date: 2026-12-02
+Build: runtime/build/ui-validation-live3/Monix.exe
+Target: Windows x64, self-contained .NET 10
+
+1. AUDIT METHOD
+
+- Inspected the running WPF application, not only XAML.
+- Captured all eight main navigation destinations at the actual DPI-aware window size (1536 x 1024 physical pixels).
+- Reviewed Overview, Hardware, Tasks, Usage, Logs, Events, Network and Settings.
+- Exercised Settings navigation through Windows UI Automation.
+- Rebuilt the application and verified a real rendered screenshot after the changes.
+
+2. UI DEFECTS FOUND AND FIXED
+
+A. Overview — empty and misleading GPU frame-time instrument
+- The Overview bitmap displayed a GPU FRAME TIME instrument, but Monix does not measure GPU frame time. The bound value was empty, leaving a dead panel.
+- Replaced that unused instrument bay with a live THERMAL STATUS panel.
+- The panel displays CPU PACKAGE and GPU CORE temperatures from the existing telemetry bindings.
+- Added explicit °C units, including when the sensor value is unavailable (N/D °C).
+- Kept the surrounding reference artwork and existing memory panel intact.
+
+B. Display settings — broken selected-tab trigger
+- The Monix theme contained a mojibake string in the SelectedSettingsTab trigger: VisualizaciÃ³n.
+- The actual tab key is Visualización, so the active-state trigger could never match in the legacy settings surface.
+- Corrected the trigger to the exact selected-tab value.
+- Navigated to DISPLAY using UI Automation and captured the selected tab with its active highlight.
+
+C. Gridline86 — corrupted maximize glyph
+- Replaced the mojibake maximize-button character with the Unicode white square glyph (U+25A1).
+- Kept the existing button dimensions and command binding.
+
+D. Windows Event Log reader — corrupted Spanish status strings
+- Repaired the embedded PowerShell status messages for disabled channels, baseline establishment, historical records and query limits.
+- These strings now retain correct UTF-8 accents.
+
+3. SOURCE FILES MODIFIED IN THIS UI PASS
+
+- src/windows/desktop/Monix.Desktop/Controls/ReferenceOverview.xaml
+- src/windows/desktop/Monix.Desktop/Themes/MonixTheme.xaml
+- src/windows/desktop/Monix.Desktop/Controls/Gridline86Shell.xaml
+- src/windows/desktop/Monix.Desktop/Services/Detection/WindowsEventChannelReader.cs
+
+The MainWindow.xaml and CRT shader changes from the preceding CRT pass remain in the working tree; this UI pass did not overwrite them.
+
+4. BUILD AND TEST VALIDATION
+
+- Release publish: PASS.
+- Self-contained win-x64 executable created:
+  runtime/build/ui-validation-live3/Monix.exe
+- Apphost size: 162,816 bytes.
+- Live process: PID 131364.
+- Main window: available.
+- Responding: True.
+- Physical capture size: 1536 x 1024.
+- PrintWindow capture: PASS.
+- Final WPF smoke suite: 121 PASS, 0 FAIL, 2 SKIP.
+- Exit code: 0.
+- git diff --check: no whitespace errors.
+- Encoding scan across desktop XAML and C# source: no suspicious mojibake sequences found.
+
+Environment-dependent skips:
+- ETW live process lifecycle: kernel ETW unavailable in this test process/session (0x800705AA); the test verified the explicit degraded WMI fallback.
+- AMD Ryzen Master live telemetry: no live CSV source configured; CSV parsing and stale-sample validation tests passed.
+
+5. VISUAL EVIDENCE
+
+- Final Overview capture:
+  runtime/ui-validation-live3-overview.png
+- Earlier Settings Display tab capture after active-state correction:
+  runtime/ui-display-tab-after-fix.png
+- Eight-page DPI-aware audit captures:
+  runtime/ui-audit-pages-live1/
+- Current stage is isolated validation. The original runtime/build/wpf executable was not replaced.
+
+6. NOT DONE
+
+- No installer rebuild.
+- No Git commit or push.
+- No GitHub release update.
+- No claim that all UI pages are finished; this was a targeted audit and correction pass.
+- The existing two test skips remain environment-dependent and are documented above.
+
+RESULT
+
+The dead GPU frame-time display has been replaced with real thermal telemetry, the display-settings active-state trigger has been corrected, the Gridline86 maximize glyph has been repaired, and malformed Spanish status strings have been corrected. The final staged build launches, renders at full DPI-aware resolution and passes all 121 executed WPF smoke checks.

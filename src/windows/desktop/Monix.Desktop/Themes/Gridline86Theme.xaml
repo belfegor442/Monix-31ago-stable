@@ -44,8 +44,8 @@
         <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
         <Setter Property="FontSize" Value="17" />
         <Setter Property="FontWeight" Value="Normal" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -56,8 +56,8 @@
         <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -67,8 +67,8 @@
         <Setter Property="FontFamily" Value="{StaticResource GridlineAccentFont}" />
         <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
         <Setter Property="FontSize" Value="11" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -79,8 +79,8 @@
         <Setter Property="Foreground" Value="{StaticResource MonixFontColor}" />
         <Setter Property="FontSize" Value="19" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
-        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Aliased" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -166,8 +166,8 @@
                                    FontWeight="{TemplateBinding FontWeight}"
                                    Foreground="{TemplateBinding Foreground}"
                                    TextTrimming="CharacterEllipsis"
-                                   TextOptions.TextFormattingMode="Ideal"
-                                   TextOptions.TextRenderingMode="Grayscale" />
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="Aliased" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -229,8 +229,8 @@
                                    FontWeight="{TemplateBinding FontWeight}"
                                    Foreground="{TemplateBinding Foreground}"
                                    TextTrimming="CharacterEllipsis"
-                                   TextOptions.TextFormattingMode="Ideal"
-                                   TextOptions.TextRenderingMode="Grayscale" />
+                                   TextOptions.TextFormattingMode="Display"
+                                   TextOptions.TextRenderingMode="Aliased" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

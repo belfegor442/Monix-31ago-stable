@@ -58,11 +58,15 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _selectedPage = "Overview";
     private string _currentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
     private int _cpuPercent;
+    private bool _cpuPercentAvailable;
     private int _ramPercent;
     private int _gpuPercent;
     private int _diskPercent;
     private string _uptime = "Leyendo...";
     private string _processorName = "Detectando procesador...";
+    private int _cpuPhysicalCoreCount;
+    private int _cpuLogicalProcessorCount;
+    private int _cpuThreadsPerCore;
     private string _processorThreadsText = string.Empty;
     private string _graphicsAdapterName = "Detectando GPU...";
     private string _cpuTemperatureText = "N/D";
@@ -74,6 +78,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private string _gpuMemoryText = "N/D";
     private string _gpuMemoryPercentText = "N/D";
     private string _cpuPowerText = "N/D";
+    private string _cpuTelemetrySourceText = "TEMP: N/D | CLOCK: N/D | PPT: N/D";
     private string _memoryCapacityText = "Leyendo...";
     private string _memoryUsageText = "Leyendo...";
     private string _diskCText = "Leyendo...";
@@ -216,6 +221,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         SystemDiskCapacityText = hardwareIdentity.DiskCapacity;
         SystemDiskHealthText = hardwareIdentity.DiskHealth;
         CpuBaseClockText = hardwareIdentity.CpuBaseClock;
+        _cpuPhysicalCoreCount = hardwareIdentity.CpuPhysicalCoreCount;
+        _cpuLogicalProcessorCount = hardwareIdentity.CpuLogicalProcessorCount;
+        _cpuThreadsPerCore = hardwareIdentity.CpuThreadsPerCore;
         _amdCpuTelemetryReader = new AmdSdkCsvTelemetryReader(
             Path.Combine(AppContext.BaseDirectory, "telemetry", "amd"));
         _logStore = new MonixLogStore();
@@ -814,7 +822,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string CpuPercentText => $"{CpuPercent}%";
+    public string CpuPercentText => _cpuPercentAvailable ? $"{CpuPercent}%" : "N/D";
     public string RamPercentText => $"{RamPercent}%";
     public string GpuPercentText => _gpuAvailable ? $"{GpuPercent}%" : "N/D";
     public string DiskPercentText => $"{DiskPercent}%";
@@ -932,6 +940,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string SystemDiskCapacityText { get; }
     public string SystemDiskHealthText { get; }
     public string CpuBaseClockText { get; }
+    public int CpuPhysicalCoreCount => _cpuPhysicalCoreCount;
+    public string CpuSmtStatusText => _cpuThreadsPerCore switch
+    {
+        > 1 => $"SMT: ON ({_cpuThreadsPerCore}T/CORE)",
+        1 => "SMT: OFF (1T/CORE)",
+        _ => "SMT: N/D"
+    };
+    public string CpuTelemetrySourceText { get => _cpuTelemetrySourceText; private set => SetField(ref _cpuTelemetrySourceText, value); }
     public string CpuTitleText => $"[CPU: {ProcessorName.ToUpperInvariant()}]";
     public string GpuTitleText => $"[GPU: {GraphicsAdapterName.ToUpperInvariant()}]";
     public string MemoryHardwareLineText => $"{MemoryModuleSummaryText} / {MemoryCapacityText} usable";
@@ -940,7 +956,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string DiskReadSpeedText => $"Read Speed: {ExtractDiskRate(DiskIoText, "R:")}";
     public string DiskWriteSpeedText => $"Write Speed: {ExtractDiskRate(DiskIoText, "W:")}";
     public string LogVolumeDisplayText => $"Log Volume (6H): {LogVolumeText}";
-    public string CpuPercentValueText => CpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public string CpuPercentValueText => _cpuPercentAvailable ? CpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "N/D";
     public string GpuPercentValueText => _gpuAvailable
         ? GpuPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
         : "N/D";
@@ -974,12 +990,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             ? $"{parts[index + 1]} {parts[index + 2]}"
             : "N/D";
     }
-    public string CpuCoreSummaryText => CoreLoadSensors.Count > 0
-        ? $"{CoreLoadSensors.Count}C / {ProcessorThreadCountValueText.TrimStart('0')}T"
-        : $"N/D / {ProcessorThreadsText}T";
+    public string CpuCoreSummaryText => _cpuPhysicalCoreCount > 0 ? $"{_cpuPhysicalCoreCount}C / {ProcessorThreadCountValueText.TrimStart('0')}T" : $"N/D / {ProcessorThreadCountValueText.TrimStart('0')}T";
     public string CpuCoreVoltageText => VoltageSensors.FirstOrDefault(sensor =>
-        sensor.Hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
-        sensor.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase))?.ValueText ?? "N/D";
+        !sensor.Hardware.Contains("GPU", StringComparison.OrdinalIgnoreCase) &&
+        (sensor.Hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+         sensor.Hardware.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) ||
+         sensor.Hardware.Contains("Processor", StringComparison.OrdinalIgnoreCase) ||
+         sensor.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+         sensor.Name.Contains("Core Voltage", StringComparison.OrdinalIgnoreCase)))?.ValueText ?? "N/D";
     public string FanSummaryText => FanSensors.Count > 0
         ? string.Join("  |  ", FanSensors.Take(2).Select(sensor => $"{sensor.Name}: {sensor.ValueText}"))
         : "FAN RPM: N/D";
@@ -1070,7 +1088,10 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         string DiskModel,
         string DiskCapacity,
         string DiskHealth,
-        string CpuBaseClock);
+        string CpuBaseClock,
+        int CpuPhysicalCoreCount,
+        int CpuLogicalProcessorCount,
+        int CpuThreadsPerCore);
 
     private static HardwareIdentity ReadHardwareIdentity()
     {
@@ -1080,6 +1101,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         var diskCapacity = "N/D";
         var diskHealth = "N/D";
         var baseClock = "N/D";
+        var physicalCoreCount = 0;
+        var logicalProcessorCount = 0;
 
         try
         {
@@ -1170,7 +1193,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             using var cpuSearcher = new System.Management.ManagementObjectSearcher(
-                "SELECT MaxClockSpeed FROM Win32_Processor");
+                "SELECT MaxClockSpeed, NumberOfCores, NumberOfLogicalProcessors FROM Win32_Processor");
             using var cpuResults = cpuSearcher.Get();
             foreach (System.Management.ManagementObject item in cpuResults)
             {
@@ -1181,6 +1204,13 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
                         var mhz = Convert.ToDouble(item["MaxClockSpeed"], System.Globalization.CultureInfo.InvariantCulture);
                         baseClock = $"{mhz / 1000d:0.00} GHz";
                     }
+
+                    physicalCoreCount = item["NumberOfCores"] is null
+                        ? 0
+                        : Math.Max(0, Convert.ToInt32(item["NumberOfCores"]));
+                    logicalProcessorCount = item["NumberOfLogicalProcessors"] is null
+                        ? 0
+                        : Math.Max(0, Convert.ToInt32(item["NumberOfLogicalProcessors"]));
                     break;
                 }
             }
@@ -1198,9 +1228,44 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         {
         }
 
-        return new HardwareIdentity(memoryDescription, diskBus, diskModel, diskCapacity, diskHealth, baseClock);
+        return new HardwareIdentity(memoryDescription, diskBus, diskModel, diskCapacity, diskHealth, baseClock, physicalCoreCount, logicalProcessorCount, ReadCpuThreadsPerCore());
     }
 
+    private static int ReadCpuThreadsPerCore()
+    {
+        try
+        {
+            if (!System.Runtime.Intrinsics.X86.X86Base.IsSupported)
+                return 0;
+
+            var maximumBasicLeaf = System.Runtime.Intrinsics.X86.X86Base.CpuId(0, 0).Eax;
+            if (maximumBasicLeaf >= 0x1F)
+            {
+                var topology = System.Runtime.Intrinsics.X86.X86Base.CpuId(0x1F, 0);
+                var levelType = (topology.Ecx >> 8) & 0xFF;
+                var logicalProcessorsAtSmtLevel = topology.Ebx & 0xFFFF;
+                if (levelType == 1 && logicalProcessorsAtSmtLevel > 0)
+                    return logicalProcessorsAtSmtLevel;
+            }
+
+            if (maximumBasicLeaf >= 0x0B)
+            {
+                var topology = System.Runtime.Intrinsics.X86.X86Base.CpuId(0x0B, 0);
+                var levelType = (topology.Ecx >> 8) & 0xFF;
+                var logicalProcessorsAtSmtLevel = topology.Ebx & 0xFFFF;
+                if (levelType == 1 && logicalProcessorsAtSmtLevel > 0)
+                    return logicalProcessorsAtSmtLevel;
+            }
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        return 0;
+    }
     private static string ReadBiosValue(string valueName)
     {
         try
@@ -1253,7 +1318,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public string OverviewProcessSummaryText { get => _overviewProcessSummaryText; private set => SetField(ref _overviewProcessSummaryText, value); }
     public string ProcessInventoryCompactText => $"PROCESSES....... {_latestProcessMetrics.Count}";
     public string HardwareSensorCompactCountText => $"SENSORS......... {HardwareSensors.Count}";
-    public string CpuStatusLine => $"CPU............... {CpuPercentText,-4} [ {(CpuPercent >= CpuWarningThreshold ? "WARN" : "OK")} ]";
+    public string CpuStatusLine => !_cpuPercentAvailable ? "CPU............... N/D  [ N/D ]" : $"CPU............... {CpuPercentText,-4} [ {(CpuPercent >= CpuWarningThreshold ? "WARN" : "OK")} ]";
     public string MemoryStatusLine => $"MEMORY............ {RamPercentText,-4} [ {(RamPercent >= RamWarningThreshold ? "WARN" : "OK")} ]";
     public string GpuStatusLine => !_gpuAvailable
         ? "GPU............... N/D  [ N/D ]"
@@ -1604,6 +1669,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
         CurrentClock = DateTime.Now.ToString("HH:mm:ss  dd/MM/yyyy");
         CpuPercent = (int)Math.Round(snapshot.CpuPercent);
+        _cpuPercentAvailable = snapshot.CpuLoadAvailable;
         RamPercent = (int)Math.Round(snapshot.RamPercent);
         _gpuAvailable = snapshot.GpuPercent.HasValue;
         GpuPercent = (int)Math.Round(snapshot.GpuPercent ?? 0);
@@ -1612,16 +1678,25 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         Uptime = snapshot.Uptime;
 
         ProcessorName = snapshot.ProcessorName;
-        ProcessorThreadsText = $"{snapshot.ProcessorThreads} procesadores lógicos";
+        ProcessorThreadsText = $"{(_cpuLogicalProcessorCount > 0 ? _cpuLogicalProcessorCount : snapshot.ProcessorThreads)} procesadores lógicos";
         GraphicsAdapterName = snapshot.GraphicsAdapterName;
 
-        // CPU values come only from the AMD Ryzen Master SDK CSV stream.
-        // No LibreHardwareMonitor or WMI fallback is accepted for CPU thermals/clocks.
-        CpuTemperatureText = amdCpu is null ? "N/D" : FormatTemperature(amdCpu.PackageTemperatureC);
+        // Prefer a fresh AMD SDK sample, then use measured Windows/LHM snapshot fields.
+        // Do not replace unavailable temperatures or power readings with estimates.
+        var amdTemperatureAvailable = amdCpu?.PackageTemperatureC is > 0;
+        var amdClockAvailable = amdCpu?.PeakCurrentCoreFrequencyMHz is > 0;
+        var cpuTemperature = amdTemperatureAvailable ? amdCpu!.PackageTemperatureC : snapshot.CpuTemperature;
+        var cpuClock = amdClockAvailable ? amdCpu!.PeakCurrentCoreFrequencyMHz : snapshot.CpuClockMHz;
+        CpuTemperatureText = FormatTemperature(cpuTemperature);
         GpuTemperatureText = FormatTemperature(snapshot.GpuTemperature);
         BoardTemperatureText = FormatTemperature(snapshot.BoardTemperature);
         VrmTemperatureText = FormatTemperature(snapshot.VrmTemperature);
-        CpuClockText = amdCpu is null ? "N/D" : FormatFrequency(amdCpu.PeakCurrentCoreFrequencyMHz);
+        CpuClockText = FormatFrequency(cpuClock);
+        CpuTelemetrySourceText =
+            $"TEMP: {(amdTemperatureAvailable ? "AMD SDK" : snapshot.CpuTemperature.HasValue ? "LHM" : "N/D")} | " +
+            $"CLOCK: {(amdClockAvailable ? "AMD SDK" : snapshot.CpuClockSource)} | " +
+            $"PPT: {(amdCpu?.PptCurrentWatts.HasValue == true ? "AMD SDK" : "N/D")} | " +
+            $"LOAD: {snapshot.CpuLoadSource}";
         GpuClockText = FormatFrequency(snapshot.GpuClockMHz);
         GpuMemoryText = FormatVram(snapshot.GpuMemoryUsedMb, snapshot.GpuMemoryTotalMb);
         GpuMemoryPercentText = snapshot.GpuMemoryUsedMb is >= 0 && snapshot.GpuMemoryTotalMb is > 0
@@ -1667,7 +1742,6 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
             UpdateProcesses(snapshot.Processes);
 
         var combinedSensors = snapshot.HardwareSensors
-            .Where(metric => !IsCpuHardwareMetric(metric))
             .Concat(BuildAmdSensorMetrics(amdCpu, snapshot.ProcessorName))
             .ToArray();
         var nowUtc = DateTime.UtcNow;
@@ -1679,7 +1753,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
         var totalHardwareSensorCount = combinedSensors.Length;
 
-        AddHistory(CpuHistory, snapshot.CpuPercent);
+        if (snapshot.CpuLoadAvailable)
+            AddHistory(CpuHistory, snapshot.CpuPercent);
         AddHistory(RamHistory, snapshot.MemoryTotalBytes == 0 ? 0 : snapshot.MemoryUsedBytes / 1073741824.0);
         AddHistory(RamPercentHistory, snapshot.RamPercent);
         if (snapshot.GpuPercent.HasValue)
@@ -1693,8 +1768,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         if (snapshot.NetworkUploadMbps >= 0)
             AddHistory(NetworkUpHistory, snapshot.NetworkUploadMbps);
 
-        CheckAlert("CPU", snapshot.CpuPercent >= CpuWarningThreshold, "CPU", $"{CpuPercent}% de uso.",
-            clearCondition: snapshot.CpuPercent < CpuWarningThreshold - 5);
+        if (snapshot.CpuLoadAvailable)
+        {
+            CheckAlert("CPU", snapshot.CpuPercent >= CpuWarningThreshold, "CPU", $"{CpuPercent}% de uso.",
+                clearCondition: snapshot.CpuPercent < CpuWarningThreshold - 5);
+        }
         CheckAlert("RAM", snapshot.RamPercent >= RamWarningThreshold, "RAM", $"{RamPercent}% de uso.",
             clearCondition: snapshot.RamPercent < RamWarningThreshold - 3);
         CheckAlert("GPU", snapshot.GpuPercent.HasValue && snapshot.GpuPercent.Value >= GpuWarningThreshold,
@@ -1703,6 +1781,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         var maxTemperature = new double?[]
             {
                 amdCpu is null ? null : amdCpu.PackageTemperatureC,
+                snapshot.CpuTemperature,
                 snapshot.GpuTemperature,
                 snapshot.BoardTemperature,
                 snapshot.VrmTemperature
@@ -1756,10 +1835,14 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
                 "Telemetry",
                 "INFO",
                 "HEARTBEAT",
-                $"Monitor activo | CPU {snapshot.CpuPercent:0}% | RAM {snapshot.RamPercent:0}% | GPU {gpuLoad} | DISK {snapshot.DiskPercent:0}% | {hardwareState} | Procesos {snapshot.Processes.Count} | Uptime {snapshot.Uptime}");
+                $"Monitor activo | CPU {CpuPercentText} | RAM {snapshot.RamPercent:0}% | GPU {gpuLoad} | DISK {snapshot.DiskPercent:0}% | {hardwareState} | Procesos {snapshot.Processes.Count} | Uptime {snapshot.Uptime}");
         }
 
         RefreshSummary();
+
+        OnPropertyChanged(nameof(CpuStatusLine));
+        OnPropertyChanged(nameof(CpuStatusBadgeText));
+        OnPropertyChanged(nameof(CpuCurrentText));
 
         // The CRT overview binds to value-only projections rather than the source
         // properties. Refresh every projection after the complete snapshot is applied
@@ -1808,14 +1891,6 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(NetworkStatusBadgeText));
         OnPropertyChanged(nameof(SecurityStatusBadgeText));
         OnPropertyChanged(nameof(SensorStatusLine));
-    }
-
-    private static bool IsCpuHardwareMetric(HardwareSensorMetric metric)
-    {
-        var hardware = metric.Hardware ?? string.Empty;
-        return hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
-               hardware.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) ||
-               hardware.Contains("Processor", StringComparison.OrdinalIgnoreCase);
     }
 
     private static IReadOnlyList<HardwareSensorMetric> BuildAmdSensorMetrics(
@@ -1950,6 +2025,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
 
         RefreshSensorGroup(CoreLoadSensors, HardwareSensors.Where(sensor =>
+                !sensor.Hardware.Contains("GPU", StringComparison.OrdinalIgnoreCase) &&
+                (sensor.Hardware.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+                 sensor.Hardware.Contains("Ryzen", StringComparison.OrdinalIgnoreCase) ||
+                 sensor.Hardware.Contains("Processor", StringComparison.OrdinalIgnoreCase) ||
+                 sensor.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase)) &&
                 sensor.Type.Contains("Load", StringComparison.OrdinalIgnoreCase) &&
                 sensor.Name.Contains("Core", StringComparison.OrdinalIgnoreCase) &&
                 !sensor.Name.Contains("Total", StringComparison.OrdinalIgnoreCase))

@@ -1,0 +1,79 @@
+MONIX / CRT DISPLAY PIPELINE
+Implementation record
+Date: 2026-12-02
+
+STATUS
+- HLSL shader compiled successfully for ps_3_0.
+- WPF project Release build: 0 warnings, 0 errors.
+- Self-contained x64 validation package published successfully.
+- WPF smoke suite: 125 PASS, 0 FAIL, 1 SKIP.
+- Visual validation completed against the staged executable at 1024x683.
+- Existing production Monix process was left running and was not replaced.
+
+IMPLEMENTED
+1. Time-dependent CRT behaviour
+   - WPF animation clock drives shader time.
+   - 59.94 Hz brightness modulation plus low-frequency drift.
+   - Very subtle moving refresh band.
+   - Time-varying low-amplitude analogue grain.
+
+2. Beam and phosphor approximation
+   - Gaussian-like horizontal beam profile.
+   - Resolution-scaled scanline count.
+   - Slight interlace modulation.
+   - Spatial phosphor afterglow tail with decaying weights.
+   - Separate green and amber phosphor transforms.
+
+3. CRT optics
+   - 3x3 weighted optical spot / soft focus.
+   - Multi-radius bright-pass bloom.
+   - Warm halation contribution.
+   - Convex barrel curvature and corner vignette.
+   - RGB gun convergence for colour tubes only.
+   - Aperture-grille RGB triads and staggered arcade slots.
+   - Composite mode with horizontal chroma bandwidth loss.
+
+4. Presets
+   - OFF / CLEAN
+   - GREEN PHOSPHOR
+   - AMBER PHOSPHOR
+   - RGB APERTURE GRILLE
+   - NTSC COMPOSITE
+   - VGA / DOS 80S
+   - ARCADE CRT
+   - PVM / BROADCAST
+
+FILES CHANGED
+- src/windows/desktop/Monix.Desktop/Controls/RetroDisplayEffect.cs
+- src/windows/desktop/Monix.Desktop/Assets/Shaders/RetroDisplay.hlsl
+- src/windows/desktop/Monix.Desktop/Assets/Shaders/RetroDisplay.ps
+
+VALIDATION
+- FXC: Direct3D pixel shader 3.0 compilation succeeded.
+- dotnet publish: Release, win-x64, self-contained.
+- WPF smoke suite: 125 PASS, 0 FAIL, 1 SKIP.
+- Runtime screenshot inspected: shader loads, window renders, UI text and graphs remain visible, CRT mask/scanlines/curvature/soft glow are present.
+- Only remaining Monix process after validation: original PID 27780 from runtime/build/wpf/Monix.exe.
+
+KNOWN ARCHITECTURAL LIMITATIONS
+This implementation is still a single-pass WPF ShaderEffect. It is materially richer than the previous four-neighbour bloom shader, but it is not a full temporal CRT simulator.
+
+- The phosphor tail is spatial beam-decay approximation. It does not retain the previous rendered frame.
+- Bloom and halation use multi-radius samples in one shader pass, not a separable multi-pass Gaussian chain.
+- The rolling band and flicker are display-behaviour approximations, not a scan-timing simulation of the complete electron-gun raster.
+
+True phosphor persistence requires a previous-frame render target and a ping-pong history buffer (current frame + decayed previous frame). A production implementation should move the final WPF surface through a GPU multipass renderer, most plausibly a Direct3D 11 interop surface, then apply:
+  source composition
+  -> linear-light conversion
+  -> phosphor history / exponential decay
+  -> beam and mask
+  -> horizontal + vertical bloom blur
+  -> halation / glass optics
+  -> geometry / convergence
+  -> final tone mapping and presentation
+
+DEPLOYMENT
+The verified self-contained build is staged at:
+runtime/build/crt-validation-20261202/Monix.exe
+
+It was deliberately not copied over runtime/build/wpf/Monix.exe because the existing production instance (PID 27780) was still running. No running user process was forcibly stopped. Replacing the active installation requires a clean application exit followed by publishing the staged build to runtime/build/wpf.

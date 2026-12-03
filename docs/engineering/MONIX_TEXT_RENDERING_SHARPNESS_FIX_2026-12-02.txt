@@ -1,0 +1,134 @@
+MONIX — TEXT RENDERING SHARPNESS CORRECTION
+Date: 2026-12-02
+Status: deployed to runtime/build/wpf and visually verified.
+
+1. USER-REPORTED DEFECT
+
+Small UI text appeared soft/blurred, especially on the Hardware and Overview
+pages. The defect was visible in the native 4K monitor capture and was not
+limited to the CRT shader.
+
+2. ROOT CAUSES
+
+2.1 Incorrect CRT shader pixel dimensions at high DPI
+CrtScreenEffects passed WPF ActualWidth/ActualHeight (device-independent pixels)
+to the CRT shader as SurfaceWidth/SurfaceHeight. WPF layout uses DIP, whereas
+the shader's texel offsets must use the rasterized physical-pixel dimensions.
+
+The application window reports 144 DPI (150% scaling). Passing DIP values
+caused the shader's texel neighbourhood, bloom/halation radii and scanline
+sampling to be wider than intended.
+
+Correction in Controls/CrtScreenEffects.cs:
+- Obtain the actual target visual's DpiScaleX and DpiScaleY.
+- Convert WPF DIP dimensions to physical raster dimensions.
+- Pass the physical-pixel dimensions into RetroDisplayEffect.Configure.
+- Capture the target visual locally and null-check it before reading DPI or size.
+
+2.2 Grayscale antialiasing on retro bitmap-style typefaces
+The app's main TextBlock styles forced TextFormattingMode=Ideal and
+TextRenderingMode=Grayscale. This applies subpixel/greyscale edge coverage,
+which makes small monospaced retro glyphs look soft at fractional display
+scales.
+
+A diagnostic build with the CRT effect disabled still showed softened text.
+This established that the shader was not the only cause.
+
+Correction:
+- Switch active Monix app text styles to TextFormattingMode=Display.
+- Switch active Monix app text styles to TextRenderingMode=Aliased.
+- Keep the existing embedded terminal typefaces; no font replacement.
+- Apply the same rendering mode across MainWindow, ReferencePageView,
+  ReferenceOverview, MonixTheme, Gridline86Theme, VectorScopeTheme and
+  FontManagerWindow.
+- Update the Display settings description to
+  "Pixel-aligned text · crisp glyph edges".
+
+2.3 Excessive Green CRT bloom/halation around glyph edges
+The green preset retained more optical softness and halo energy than was
+appropriate for small text at 150% scaling.
+
+Correction in Assets/Shaders/RetroDisplay.hlsl:
+- Scanline strength: 0.135 -> 0.115.
+- Phosphor mask strength: 0.038 -> 0.026.
+- Bloom strength: 0.205 -> 0.145.
+- Halation strength: 0.052 -> 0.028.
+- Focus softness: 0.022 -> 0.010.
+- Spatial tail: 0.27 -> 0.20.
+- Flicker strength: 0.016 -> 0.012.
+- Increased the edge-preserving contribution to retain original glyph cores.
+
+The shader was recompiled with Windows SDK FXC:
+- Target: ps_3_0.
+- Bytecode: 11,528 bytes.
+- Result: PASS.
+
+3. VISUAL VALIDATION
+
+Monitor:
+- Resolution: 3840 x 2160 physical.
+- Window DPI: 144 (150% scaling).
+- Application window: maximized; PrintWindow returned successfully.
+
+Captured evidence:
+- runtime/text-rendering-final-deployed-full.png
+- runtime/text-rendering-final-deployed-overview-native.png
+- runtime/text-rendering-final-deployed-overview-1280.jpg
+- runtime/text-sharpness-final-hardware.png
+- runtime/text-sharpness-final-cpu-panel.png
+- runtime/text-sharpness-final-overview-full.png
+- runtime/text-sharpness-final-overview-1920.png
+- runtime/text-sharpness-final-overview-metrics-native.png
+
+Visual findings:
+- Hardware labels and metric values retain sharper pixel-aligned glyph edges.
+- Overview CPU and memory values render with more defined character boundaries.
+- The green CRT phosphor tint, scanlines and glow remain present.
+- The residual green halo is the intentional CRT phosphor effect; it is no longer
+  caused by grayscale antialiasing across the glyph edges.
+- The same rendering mode is applied to the alternate themes and font manager.
+
+4. TESTS
+
+Latest WPF smoke-test run after text-rendering and theme changes:
+125 PASS | 0 FAIL | 2 SKIP
+Exit code: 0
+
+The two environment-dependent skips:
+- ETW live process lifecycle: this session returned 0x800705AA; degraded WMI
+  fallback was tested and passed.
+- AMD Ryzen Master live telemetry: no live CSV source is configured; parser
+  and stale-sample checks passed.
+
+Repository whitespace check:
+git diff --check passed. Git emitted line-ending normalization warnings only
+(LF will be replaced by CRLF); there were no whitespace errors.
+
+5. DEPLOYMENT
+
+Final self-contained win-x64 Release build:
+runtime/build/text-sharpness-final/Monix.exe
+
+Deployed to normal runtime path:
+runtime/build/wpf/Monix.exe
+
+Deployment verification:
+- Source build files: 527.
+- Normal runtime files: 527.
+- Executable SHA-256:
+  60A19D7E5401BE0BFE05118AAA752F81B173247641A462A3F8A7CDBFA2427D60
+- Source and deployed executable hashes match.
+
+Previous normal runtime backup:
+runtime/backups/wpf-before-text-sharpness-fix-20261202/wpf
+
+Live process:
+- PID: 152052.
+- Path: runtime/build/wpf/Monix.exe.
+- Window title: Monix.
+- Responding: True.
+- Window handle: 9440320.
+
+The installer and GitHub release were not rebuilt or changed.
+No Git commit or push was made.
+User settings and per-user telemetry/log data were not replaced.

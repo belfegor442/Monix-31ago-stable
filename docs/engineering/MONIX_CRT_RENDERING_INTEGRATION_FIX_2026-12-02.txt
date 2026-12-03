@@ -1,0 +1,100 @@
+MONIX — CRT RENDERING INTEGRATION FIX
+Date: 2026-12-02
+
+1. ROOT CAUSE
+
+The WPF CRT shader classes existed, but MainWindow.xaml did not instantiate
+CrtScreenEffects. The effect therefore never attached to the live application
+surface. The previous validation build had also been staged separately from
+runtime/build/wpf, so the running production-path process was still old.
+
+2. INTEGRATION
+
+MainWindow.xaml now creates CrtScreenEffects as a full-window, hit-test-
+transparent overlay host. Its parent is the root Grid, so the RetroDisplayEffect
+is applied to the complete rendered UI: navigation, text, graphs, panels and
+in-window overlays.
+
+Preset: Green phosphor
+Intensity: 88%
+
+The host preserves and restores any previous parent effect on unload.
+
+3. SHADER ADJUSTMENTS
+
+RetroDisplay.hlsl updated and compiled with FXC as Pixel Shader 3.0.
+
+- Reduced curvature and optical softness to protect small glyph edges.
+- Added local edge detection and edge-preserving compositing for text.
+- Increased green/amber phosphor bloom and halation.
+- Added wider halo radii beyond the immediate 1–3 pixel neighbourhood.
+- Increased spatial phosphor-tail energy.
+- Changed the flicker carrier from 59.94 Hz to 29.97 Hz. At a 60 Hz
+  compositor, 59.94 Hz aliases to an almost-static low-frequency beat.
+- Increased the rolling refresh band and profile-specific modulation.
+
+IMPORTANT: the spatial phosphor tail is not temporal frame persistence. A
+true phosphor decay after an object disappears requires previous-frame
+feedback and ping-pong history render targets. The separate Direct3D 9Ex
+multipass prototype remains unintegrated; no claim is made that temporal
+persistence is active.
+
+4. BUILD AND QA
+
+Shader compilation:
+- Target: ps_3_0
+- Compiled bytecode: 11,508 bytes
+- FXC: Windows Kits 10.0.26100.0 x64
+- Result: PASS
+
+Self-contained Release publish:
+runtime/build/crt-validation-live2/Monix.exe
+- Result: PASS
+- Runtime: .NET 10 self-contained, win-x64
+
+WPF smoke tests:
+- 121 PASS
+- 0 FAIL
+- 2 SKIP
+- Exit code: 0
+
+The two skips are existing environment-dependent checks:
+- Kernel ETW live process lifecycle (0x800705AA resource failure).
+- AMD Ryzen Master live telemetry (no live CSV source configured).
+
+5. VISUAL VERIFICATION
+
+Captured the actual staged Monix window through PrintWindow:
+runtime/crt-validation-live2.png
+Window bounds: 1024 x 683
+Process: 116476
+Responding: True
+
+Captured 12 frames at 80 ms intervals:
+runtime/crt-frames-live2/frame_00.png ... frame_11.png
+All 12 frame hashes were distinct. The sampled static top-strip green
+brightness varied during capture, consistent with the animated modulation.
+This verifies frame-to-frame output variation, not a calibrated photometric
+measurement of CRT flicker.
+
+6. DEPLOYMENT BOUNDARY
+
+The new build is running from:
+runtime/build/crt-validation-live2/Monix.exe
+
+The original runtime/build/wpf executable was not replaced because its
+existing process did not close gracefully. A separate staged output was used
+to avoid terminating or overwriting the user's running process.
+
+No Git commit, push, GitHub release update, installer replacement, reset,
+checkout or cleanup was performed.
+
+7. REMAINING WORK
+
+- Implement and integrate real previous-frame phosphor history with D3D9Ex /
+  D3DImage ping-pong render targets.
+- Benchmark WPF visual capture/upload at the actual window size.
+- Validate temporal decay by displaying and then removing a bright test
+  element, capturing multiple frames, and measuring its exponential decay.
+- Only after that work should the CRT be described as having true phosphor
+  persistence.

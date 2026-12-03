@@ -173,7 +173,7 @@ public static class WindowsEventChannelReader
                         Channel = $channel
                         State = 'Disabled'
                         LatestRecordId = 0
-                        Detail = 'El canal existe, pero estÃ¡ deshabilitado.'
+                        Detail = 'El canal existe, pero está deshabilitado.'
                     }) | Out-Null
                     continue
                 }
@@ -185,7 +185,7 @@ public static class WindowsEventChannelReader
                         Channel = $channel
                         State = 'Enabled'
                         LatestRecordId = $recordId
-                        Detail = 'LÃ­nea base establecida; no se importa el histÃ³rico anterior.'
+                        Detail = 'Línea base establecida; no se importa el histórico anterior.'
                     }) | Out-Null
                     continue
                 }
@@ -224,7 +224,7 @@ public static class WindowsEventChannelReader
                     Channel = $channel
                     State = 'Enabled'
                     LatestRecordId = $latestRecordId
-                    Detail = if ($items.Count -ge $limit) { 'Se alcanzÃ³ el lÃ­mite de eventos por consulta.' } else { '' }
+                    Detail = if ($items.Count -ge $limit) { 'Se alcanzó el límite de eventos por consulta.' } else { '' }
                 }) | Out-Null
             }
             catch {

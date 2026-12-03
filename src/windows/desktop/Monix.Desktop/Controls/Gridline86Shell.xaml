@@ -64,7 +64,7 @@
             <Button Canvas.Left="1568" Canvas.Top="14" Width="27" Height="29" Content="_"
                     Style="{StaticResource GridlineChromeButton}" Click="Minimize_Click"
                     AutomationProperties.Name="Minimize Monix" />
-            <Button Canvas.Left="1598" Canvas.Top="14" Width="27" Height="29" Content="â–¡"
+            <Button Canvas.Left="1598" Canvas.Top="14" Width="27" Height="29" Content="□"
                     Style="{StaticResource GridlineChromeButton}" Click="Maximize_Click"
                     AutomationProperties.Name="Maximize Monix" />
             <Button Canvas.Left="1628" Canvas.Top="14" Width="27" Height="29" Content="X"
